@@ -2,9 +2,9 @@
 import {
   db, state, esc, cap, fmt, allCommon, allExclusive, findExclusive, itemPic, toast,
   persistLoadouts
-} from './core.js?v=3.0.2';
-import { advisorHtml, effectTagChips, weaponRead, roadFor, buildsHtml, presetFor } from './advisor.js?v=3.0.2';
-import { POTENTIAL, potState, bumpPot, potUsed, seasonTotals, setPotRoute } from './potential.js?v=3.0.2';
+} from './core.js?v=3.0.3';
+import { advisorHtml, effectTagChips, effectCategory, weaponRead, roadFor, buildsHtml, presetFor } from './advisor.js?v=3.0.3';
+import { POTENTIAL, potState, bumpPot, potUsed, seasonTotals, setPotRoute } from './potential.js?v=3.0.3';
 
 const MAX = 2;
 const byName = (name) => allCommon().find((it) => it.name === name);
@@ -100,7 +100,7 @@ export function viewForge() {
           </div>
           <button type="button" class="settings__close" data-builds-close aria-label="Close best builds">\u2715</button>
         </div>
-        <p class="builds__lead">Complete loadouts, one click each. The arm\u2019s own roads come first; the situational standards below them work on any arm and answer a situation instead of a weapon.</p>
+        <p class="builds__lead">Complete loadouts, one click each \u2014 the arm\u2019s own three roads, one per playstyle. Load the road that matches the job this arm does.</p>
         <div class="builds__body" id="builds-body"></div>
         <div class="builds__foot">
           <p class="builds__status" id="builds-status" aria-live="polite"></p>
@@ -178,24 +178,31 @@ function poolData(f) {
 }
 
 function poolHtml(f, rolled) {
-  return poolData(f).items.map((it) => {
+  const card = (it) => {
     const loc = f.innates.includes(it.name) ? 'innate' : f.smelts.includes(it.name) ? 'smelt' : null;
     const idx = loc ? (loc === 'innate' ? f.innates : f.smelts).indexOf(it.name) : -1;
     const cls = loc === 'innate' ? ' is-innate' : loc === 'smelt' ? ' is-smelt' : '';
     const stat = it.atk ? `ATK ${it.atk}` : `HP ${it.hp}`;
-    return `<button type="button" class="pool__item${cls}" data-add="${esc(it.name)}" aria-pressed="${loc !== null}">
+    return `<button type="button" class="pool__item pool__item--${effectCategory(it.name)}${cls}" data-add="${esc(it.name)}" aria-pressed="${loc !== null}">
         ${loc ? `<span class="pool__badge">${loc === 'innate' ? 'INNATE' : 'SMELT'} ${idx + 1}</span>` : ''}
         <h4>${esc(it.name)} <small>Lv.${it.lv} \u00b7 ${esc(stat)}</small></h4>
         ${effectTagChips(it.name)}
         <span class="pool__fx">${esc(it.effect)}${it.list ? ' ' + esc(it.list.join(' ')) : ''}</span>
       </button>`;
-  }).join('') || '<p class="muted">No Common effect matches that filter.</p>';
+  };
+  const groups = [['dmg', 'For damage', 'kill pressure \u00b7 crit \u00b7 true damage \u00b7 AoE \u00b7 anti-tank \u00b7 tempo'],
+    ['sur', 'For survival', 'armor \u00b7 dodge \u00b7 shields \u00b7 healing \u00b7 control']].map(([cat, label, hint]) => {
+    const list = poolData(f).items.filter((it) => effectCategory(it.name) === cat);
+    if (!list.length) return '';
+    return `<h4 class="pool__group"><span class="pool__dot pool__dot--${cat}" aria-hidden="true"></span>${label} <small>${list.length} \u00b7 ${hint}</small></h4>${list.map(card).join('')}`;
+  }).join('');
+  return groups || '<p class="muted">No Common effect matches that filter.</p>';
 }
 
 function poolNote(f, rolled) {
-  if (rolled) return `<b>Forge roll:</b> 8 effects on offer. Innate picks come from this roll \u2014 smelted picks can be any of the 42.`;
-  if (f.pool8 && f.target === 'smelt') return `<b>Smelting:</b> pick from all 42 Common effects. Switch back to Innate to see the 8 rolled.`;
-  return `<b>All 42 Common effects.</b> Roll 8 to see what one forge would offer, or pick freely.`;
+  if (rolled) return `<b>Forge roll:</b> 8 effects on offer, filed under Damage and Survival. Innate picks come from this roll \u2014 smelted picks can be any of the 42.`;
+  if (f.pool8 && f.target === 'smelt') return `<b>Smelting:</b> pick from all 42 Common effects, split Damage / Survival. Switch back to Innate to see the 8 rolled.`;
+  return `<b>All 42 Common effects.</b> Filed under Damage and Survival \u2014 roll 8 to see what one forge would offer, or pick freely.`;
 }
 
 function loadcardHtml(f) {
@@ -440,6 +447,10 @@ export function initForge(root) {
       setPotRoute(name, route);
       page.querySelector('#forge-slots').innerHTML = slotsHtml(f);
       page.querySelector('#forge-advisor').innerHTML = advisorHtml(f);
+      /* the Time Flag files under Damage or Survival by its route — keep the pool honest */
+      const { rolled } = poolData(f);
+      page.querySelector('#forge-pool').innerHTML = poolHtml(f, rolled);
+      page.querySelector('#forge-poolnote').innerHTML = poolNote(f, rolled);
     } else if (d.pot !== undefined) {
       /* investment item stats edited on the slot: re-paint slots + verdict only */
       const [name, key, delta] = d.pot.split(':');

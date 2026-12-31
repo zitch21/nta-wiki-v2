@@ -254,6 +254,17 @@ th button:focus-visible { outline: 3px solid var(--straw); outline-offset: 4px; 
   padding: 3px 6px 2px; background: var(--gold); color: var(--on-accent); box-shadow: 2px 2px 0 var(--shadow);
 }
 .pool__item.is-smelt .pool__badge { background: var(--jade); color: var(--smelt-ink); }
+.pool__item--dmg { box-shadow: inset 3px 0 0 var(--red); }
+.pool__item--sur { box-shadow: inset 3px 0 0 var(--jade); }
+.pool__group {
+  grid-column: 1 / -1; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;
+  margin: 4px 0 2px; padding-bottom: 6px; border-bottom: 2px solid var(--line);
+  font: 700 .78rem var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--gold);
+}
+.pool__group small { font: 600 .6rem var(--mono); letter-spacing: .06em; text-transform: none; color: var(--muted); }
+.pool__dot { width: 10px; height: 10px; flex: none; align-self: center; }
+.pool__dot--dmg { background: var(--red); box-shadow: 2px 2px 0 var(--red-2); }
+.pool__dot--sur { background: var(--jade); box-shadow: 2px 2px 0 var(--jade-2); }
 .pool__note { font-size: .86rem; color: var(--muted); margin-top: 10px; }
 .pool__note b { color: var(--gold); font-weight: 600; }
 
