@@ -1,9 +1,9 @@
 /* views-compare.js · Versus table: two or three troops side by side + the 1v1 battle arena */
 import {
   db, state, esc, pad2, findTroop, bar, pips, troopPic, skillText, persistCompare, toast, allCommon
-} from './core.js?v=3.0.7';
-import { effectCategory } from './advisor.js?v=3.0.7';
-import { buildFighter, simulateBattle, IDLE_1V1 } from './battle.js?v=3.0.7';
+} from './core.js?v=3.0.8';
+import { effectCategory } from './advisor.js?v=3.0.8';
+import { buildFighter, simulateBattle, IDLE_1V1 } from './battle.js?v=3.0.8';
 
 const validTroop = (id) => !!findTroop(id);
 
@@ -167,7 +167,7 @@ export function viewCompare() {
         </div>
         <button type="button" class="settings__close" data-bt-close aria-label="Close battle simulation">\u2715</button>
       </div>
-      <p class="battle__lead">Equip both fighters \u2014 their own Exclusive arm plus four Common effects, four Commons with no Exclusive, or bare steel \u2014 then let them fight it out. Live HP and rage, active-skill calls, and the full battle log. Multi-target skills collapse to the single target here, ally effects sit idle, and engagement distance is the attacker's reach.</p>
+      <p class="battle__lead">Equip both fighters \u2014 their own Exclusive arm plus four Common effects, four Commons with no Exclusive, or bare steel \u2014 then let them fight it out. They are placed on opposite edges of an 11-tile lane and march until one is inside attack range: reach, move and skill strike ranges all matter, and the live distance feeds Anchor, Dexterity and adjacency effects. Live HP and rage, active-skill calls, and the full battle log. Multi-target skills collapse to the single target; ally effects sit idle.</p>
       <div class="battle__body" id="bt-body"></div>
     </dialog>`;
 }
@@ -274,7 +274,7 @@ function btCardHtml(snap, side) {
 function btRunHtml(res) {
   return `<div class="bt__arena">
       ${btCardHtml(res.events[0].a, 'a')}
-      <div class="bt__mid"><b id="bt-round">\u2014</b><small>round</small></div>
+      <div class="bt__mid"><b id="bt-round">\u2014</b><small>round</small><span id="bt-dist" class="muted small">10 tiles apart</span></div>
       ${btCardHtml(res.events[0].b, 'b')}
     </div>
     <div class="bt__controls">
@@ -330,6 +330,7 @@ function btStartPlayback(page, res) {
     paintCard('a', ev.a, ev.side === 'a' && (ev.k === 'skill' || ev.k === 'crit'));
     paintCard('b', ev.b, ev.side === 'b' && (ev.k === 'skill' || ev.k === 'crit'));
     if (ev.r > 0) { const rd = page.querySelector('#bt-round'); if (rd) rd.textContent = ev.r; }
+    { const dist = page.querySelector('#bt-dist'); if (dist) dist.textContent = `${ev.d} tile${ev.d === 1 ? '' : 's'} apart`; }
     line(ev);
     if (ev.k === 'end') { btCancel && btCancel(); showBanner(ev); return; }
     handle.t = setTimeout(step, 900 / speed);
