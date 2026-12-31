@@ -330,7 +330,7 @@ export const SITUATION_PRESETS = [
   { name: 'Rage engine', for: 'signature skills that win fights', fx: ['Dual Axe', 'Bloodrage Belt', 'Hourglass', 'Battle Axe'], why: 'Faster actives and double turns \u2014 built for arms whose active skill is the whole point.', avoidNoActive: true },
   { name: 'Duelist standard', for: 'unknown matchups', fx: ['Hook Swords', 'Crit Blade', 'Iron Shield', 'Wine Gourd'], why: 'Burst, anti-tank hooks and just enough guard \u2014 the safe answer when you cannot scout the enemy first.' },
   { name: 'Elusive ghost', for: 'surviving focus fire', fx: ['Dodge Boots', 'Mirror Armor', 'Blinding Pendant', 'Iron Shield'], why: 'Dodge, stacking DR per attacker and stun-backs \u2014 let them waste their turns on you while the line works.' },
-  { name: 'Recruit budget', for: 'brand-new campaigns', fx: ['Cureblade', 'Crit Blade', 'Meteor Hammer', 'Longyuan Sword'], why: 'Everything here unlocks at Smithy Lv.1 \u2014 a real loadout on day one, before you can smelt anything better.', note: 'Smithy Lv.1 \u00b7 day-one loadout' }
+  { name: 'First Exclusive', for: 'the day the forge opens', fx: ['Cureblade', 'Crit Blade', 'Meteor Hammer', 'Longyuan Sword'], why: 'The Exclusive bench itself unlocks at Smithy Lv.10 \u2014 but every effect here is a Lv.1 Common, the cheapest pieces to stock while your armory is still young. Plan it early, forge it the day the bench opens.', note: 'all Smithy Lv.1 effects \u00b7 budget plan' }
 ];
 
 /* one preset by key: 'road:<i>' for the arm's roads, 'std:<i>' for situational standards */
