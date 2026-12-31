@@ -3,7 +3,7 @@ import {
   db, state, esc, cap, fmt, allCommon, allExclusive, findExclusive, itemPic, toast,
   persistLoadouts
 } from './core.js';
-import { advisorHtml, effectTagChips, weaponRead } from './advisor.js';
+import { advisorHtml, effectTagChips, weaponRead, roadFor } from './advisor.js';
 
 const MAX = 2;
 const byName = (name) => allCommon().find((it) => it.name === name);
@@ -276,7 +276,7 @@ export function initForge(root) {
 
   page.addEventListener('click', async (e) => {
     const f = state.forge;
-    const t = e.target.closest('[data-target],[data-roll],[data-showall],[data-add],[data-remove],[data-save],[data-share],[data-clear],[data-load-id],[data-del-id]');
+    const t = e.target.closest('[data-target],[data-roll],[data-showall],[data-add],[data-remove],[data-save],[data-share],[data-clear],[data-load-id],[data-del-id],[data-road]');
     if (!t) return;
     const d = t.dataset;
 
@@ -341,6 +341,16 @@ export function initForge(root) {
       page.querySelector('#forge-filter').value = '';
       paintForge(page);
       toast('Bench cleared');
+    } else if (d.road !== undefined) {
+      const path = roadFor(f.weapon, d.road);
+      if (!path) { toast('No road on file for this arm'); return; }
+      f.innates = path.fx.slice(0, MAX);
+      f.smelts = path.fx.slice(MAX);
+      f.pool8 = null;
+      f.target = 'smelt';
+      page.querySelector('#forge-filter').value = '';
+      paintForge(page);
+      toast(`Forged the ${path.name} road for ${f.weapon}`);
     } else if (d.loadId !== undefined) {
       const item = state.loadouts.find((l) => l.id === d.loadId);
       if (!item) return;

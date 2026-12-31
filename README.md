@@ -75,13 +75,15 @@ Type pairings (display font + body font, loaded lazily from Google Fonts when ch
 
 The Forge Bench's side card is a built-in advisor — not a cloud AI. `public/js/advisor.js` is a hand-authored rulebook covering all 42 Common effects and all 26 Exclusive signatures, written from the real effect text (rolls, HP/ATK, class data). As you pick, it re-rates the bench instantly:
 
+- **Doctrine & three roads:** every Exclusive arm gets a strategic identity ("why it works", from its real stats and signature) plus three authored build paths — e.g. the Modao Saber's *Anti-tank shredder* (Crit Blade + Darts + Longyuan Sword + Qiankun Saber), *Execution snowball* and *Trading duelist*. Each road explains its own reasoning, shows a live n/4 match badge against your bench, and has a **Forge this road** button that loads the whole 2+2 loadout in one click.
+- **Why this works:** once your bench overlaps a road by 2+ effects, the card explains the build in the road's own terms and names the missing pieces.
 - **Four axes, graded S–F:** maximum damage, burst vs a single enemy, survivability against one enemy and survivability against a crowd. Contributions can be negative — Crescent Blade raises damage and tanks your survival grades.
 - **A verdict archetype:** Executioner, Duelist, Glass blade, Sustain bruiser, The anvil, Line breaker, Tempo engine, Line sergeant, Skirmisher or Shield line, with a line on how the kit wants to be played.
 - **Per-pick grades and reads:** every chosen effect gets a letter and a one-line quartermaster's note; the signature arm gets its read under Step 1.
 - **Warnings and tips:** dangers first (glass-cannon builds, Obsidian Armor's round-5 cliff, Iron Shield's ranged blind spot, recast-only items), then synergies — including the troop's real Rage cost when the arm maps to one of the six spearmen (e.g. "Unbridled Dance costs 5/8 Rage").
 - **Next recruits:** with open slots it names the best three effects from the current pool (the rolled 8, if you rolled) aimed at the build's weakest axis — click a chip to slot one in.
 
-Tuning the rulebook means editing the numbers in `COMMON_META` / `WEAPON_META` — the axis letters, verdict archetypes and tip rules all derive from those contributions.
+Tuning the rulebook means editing the numbers in `COMMON_META` / `WEAPON_META` and the strategy in `WEAPON_ROADS` — the axis letters, verdict archetypes, tips, doctrine and roads all derive from those.
 
 ## Edit the content
 

@@ -319,6 +319,31 @@ th button:focus-visible { outline: 3px solid var(--straw); outline-offset: 4px; 
 .advisor__note { margin-top: 13px; font: 600 .58rem var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--faint); }
 .advisor__hint { margin-top: 13px; font-size: .78rem; line-height: 1.45; color: var(--muted); border-left: 3px solid var(--line); padding-left: 10px; }
 
+/* why-this-works + doctrine & roads */
+.advisor__why { margin: 11px 0 2px; padding: 10px 12px; background: var(--ink-2); border-left: 3px solid var(--red); font-size: .82rem; line-height: 1.5; color: var(--text-soft); }
+.advisor__why b { color: var(--cream); font: 600 .84rem var(--display); }
+.advisor__why b:first-child { display: block; margin-bottom: 2px; color: var(--gold); }
+
+.advisor__roads { margin-top: 14px; border-top: 1px dashed var(--line-soft); padding-top: 10px; }
+.advisor__roads > summary {
+  cursor: pointer; list-style: none; display: flex; align-items: center; gap: 9px;
+  font: 600 1rem var(--display); color: var(--gold);
+}
+.advisor__roads > summary::-webkit-details-marker { display: none; }
+.advisor__roads > summary::before { content: "+"; font-family: var(--mono); color: var(--red); background: var(--ink); border: 1px solid var(--line); width: 20px; height: 20px; display: grid; place-items: center; font-size: .9rem; flex: none; }
+.advisor__roads[open] > summary::before { content: "\2212"; }
+.advisor__roads > summary small { font: 600 .62rem var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-left: auto; }
+.advisor__doctrine { margin: 12px 0 0; font-size: .84rem; line-height: 1.55; color: var(--cream); background: var(--ink); border-left: 3px solid var(--gold); padding: 10px 12px; }
+
+.road { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line-soft); }
+.road__head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.road__head b { font: 600 1.08rem var(--display); color: var(--gold); }
+.road__match { font: 700 .64rem var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--line); padding: 3px 6px 2px; }
+.road__match--on { color: var(--on-accent); background: var(--gold); border-color: var(--gold); }
+.road > p { margin-top: 7px; font-size: .82rem; line-height: 1.55; color: var(--text-soft); }
+.road__fx { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 9px; }
+.road__go { margin-top: 10px; }
+
 .advisor__sigread { margin-top: 10px; font-size: .84rem; line-height: 1.5; color: var(--muted); }
 .advisor__sigread b { color: var(--gold); font-weight: 600; }
 
