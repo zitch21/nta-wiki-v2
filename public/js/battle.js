@@ -1,0 +1,521 @@
+/* battle.js · 1v1 arena — a card-battle simulator driven by the real codex data.
+   Everything runs at Lv.6: HP/ATK from troops.json, actives use their Lv.6
+   vals, rage is [start, max]. Equipment stats are the midpoint of each roll.
+   1v1 simplifications (stated in the UI): multi-target/AoE collapses to the
+   single target, ally effects sit idle, and engagement distance is the
+   attacker's reach. */
+
+import { db, findTroop, findExclusive, allCommon } from './core.js?v=3.0.6';
+import { potState, seasonTotals } from './potential.js?v=3.0.6';
+
+/* ---------- helpers ---------- */
+const rng = Math.random;
+const roll = (chance) => rng() < chance;
+const mid = (s) => { const m = String(s || '').match(/(\d+)-(\d+)/); return m ? Math.round((+m[1] + +m[2]) / 2) : null; };
+const statMid = (s) => { const m = String(s || '').match(/\[(\d+)-(\d+)\]/); return m ? Math.round((+m[1] + +m[2]) / 2) : (Number(s) || 0); };
+const pctMid = (s) => { const n = mid(s); return n === null ? (parseFloat(s) || 0) / 100 : n / 100; };
+const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+const R = (n) => Math.max(0, Math.round(n));
+
+/* effects that cannot do their job in a 1v1 arena (shown in the setup note) */
+export const IDLE_1V1 = {
+  'Army Flag': 'no allies to rally',
+  'Jade Pendant': 'shields allies, not you',
+  'Qiankun Saber': 'splash hits enemies around the target — none here',
+  'Spiked Mace': 'kill-nova needs other enemies',
+  'Sunfire Armor': 'scorch needs a melee engagement (both fighters at reach 1)'
+};
+
+/* ------------------------------------------------------------
+   Fighter construction (Lv.6)
+   ------------------------------------------------------------ */
+export function buildFighter(setup) {
+  const t = findTroop(setup.troop);
+  if (!t) return null;
+  const lv = t.levels['6'];
+  const atkRange = lv.atk ? String(lv.atk).split('-').map(Number) : null;
+
+  const f = {
+    side: setup.side, troop: t, cls: t.cls,
+    name: t.name,
+    hpMax: lv.hp, hp: lv.hp,
+    atkBase: lv.atkAvg, atkCur: lv.atkAvg,
+    atkRoll: atkRange && atkRange.length === 2 ? atkRange : null, /* Modao's Erratic swing */
+    rageStart: t.rage[0] || 0, rageMax: t.rage[1] || 0,
+    rage: t.rage[0] || 0,
+    reach: t.atkRange,
+    move: t.moveRange,
+    exclusive: null, effects: [...(setup.effects || [])].filter(Boolean),
+    stacks: setup.stacks || 0,
+    /* runtime state */
+    shield: 0, poison: 0, burn: 0, burnDmg: 0, bleed: 0, bleedDmg: 0,
+    stun: 0, silence: 0, stance: 0, stanceDr: 0, reload: false,
+    disarm: 0, inspire: 0, block: 0, parry: 0, chopStacks: 0,
+    battleAxeOn: false, copperUsed: false, circleLeech: 0, circleBonus: false,
+    longyuanStacks: 0, guillotineAtk: 0, firstStrikeDone: false, silverUsed: false,
+    rageFrozen: false, obsidianPhase: 1, dexDodge: 0,
+    dmgDealt: 0, newTarget: true
+  };
+
+  /* counter passives (e.g. Counter Cavalry) */
+  const counter = t.skills.find((s) => s.type === 'passive' && /^Counter /.test(s.name));
+  f.counterCls = counter ? sClassOf(counter.name) : null;
+
+  /* per-troop passives */
+  for (const s of (t.skills || [])) {
+    if (s.type !== 'passive' || !s.vals) continue;
+    const v6 = s.vals.map((v) => v[1]);
+    if (s.name === 'Erratic Attack') { f.erratic = { range: v6[0], pierce: pctMid(v6[1]) }; }
+    if (s.name === 'Cavalry Suffer') { f.cavalrySuffer = v6[0]; }
+    if (s.name === 'Anchor') { f.anchorPct = pctMid(v6[0]); }
+    if (s.name === 'Shattered Armor') { f.shattered = pctMid(v6[0]); }
+    if (s.name === 'Cleave') { f.cleave = pctMid(v6[0]); }
+    if (s.name === 'Shield Bash') { f.bash = { mult: pctMid(v6[0]), stun: pctMid(v6[1]) }; }
+    if (s.name === 'Trainee Warrior') { f.hpMax += 5 * f.stacks; f.hp += 5 * f.stacks; f.atkBase += 0.5 * f.stacks; }
+    if (s.name === 'Draw') { f.drawReload = true; }
+  }
+  f.active = (t.skills || []).find((s) => s.type === 'active') || null;
+  f.parryChance = f.troop.name === 'Twin Spearman' ? pctMid((f.active && f.active.vals ? f.active.vals[0][1] : '50%')) : 0;
+
+  /* exclusive arm: stats + signature */
+  if (setup.exclusive) {
+    const ex = findExclusive(setup.exclusive);
+    if (ex && ex.cls === t.name) {
+      f.exclusive = ex;
+      f.hpMax += statMid(ex.hp); f.hp += statMid(ex.hp);
+      f.atkBase += statMid(ex.atk);
+      if (ex.fxName === 'Meteor' || /ATK Range \+1/.test(ex.effect)) { /* handled by Meteor Hammer common below */ }
+      if (ex.fxName === 'Dexterity') f.dexDodge = 0.30;
+    }
+  }
+
+  /* common effects: stat rolls + the sim table */
+  f.sim = {};
+  for (const name of f.effects) {
+    const it = allCommon().find((c) => c.name === name);
+    if (!it) continue;
+    if (it.hp) { const h = statMid(it.hp); f.hpMax += h; f.hp += h; }
+    if (it.atk) f.atkBase += statMid(it.atk);
+    f.sim[name] = true;
+  }
+  if (f.sim['Meteor Hammer']) f.reach += 1;
+  if (f.sim['Helmet of Calmness']) { const h = Math.round(f.hpMax * 0.15); f.hpMax += h; f.hp += h; }
+  if (f.sim['Lethal Umbrella']) { f.umbrellaDouble = roll(0.5) ? 'atk' : 'dr'; }
+  if (f.sim['Time Flag']) {
+    const s = seasonTotals('Time Flag');
+    if (s.route === 'atk') { f.atkBase += s.chosen; } else { const h = s.chosen; f.hpMax += h; f.hp += h; }
+  }
+  if (f.sim['Radiant Plate Armor']) {
+    const st = potState['Radiant Plate Armor'] || { hp: 0, dr: 0 };
+    f.hpMax = Math.round(f.hpMax * (1 + (st.hp || 0) / 100)); f.hp = f.hpMax;
+    f.radiantDr = (st.dr || 0) / 100;
+  }
+  if (f.sim['Thousand Tempered Blade']) {
+    const st = potState['Thousand Tempered Blade'] || { atk: 0, leech: 0 };
+    f.atkBase = Math.round(f.atkBase * (1 + (st.atk || 0) / 100));
+    f.thousandLeech = (st.leech || 0) / 100;
+  }
+  f.hp = Math.min(f.hp, f.hpMax);
+  f.atkCur = f.atkBase;
+  if (f.sim['Longyuan Sword']) f.atkCur = f.atkBase = Math.round(f.atkBase * 1.15);
+  if (f.sim['Lethal Umbrella'] && f.umbrellaDouble === 'atk') f.atkCur = f.atkBase = Math.round(f.atkBase * 1.20);
+  return f;
+}
+
+const sClassOf = (name) => { const m = name.match(/Counter (\w+)/); return m ? m[1] : null; };
+const isRanged = (f) => f.reach > 1;
+const meleeLock = (a, b) => a.reach === 1 && b.reach === 1;
+
+/* live snapshot for the UI */
+const vis = (f) => ({
+  name: f.name, hp: R(f.hp), hpMax: R(f.hpMax), rage: R(f.rage), rageMax: R(f.rageMax),
+  shield: R(f.shield), poison: R(f.poison), burn: R(f.burnDmg), bleed: R(f.bleedDmg),
+  stun: f.stun, silence: f.silence, atk: Math.round(f.atkCur)
+});
+
+/* ------------------------------------------------------------
+   The battle
+   ------------------------------------------------------------ */
+export function simulateBattle(setupA, setupB) {
+  const a = buildFighter({ ...setupA, side: 'a' });
+  const b = buildFighter({ ...setupB, side: 'b' });
+  if (!a || !b) return null;
+  const ev = [];
+  let round = 0;
+  const log = (side, k, text) => ev.push({ r: round, side, k, text, a: vis(a), b: vis(b) });
+
+  /* opening: the longer reach opens the duel */
+  const aFirst = a.reach !== b.reach ? a.reach > b.reach : (a.move !== b.move ? a.move > b.move : roll(0.5));
+  const order = aFirst ? [a, b] : [b, a];
+  log(null, 'start', `${a.name} (${R(a.hpMax)} HP · ${R(a.atkCur)} ATK · rage ${a.rage}/${a.rageMax || '—'}) versus ${b.name} (${R(b.hpMax)} HP · ${R(b.atkCur)} ATK · rage ${b.rage}/${b.rageMax || '—'}). ${order[0].name} acts first${order[0].reach > 1 ? ` — ${order[0].reach} tiles of reach buy the opening move` : ''}.`);
+
+  const idle = [...a.effects, ...b.effects].filter((n) => IDLE_1V1[n]);
+  if (idle.length) log(null, 'note', `1v1 arena: ${[...new Set(idle)].join(', ')} sit idle here (${[...new Set(idle)].map((n) => IDLE_1V1[n]).join('; ')}).`);
+
+  /* ---------- damage pipeline ---------- */
+  function attackOnce(f, o, mult, { isSkill = false, extraTrue = 0, label = '' } = {}) {
+    if (o.hp <= 0) return;
+    /* parry (Twin Spearman dance) */
+    if (!isSkill && o.parry > 0 && roll(o.parryChance)) { log(o.side, 'proc', `${o.name} parries the ${label || 'attack'}.`); return; }
+    /* block (Spear&Shield Charge) */
+    if (o.block > 0) { o.block--; log(o.side, 'proc', `${o.name} blocks the ${label || 'attack'} completely — the charge's guard negates it.`); return; }
+
+    /* base damage */
+    let base = f.erratic ? (f.erratic.range[0] !== undefined ? R(f.erratic.range[0] + rng() * (f.erratic.range[1] - f.erratic.range[0])) : f.atkCur) : f.atkCur;
+    base = f.atkRoll ? R(f.atkRoll[0] + rng() * (f.atkRoll[1] - f.atkRoll[0])) : base;
+    let dmg = base * mult;
+
+    /* attacker modifiers */
+    const notes = [];
+    if (f.counterCls === o.cls) { dmg *= 1.4; notes.push('Counter +40%'); }
+    if (f.anchorPct) { dmg *= 1 + f.anchorPct * f.reach; notes.push(`Anchor +${R(f.anchorPct * f.reach * 100)}% at ${f.reach} tiles`); }
+    if (f.exclusive && f.exclusive.fxName === 'Guerrilla' && o.reach === 1) { dmg *= 1.2; notes.push('Guerrilla +20% vs melee'); }
+    if (f.cavalrySuffer && o.cls === 'Cavalry') { dmg += mid(f.cavalrySuffer) || 50; notes.push('Cavalry Suffer'); }
+    if (f.sim['Silver Serpent Whip'] && !f.silverUsed) { dmg *= 1.35; f.silverUsed = true; notes.push('fresh target +35%'); }
+    if (f.sim['Darksteel Staff'] && f.newTarget) {
+      const tr = Math.round(o.hpMax * 0.175);
+      extraTrue += tr;
+      const sh = grantShield(f, tr * 0.4);
+      notes.push(`Darksteel first strike +${tr} true, ${sh} shield`);
+      f.newTarget = false;
+    }
+    if (f.cleave && f.exclusive && f.exclusive.fxName === 'Cleave') { dmg *= 1.3; notes.push('Cleave fork +30% (no other enemies to cleave)'); }
+    if (f.shattered && o.shield > 0) { dmg *= 1 + f.shattered; notes.push('Shattered Armor vs shield'); }
+    if (f.sim['Crescent Blade']) { dmg *= 1.35; }
+    if (f.circleBonus) { dmg *= 1.3; f.circleBonus = false; notes.push('Circle Blade ramped +30%'); }
+    if (f.inspire > 0) { dmg *= 1.15; }
+
+    /* crit */
+    let crit = false;
+    if (f.sim['Crit Blade'] && roll(0.30)) { dmg *= 1.65; crit = true; }
+
+    /* true/attack split */
+    let trueDmg = extraTrue + (f.sim['Darts'] ? dmg * 0.35 : 0);
+    let atkDmg = dmg - (f.sim['Darts'] ? dmg * 0.35 : 0);
+
+    /* defender dodge */
+    const dodge = (f.sim['Meteor Hammer'] ? 0.5 : 1) * ((o.sim['Dodge Boots'] ? 0.225 : 0) + (!isSkill ? o.dexDodge : 0));
+    if (roll(dodge)) { log(o.side, 'miss', `${o.name} dodges the ${label || 'attack'}${o.sim['Dodge Boots'] ? ' — Dodge Boots' : ' — Dexterity'}.`); return; }
+
+    /* defender DR on the attack part */
+    let dr = 0;
+    if (o.sim['Iron Shield'] && !isRanged(f)) dr += 0.45 * (o.hp < o.hpMax * 0.5 ? 2 : 1);
+    if (o.sim['Rattan Shield'] && isRanged(f)) dr += 0.45 * (o.hp < o.hpMax * 0.5 ? 0.5 : 1);
+    if (o.sim['Obsidian Armor']) dr += o.obsidianPhase === 1 ? 0.60 : 0;
+    if (o.sim['Mirror Armor']) dr += 0.04;
+    if (o.sim['Lethal Umbrella'] && o.umbrellaDouble === 'dr') dr += 0.20;
+    if (o.radiantDr) dr += o.radiantDr;
+    if (o.stance > 0) dr += o.stanceDr;
+    let pierce = 0;
+    if (f.erratic) pierce += f.erratic.pierce;
+    if (f.counterCls === o.cls) pierce += 0.20;
+    if (f.sim['Crescent Blade']) pierce += 0.20;
+    dr = clamp(dr * (1 - pierce), 0, 0.85);
+    atkDmg *= (1 - dr);
+    if (o.sim['Chainmail']) atkDmg = Math.max(0, atkDmg - 5);
+    if (o.sim['Obsidian Armor'] && o.obsidianPhase === 2) { atkDmg *= 1.5; trueDmg *= 1.5; }
+    if (o.sim['Crescent Blade']) { atkDmg *= 2; trueDmg *= 2; }
+
+    /* Guillotine execute */
+    if (f.sim['Flying Guillotine'] && o.hp / o.hpMax < 0.125) {
+      log(f.side, 'skill', `${f.name} — FLYING GUILLOTINE executes ${o.name} (below 12.5% HP)!`);
+      o.hp = 0; f.guillotineAtk += 1; f.atkCur += 1;
+      return;
+    }
+
+    let total = R(atkDmg) + R(trueDmg);
+    if (o.sim['Lamellar Cuirass']) total = Math.min(total, 22);
+
+    /* shields absorb */
+    if (o.shield > 0) {
+      const absorbed = Math.min(o.shield, total);
+      o.shield -= absorbed; total -= absorbed;
+      if (absorbed > 0) notes.push(`${R(absorbed)} absorbed by shield`);
+      if (o.rageFrozen && o.shield <= 0) o.rageFrozen = false;
+    }
+    o.hp -= total;
+    o.hp = Math.min(o.hp, o.hpMax);
+    if (total > 0) f.dmgDealt += total;
+
+    /* on-hit procs */
+    if (f.sim['Cureblade'] && total > 0) heal(f, f.reach > 2 ? 3.5 : 7, 'Cureblade');
+    if (f.sim['Golden Axe'] && total > 0 && roll(0.65) && !f.goldShield) { const s = grantShield(f, Math.round(o.hpMax * 0.10)); f.goldShield = true; notes.push(`Golden Axe shield-strike +${s} shield`); }
+    if (f.sim['Mace'] && o.hp > 0) { const bite = R(o.hp * 0.03); o.hp -= bite; f.dmgDealt += bite; notes.push(`Mace bites ${bite} (3% current HP)`); }
+    if (f.sim['Billhook']) { const bill = R(o.atkCur * 0.36); o.hp -= bill; f.dmgDealt += bill; notes.push(`Billhook +${bill} (36% of target ATK)`); }
+    if (f.sim['Hook Swords'] && roll(0.25)) {
+      const hook = R(2 + o.hpMax * (isRanged(f) ? 0.07 : 0.08));
+      o.hp -= hook; f.dmgDealt += hook; notes.push(`Hook Swords +${hook} true (8% max HP)`);
+    }
+    if (isSkill && f.sim['Ring of Burning Heart'] && roll(0.50)) {
+      o.burn = 3; o.burnDmg = R(f.atkCur * 0.30); notes.push('Burning Heart ignites');
+    }
+
+    /* leech */
+    let leech = (f.sim['Leech Sword'] ? 0.30 : 0) + (f.battleAxeOn ? 0.20 : 0) + (f.thousandLeech || 0) + f.circleLeech;
+    if (f.sim['Circle Blade'] && f.circleLeech >= 0.30) f.circleBonus = true;
+    if (leech > 0 && total > 0) {
+      const drink = total * Math.min(leech, 0.80);
+      const healed = heal(f, drink, 'leech', true);
+      if (drink - healed > 0 && f.sim['Leech Sword']) grantShield(f, Math.min(R(drink - healed), 36));
+    }
+
+    /* rage: attacker +2, defender +1 when hit */
+    gainRage(f, 2 + (f.sim['Dual Axe'] ? 1 : 0));
+    if (total > 0) {
+      gainRage(o, 1);
+      if (o.sim['Bloodrage Belt'] && roll(0.40)) gainRage(o, 1);
+      if (o.sim['Blinding Pendant'] && trueDmg > 0 && roll(0.225)) { f.stun = Math.max(f.stun, 1); log(o.side, 'proc', `${o.name}'s Blinding Pendant stuns ${f.name} for a round.`); }
+      if (o.sim['DMG Reflection Armor'] && roll(0.30)) {
+        const refl = 5 + Math.floor(o.hpMax / 50);
+        f.hp -= refl; o.dmgDealt += refl;
+        log(o.side, 'proc', `${o.name}'s thorns reflect ${refl} true damage.`);
+      }
+    }
+
+    const kindTxt = isSkill ? 'ACTIVE' : (crit ? 'CRIT' : 'attacks');
+    log(f.side, isSkill ? 'skill' : (crit ? 'crit' : 'basic'),
+      `${f.name} ${kindTxt}${label ? ' — ' + label : ''}: ${R(atkDmg)} dmg${R(trueDmg) ? ` + ${R(trueDmg)} true` : ''} → ${o.name} at ${R(Math.max(0, o.hp))}/${R(o.hpMax)} HP${notes.length ? ' (' + notes.join(', ') + ')' : ''}${crit ? ' · crit ×1.65' : ''}`);
+
+    /* Twin Spearman dance grants parry rounds */
+    if (isSkill && f.troop.name === 'Twin Spearman') f.parry = (f.exclusive ? 2 : 1);
+  }
+
+  function grantShield(f, amount) {
+    const amt = R(amount * (f.sim['Pure Gold Shield'] ? 1.35 : 1));
+    f.shield += amt;
+    if (f.exclusive && f.exclusive.fxName === 'Shield') { /* Saber&Shield: rage frozen while shielded */ f.rageFrozen = f.shield > 0; }
+    return amt;
+  }
+
+  function heal(f, amount, why, silent) {
+    const before = f.hp;
+    f.hp = Math.min(f.hpMax, f.hp + amount);
+    if (!silent && f.hp > before) log(f.side, 'heal', `${f.name} recovers ${R(f.hp - before)} HP (${why}).`);
+    return f.hp - before;
+  }
+
+  function gainRage(f, n) {
+    if (f.rageMax === 0 || f.rageFrozen || f.silence > 0 || f.stance > 0) return;
+    f.rage = Math.min(f.rageMax, f.rage + n);
+  }
+
+  /* ---------- actives (Lv.6 vals from the codex) ---------- */
+  function castSkill(f, o) {
+    const sk = f.active;
+    const v = sk.vals ? sk.vals.map((x) => x[1]) : [];
+    const P = (i) => pctMid(v[i]);
+    const name = sk.name;
+    f.rage = 0;
+    if (f.sim['Dual Axe'] && roll(0.35)) f.rage = Math.round(f.rageMax * 0.5); /* Dual Axe: 50% more rage after skills */
+    if (f.sim['Bloodrage Belt']) heal(f, f.hpMax * 0.04 + f.atkCur * 0.40, 'Bloodrage Belt');
+
+    switch (name) {
+      case 'Stab': attackOnce(f, o, 1.5, { isSkill: true, label: 'Stab' }); heal(f, (f.hpMax - f.hp) * 0.30, 'Stab heals 30% of lost HP'); break;
+      case 'Project': attackOnce(f, o, 1.2, { isSkill: true, label: 'Project' }); break;
+      case 'Disarm': {
+        attackOnce(f, o, 1.25, { isSkill: true, label: 'Disarm' });
+        o.disarm = 3; log(f.side, 'skill', `${f.name}'s Disarm guts ${o.name}'s ATK by 80% for 3 rounds.`);
+        break;
+      }
+      case 'Whirlwind': {
+        attackOnce(f, o, 0.70, { isSkill: true, label: 'Whirlwind' });
+        o.bleed = 3; o.bleedDmg = R(f.atkCur * 0.70);
+        log(f.side, 'skill', `${o.name} is bleeding for ${o.bleedDmg} true damage per round (3 rounds).`);
+        break;
+      }
+      case 'Unbridled Dance': {
+        attackOnce(f, o, 0.35, { isSkill: true, label: 'Unbridled Dance · stage 1' });
+        attackOnce(f, o, 0.35, { isSkill: true, label: 'Unbridled Dance · stage 2' });
+        f.parry = f.exclusive ? 2 : 1;
+        log(f.side, 'skill', `${f.name} dances clear — ${f.parry} round(s) of parry.`);
+        break;
+      }
+      case 'Scatter': attackOnce(f, o, 1.0, { isSkill: true, label: 'Scatter (single target here)' }); break;
+      case 'Rapid Fire':
+        attackOnce(f, o, 1.0, { isSkill: true, label: 'Rapid Fire · 1st bolt' });
+        attackOnce(f, o, 0.70, { isSkill: true, label: 'Rapid Fire · 2nd bolt' });
+        attackOnce(f, o, 0.70, { isSkill: true, label: 'Rapid Fire · 3rd bolt' });
+        break;
+      case 'Poison Arrow': {
+        attackOnce(f, o, 1.0, { isSkill: true, label: 'Poison Arrow' });
+        o.poison += 6;
+        log(f.side, 'skill', `${o.name} is poisoned — 6 layers, 1 true damage per layer each round, halving after each trigger.`);
+        break;
+      }
+      case 'Inspire': {
+        f.inspire = 3;
+        log(f.side, 'skill', `${f.name} Inspires itself — ATK +15% for 3 rounds (the level-6 adaptive buff, single-target read).`);
+        break;
+      }
+      case 'Fire Arrow': {
+        attackOnce(f, o, 0.80, { isSkill: true, label: 'Fire Arrow' });
+        o.burn = 4; o.burnIntensity = 1;
+        log(f.side, 'skill', `${o.name}'s ground is on fire (Fire Intensity climbs to ×3).`);
+        break;
+      }
+      case 'Shield': {
+        const amt = 80 + (f.exclusive ? Math.round(f.hpMax * 0.05) : 0);
+        grantShield(f, amt); f.rageFrozen = true;
+        log(f.side, 'skill', `${f.name} raises a ${R(f.shield)}-point shield — rage frozen while it holds.`);
+        break;
+      }
+      case 'Shield Stance': {
+        f.stance = 3; f.stanceDr = 0.55 + (f.exclusive ? 0.05 : 0);
+        log(f.side, 'skill', `${f.name} locks into Shield Stance — damage taken −${R(f.stanceDr * 100)}%, but cannot act or build rage for 3 rounds.`);
+        break;
+      }
+      case 'Charge': {
+        const mult = 1.25;
+        f.block = 1;
+        attackOnce(f, o, mult, { isSkill: true, label: 'Charge' + (f.exclusive ? ' (+5% max HP)' : '') });
+        if (f.exclusive) { const ex = R(f.hpMax * 0.05); o.hp -= ex; f.dmgDealt += ex; }
+        f.block = 1;
+        log(f.side, 'skill', `${f.name} charges in and braces — the next incoming attack will be blocked.`);
+        break;
+      }
+      case 'Earthshaker': {
+        attackOnce(f, o, 0.70, { isSkill: true, label: 'Earthshaker' });
+        o.silence = 2;
+        log(f.side, 'skill', `${o.name} is silenced for 2 rounds — no rage, no skills.`);
+        break;
+      }
+      case 'Guardian Sword': {
+        const before = o.hp;
+        attackOnce(f, o, 1.25, { isSkill: true, label: 'Guardian Sword' });
+        grantShield(f, (before - o.hp) * 0.80);
+        log(f.side, 'skill', `${f.name}'s Guardian Sword grants a shield worth 80% of the damage dealt.`);
+        break;
+      }
+      case 'Whirling Axe': case 'Shield Bash': {
+        if (f.bash) {
+          attackOnce(f, o, f.bash.mult, { isSkill: true, label: 'Shield Bash (melee replaces the throw)' });
+          if (roll(f.bash.stun)) { o.stun = Math.max(o.stun, 1); log(f.side, 'skill', `${o.name} is stunned by the bash.`); }
+        } else attackOnce(f, o, 1.0, { isSkill: true, label: 'Whirling Axe (the bounce finds no one here)' });
+        break;
+      }
+      case 'Leap Slash': {
+        const lost = o.hpMax - o.hp;
+        const mult = 1.25;
+        attackOnce(f, o, mult, { isSkill: true, label: `Leap Slash (+${R(lost * 0.10)} from 10% of lost HP)` });
+        o.hp -= R(lost * 0.10); f.dmgDealt += R(lost * 0.10);
+        if (f.exclusive && o.hp > 0 && roll(0.85)) attackOnce(f, o, mult, { isSkill: true, label: 'Leap Slash · 85% chain slash' });
+        break;
+      }
+      case 'Sweep': attackOnce(f, o, 0.70 * 1.30, { isSkill: true, label: 'Sweep (+30% adjacent)' }); break;
+      case 'Chop': {
+        f.chopStacks += 0.30;
+        attackOnce(f, o, 1.0, { isSkill: true, label: `Chop (+${R(f.atkCur * f.chopStacks)} stacking true)`, extraTrue: R(f.atkCur * f.chopStacks) });
+        break;
+      }
+      case 'Collide': {
+        attackOnce(f, o, 1.0, { isSkill: true, label: 'Collide (breaks shields)' });
+        if (o.shield > 0) { log(f.side, 'skill', `${f.name}'s Collide shatters ${o.name}'s ${R(o.shield)}-point shield.`); o.shield = 0; o.rageFrozen = false; }
+        if (f.exclusive) { o.stun = Math.max(o.stun, 1); log(f.side, 'skill', `${o.name} is stunned by the collision.`); }
+        break;
+      }
+      case 'Equestrian Archery': {
+        attackOnce(f, o, 1.0, { isSkill: true, label: 'Equestrian Archery · 1st shot' });
+        for (let i = 0; i < 3 && o.hp > 0; i++) attackOnce(f, o, 0.80, { isSkill: true, label: `Equestrian Archery · shot ${i + 2}` });
+        break;
+      }
+      default: attackOnce(f, o, 1.0, { isSkill: true, label: name });
+    }
+  }
+
+  /* ---------- per-fighter turn ---------- */
+  function turn(f, o) {
+    if (f.hp <= 0 || o.hp <= 0) return;
+    if (f.stun > 0) { f.stun--; log(f.side, 'stun', `${f.name} is stunned — loses the round.`); return; }
+    if (f.stance > 0) { f.stance--; log(f.side, 'stance', `${f.name} holds Shield Stance (−${R(f.stanceDr * 100)}% damage).`); if (f.stance === 0) f.stanceDr = 0; return; }
+    if (f.drawReload && f.reload) { f.reload = false; log(f.side, 'note', `${f.name} spends the round reloading (Draw).`); return; }
+
+    const canSkill = f.rageMax > 0 && f.rage >= f.rageMax && f.silence <= 0 && f.active;
+    if (canSkill) castSkill(f, o);
+    else {
+      attackOnce(f, o, 1.0, { isSkill: false });
+      if (f.drawReload) f.reload = true;
+    }
+    /* Hourglass: a chance to act twice */
+    if (f.hp > 0 && o.hp > 0 && f.sim['Hourglass'] && roll(0.15)) {
+      log(f.side, 'proc', `${f.name}'s Hourglass grants a second action!`);
+      attackOnce(f, o, 1.0, { isSkill: false });
+      if (f.drawReload) f.reload = true;
+    }
+  }
+
+  /* ---------- round start: dots, regen, timers ---------- */
+  function roundStart(f, o) {
+    if (f.hp <= 0) return;
+    const melee = meleeLock(a, b);
+    if (f.poison > 0) {
+      const d = f.poison; f.hp -= d; o.dmgDealt += d;
+      f.poison = Math.ceil(f.poison / 2);
+      log(o.side, 'dot', `${f.name} takes ${d} poison damage (${f.poison} layers left after halving).`);
+    }
+    if (f.burnDmg > 0 && f.burn > 0) {
+      let dmg = f.burnDmg;
+      if (f.burnIntensity) { f.burnIntensity = Math.min(3, f.burnIntensity + 1); }
+      f.hp -= dmg; o.dmgDealt += dmg; f.burn--;
+      log(o.side, 'dot', `${f.name} burns for ${R(dmg)} true damage${f.burnIntensity ? ` (Intensity ×${f.burnIntensity})` : ''} — ${f.burn} round(s) left.`);
+    }
+    if (f.bleedDmg > 0 && f.bleed > 0) {
+      f.hp -= f.bleedDmg; o.dmgDealt += f.bleedDmg; f.bleed--;
+      log(o.side, 'dot', `${f.name} bleeds for ${R(f.bleedDmg)} true damage — ${f.bleed} round(s) left.`);
+    }
+    if (f.sim['Wine Gourd']) heal(f, f.hpMax * 0.025, 'Wine Gourd');
+    if (f.sim['Sunfire Armor'] && melee && roll(0.35)) {
+      const d = R(f.hpMax * 0.04); o.hp -= d; f.dmgDealt += d;
+      log(f.side, 'dot', `${f.name}'s Sunfire Armor scorches ${o.name} for ${d} true damage.`);
+    }
+    if (f.sim['Pure Gold Shield'] && round > 0 && round % 3 === 0) grantShield(f, f.hpMax * 0.04);
+    if (f.sim['Helmet of Calmness'] && round > 0 && round % 5 === 0) heal(f, (f.hpMax - f.hp) * 0.20, 'Helmet of Calmness (20% of lost HP)');
+    if (f.sim['Obsidian Armor'] && round === 6) { f.obsidianPhase = 2; log(f.side, 'note', `${f.name}'s Obsidian Armor wears off — damage taken +50% from now on.`); }
+    if (f.disarm > 0) f.disarm--;
+    if (f.inspire > 0) f.inspire--;
+    if (f.silence > 0) f.silence--;
+    if (f.parry > 0) f.parry--;
+    /* Battle Axe surge */
+    if (f.sim['Battle Axe'] && !f.battleAxeOn && f.hp <= f.hpMax * 0.5) {
+      f.battleAxeOn = true; f.atkCur += 18;
+      log(f.side, 'buff', `${f.name} surges — Battle Axe grants +18 ATK and +20% leech at half HP.`);
+    }
+    /* Copper Shield save */
+    if (f.sim['Copper Shield'] && !f.copperUsed && f.hp <= f.hpMax * 0.5) {
+      f.copperUsed = true;
+      grantShield(f, f.hpMax * 0.10);
+      heal(f, f.hpMax * 0.30, 'Copper Shield save');
+      log(f.side, 'buff', `${f.name}'s Copper Shield flares — 10% shield and 30% HP restored.`);
+    }
+    /* Circle Blade ramp decays toward 0 only by resetting on... it stacks per damage taken; keep it growing */
+    /* Longyuan ramp */
+    if (f.sim['Longyuan Sword'] && round > 1 && roll(0.30)) { f.longyuanStacks++; f.atkCur = f.atkBase * (1 + 0.01 * f.longyuanStacks); }
+    /* ATK recompute from debuffs/buffs */
+    let mult = 1;
+    if (f.disarm > 0) mult *= 0.20;
+    if (f.inspire > 0) mult *= 1.15;
+    f.atkCur = Math.max(1, Math.round(f.atkBase * (1 + 0.01 * (f.longyuanStacks || 0)) * mult)) + (f.guillotineAtk || 0) + (f.battleAxeOn ? 18 : 0);
+    /* Whirlwind exclusive: bleed feedback heal */
+    if (f.exclusive && /restores HP by 40%/.test(f.exclusive.effect) && f.bleedFeedback !== true) { f.bleedFeedback = true; }
+  }
+
+  /* ---------- main loop ---------- */
+  while (round < 40 && a.hp > 0 && b.hp > 0) {
+    round++;
+    roundStart(a, b); roundStart(b, a);
+    if (a.hp <= 0 || b.hp <= 0) break;
+    for (const f of order) { turn(f, f === a ? b : a); if (a.hp <= 0 || b.hp <= 0) break; }
+  }
+
+  let winner = null;
+  if (a.hp <= 0 && b.hp <= 0) winner = 'draw';
+  else if (b.hp <= 0) winner = 'a';
+  else if (a.hp <= 0) winner = 'b';
+  else winner = a.hp / a.hpMax > b.hp / b.hpMax ? 'a' : (b.hp / b.hpMax > a.hp / a.hpMax ? 'b' : 'draw');
+
+  const w = winner === 'a' ? a : winner === 'b' ? b : null;
+  log(null, 'end', winner === 'draw'
+    ? `Draw after ${round} rounds — both fighters still standing (${R(a.hp / a.hpMax * 100)}% vs ${R(b.hp / b.hpMax * 100)}% HP).`
+    : `${w.name} wins after ${round} rounds — ${R(w.hp)}/${R(w.hpMax)} HP (${R(w.hp / w.hpMax * 100)}%) left. Total damage: ${a.name} ${R(a.dmgDealt)} · ${b.name} ${R(b.dmgDealt)}.`);
+
+  return { a: vis(a), b: vis(b), setupA: a, setupB: b, events: ev, winner, rounds: round, dmgA: R(a.dmgDealt), dmgB: R(b.dmgDealt) };
+}
