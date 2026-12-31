@@ -5,8 +5,8 @@
    maximum damage, 1v1 burst, solo survivability and crowd survivability —
    then writes a verdict, per-effect reads, warnings and next-pick advice. */
 
-import { db, esc, bar, allCommon, findExclusive } from './core.js?v=2.7.0';
-import { POTENTIAL, potState, potUsed, seasonTotals } from './potential.js?v=2.7.0';
+import { db, esc, bar, allCommon, findExclusive } from './core.js?v=2.8.0';
+import { POTENTIAL, potState, potUsed, seasonTotals } from './potential.js?v=2.8.0';
 
 /* ------------------------------------------------------------
    The rulebook.
@@ -60,7 +60,7 @@ const COMMON_META = {
 
   'Dodge Boots': { a: { d1: 3.4, dN: 2.8 }, t: ['dodge'], r: 'A [10-35]% chance to dodge everything \u2014 unreliable, but it rolls every single hit.' },
   'Flying Guillotine': { a: { bu: 3, dm: 1.4, ao: .4 }, t: ['executioner'], r: 'Slays targets under [5-20]% HP and stacks ATK forever \u2014 snowballs through weak lines.' },
-  'Time Flag': { a: {}, t: ['seasonal'], q: true, r: 'One random type is granted when the flag is crafted \u2014 but rerolls let you aim for the route you want: +(3+level)\u00d710 HP or +(3+level) ATK per season, across the four seasons. Worthless inside a single battle; enormous across a campaign.' },
+  'Time Flag': { a: {}, t: ['seasonal', 'late game'], q: true, r: 'One random type is granted when the flag is crafted, rerollable to the one you want: +(3+level)\u00d710 HP or +(3+level) ATK per season, across the four seasons. No in-battle trigger \u2014 but the stats it banks are permanent, carried into every battle, and a maxed flag outscales whole equipment slots late game.' },
   'Hourglass': { a: { ut: 2.8, bu: .8, dm: .6 }, t: ['tempo'], r: 'A [5-25]% chance to act 2 rounds \u2014 an extra action multiplies every other effect on this bench.' },
   'Blinding Pendant': { a: { d1: 1.4, dN: 1.4, ut: .8 }, t: ['control'], r: 'True damage taken may stun the attacker for a round \u2014 chip and true-damage meta hates you.' },
   'Darksteel Staff': { a: { dm: 1.8, bu: 1.4, he: 1 }, t: ['skirmish'], r: 'First hit on each new target: +([10-25]% max HP) true damage and a shield worth 40% of it.' }
@@ -415,16 +415,33 @@ const KEYS = ['dm', 'bu', 'ao', 'd1', 'dN', 'he', 'ut'];
 
 /* investment items are graded from the stats you set on their forge slot /
    the armory calculator (potential.js), not from a fixed assumption */
-function effectMeta(name) {
+function effectMeta(name, w) {
   const meta = COMMON_META[name];
   if (!meta) return { a: {}, r: 'No notes on file for this effect.', t: [], q: false };
   const def = POTENTIAL[name];
   const st = def ? potState[name] : null;
   if (!def || !st) return meta;
   if (def.seasonal) {
+    /* the flag pays out as permanent stats: grade the banked totals against
+       the arm's own Lv.6 troop (or a typical trooper when unmapped) */
     const s = seasonTotals(name);
     const isHp = s.route === 'hp';
-    return { ...meta, a: {}, r: `${meta.r} Your flag: ${isHp ? 'HP' : 'ATK'} route, Lv.${s.level} after ${s.seasons} season${s.seasons === 1 ? '' : 's'} \u2014 +${s.chosen} ${isHp ? 'HP' : 'ATK'} so far.` };
+    const troop = w ? db.troops.troops.find((t) => t.name === w.cls) : null;
+    const baseAtk = troop ? (troop.levels['6'].atkAvg || 30) : 30;
+    const baseHp = troop ? (troop.levels['6'].hp || 350) : 350;
+    const a = {};
+    if (isHp) {
+      const p = Math.min(1.6, s.chosen / baseHp);
+      a.d1 = p * 2.4; a.dN = p * 2.2; a.he = p * .4;
+    } else {
+      const p = Math.min(1.6, s.chosen / baseAtk);
+      a.dm = p * 3; a.bu = p * 1.6;
+    }
+    const pct = isHp ? Math.round(s.chosen / baseHp * 100) : Math.round(s.chosen / baseAtk * 100);
+    return {
+      ...meta, a,
+      r: `${meta.r} Your flag: ${isHp ? 'HP' : 'ATK'} route, Lv.${s.level} after ${s.seasons} season${s.seasons === 1 ? '' : 's'} \u2014 +${s.chosen} ${isHp ? 'HP' : 'ATK'}${troop ? ` (about ${pct}% of this arm\u2019s Lv.6 baseline)` : ''} carried into every battle.`
+    };
   }
   const a = {};
   def.parts.forEach((p) => {
@@ -467,7 +484,7 @@ export function scoreBuild(f) {
   const sum = { dm: 0, bu: 0, ao: 0, d1: 0, dN: 0, he: 0, ut: 0 };
   const add = (meta) => { if (meta) KEYS.forEach((k) => { sum[k] += meta.a[k] || 0; }); };
   add(w ? WEAPON_META[w.name] : null);
-  picks.forEach((p) => add(effectMeta(p.name)));
+  picks.forEach((p) => add(effectMeta(p.name, w)));
   return {
     w, picks, sum,
     disp: {
@@ -553,9 +570,17 @@ function tipsOf(s) {
       ? `${n} is at full potential \u2014 graded accordingly.`
       : `${n} has ${used}/${POTENTIAL[n].cap} recasts paid \u2014 graded for what it is now, not its ceiling. Edit its stats right on the slot.`);
   }
-  if (has('Time Flag')) push(5, false, 'The Time Flag does nothing inside a battle \u2014 pick its route, level and seasons on the slot; the payout only lands across the four seasons. Grade it by the campaign, not the fight.');
+  if (has('Time Flag')) {
+    const s = seasonTotals('Time Flag');
+    const isHp = s.route === 'hp';
+    const troop = w ? db.troops.troops.find((t) => t.name === w.cls) : null;
+    const mult = troop ? (isHp ? s.hp / (troop.levels['6'].hp || 350) : s.atk / (troop.levels['6'].atkAvg || 30)) : null;
+    push(4, false, `The Flag banks permanent stats, not battle triggers: +${isHp ? s.hp : s.atk} ${isHp ? 'HP' : 'ATK'} after ${s.seasons} season${s.seasons === 1 ? '' : 's'}${mult ? ` \u2014 roughly ${Math.round(mult * 100)}% of this arm\u2019s Lv.6 baseline, carried into every battle` : ''}. Late game that outscales whole combat slots; at one season it is still finding its feet.`);
+    if (!isHp && s.seasons > 0 && names.some((n) => ['Crit Blade', 'Longyuan Sword', 'Darts', 'Crescent Blade', 'Mace', 'Hook Swords', 'Qiankun Saber'].includes(n))) {
+      push(4, false, `Flat ATK from the Flag multiplies through every % effect on this bench \u2014 crits, ATK ramps and true-damage conversions all scale with those +${s.atk} points.`);
+    }
+  }
   if (has('Army Flag')) push(5, false, 'The Flag only plants when you die \u2014 it strengthens the army, not this unit.');
-  if (has('Time Flag')) push(6, false, 'Time Flag pays out season by season on the strategic map, not inside battles.');
   if (has('Hourglass')) push(5, false, 'Every extra round from the Hourglass multiplies your damage, your actives and your healing alike.');
 
   /* real class data: rage cost of the mapped troop's active */
@@ -591,7 +616,7 @@ function recruitsOf(f, s) {
   const weakest = AXES.reduce((lo, [k]) => (s.disp[k] < s.disp[lo] ? k : lo), 'dm');
   const balanced = AXES.every(([k]) => s.disp[k] >= 6);
   const scored = cands.map((it) => {
-    const meta = effectMeta(it.name);
+    const meta = effectMeta(it.name, s.w);
     const d = deltas(meta);
     const aim = balanced ? power(meta) : d[weakest] * 2 + power(meta) * 0.3;
     const top = Object.entries(d).sort((x, y) => y[1] - x[1])[0];
@@ -611,9 +636,9 @@ function pickGrade(n) {
   return ['D', 'c'];
 }
 
-function pickGrades(picks) {
+function pickGrades(picks, w) {
   return picks.map((p) => {
-    const d = deltas(effectMeta(p.name));
+    const d = deltas(effectMeta(p.name, w));
     const top = Object.entries(d).sort((x, y) => y[1] - x[1])[0][1];
     const [letter, cls] = pickGrade(Math.max(0, top));
     return { name: p.name, letter, cls };
@@ -649,7 +674,7 @@ export function advisorHtml(f) {
   const verdict = verdictOf(s);
   const tips = tipsOf(s);
   const rec = recruitsOf(f, s);
-  const grades = pickGrades(s.picks);
+  const grades = pickGrades(s.picks, s.w);
   const peak = AXES.reduce((hi, [k]) => (s.disp[k] > s.disp[hi] ? k : hi), 'dm');
   const gap = AXES.reduce((lo, [k]) => (s.disp[k] < s.disp[lo] ? k : lo), 'dm');
   const axisLabel = (k) => AXES.find(([id]) => id === k)[1];
@@ -680,7 +705,7 @@ export function advisorHtml(f) {
   const reads = s.picks.length ? `
     <ul class="advisor__reads">
       ${grades.map((g) => {
-        const meta = effectMeta(g.name);
+        const meta = effectMeta(g.name, s.w);
         return `<li><b>${esc(g.name)} <span class="axis__grade axis__grade--${g.cls}" title="Contribution grade in this build">${g.letter}</span></b>${esc(meta.r || 'No notes on file for this effect.')}</li>`;
       }).join('')}
     </ul>` : '';
