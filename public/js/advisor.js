@@ -316,6 +316,80 @@ export function roadFor(weapon, idx) {
   return roads && roads.paths[Number(idx)] ? { name: roads.paths[Number(idx)].name, fx: [...roads.paths[Number(idx)].fx] } : null;
 }
 
+/* ------------------------------------------------------------
+   Situational standards: complete loadouts that work on any
+   arm, filed by the situation they answer.
+   ------------------------------------------------------------ */
+export const SITUATION_PRESETS = [
+  { name: 'The Executioner', for: 'deleting one target fast', fx: ['Flying Guillotine', 'Crit Blade', 'Darts', 'Hook Swords'], why: 'True damage and crits strip armor and HP alike \u2014 Guillotine executes whatever survives the opening exchange.' },
+  { name: 'The Anvil', for: 'holding a chokepoint', fx: ['Lamellar Cuirass', 'Iron Shield', 'Helmet of Calmness', 'Pure Gold Shield'], why: 'Capped hits, halved melee, stacking shields and squad healing \u2014 the line does not move.' },
+  { name: 'Crowd shredder', for: 'sieges and packed fields', fx: ['Qiankun Saber', 'Spiked Mace', 'Ring of Burning Heart', 'Sunfire Armor'], why: 'Splash, kill novas, burning hearts and round-start scorch \u2014 value multiplied by every extra enemy standing there.' },
+  { name: 'The Leech', for: 'long, grindy fights', fx: ['Leech Sword', 'Circle Blade', 'Bloodrage Belt', 'Wine Gourd'], why: 'Every attack drinks and every round refills \u2014 out-last anything that cannot burst you down first.' },
+  { name: 'Anti-tank kit', for: 'high-HP, high-DR lines', fx: ['Hook Swords', 'Mace', 'Billhook', 'Darts'], why: 'Percent-HP bites and true damage ignore everything a tank stacks \u2014 the wall is just a target.' },
+  { name: 'Glass nuke', for: 'when the first strike must kill', fx: ['Crescent Blade', 'Crit Blade', 'Longyuan Sword', 'Darts'], why: 'Maximum damage, doubled incoming damage \u2014 win in three exchanges or die in two. Bring a healer or a plan.' },
+  { name: 'Rage engine', for: 'signature skills that win fights', fx: ['Dual Axe', 'Bloodrage Belt', 'Hourglass', 'Battle Axe'], why: 'Faster actives and double turns \u2014 built for arms whose active skill is the whole point.', avoidNoActive: true },
+  { name: 'Duelist standard', for: 'unknown matchups', fx: ['Hook Swords', 'Crit Blade', 'Iron Shield', 'Wine Gourd'], why: 'Burst, anti-tank hooks and just enough guard \u2014 the safe answer when you cannot scout the enemy first.' },
+  { name: 'Elusive ghost', for: 'surviving focus fire', fx: ['Dodge Boots', 'Mirror Armor', 'Blinding Pendant', 'Iron Shield'], why: 'Dodge, stacking DR per attacker and stun-backs \u2014 let them waste their turns on you while the line works.' },
+  { name: 'Recruit budget', for: 'brand-new campaigns', fx: ['Cureblade', 'Crit Blade', 'Meteor Hammer', 'Longyuan Sword'], why: 'Everything here unlocks at Smithy Lv.1 \u2014 a real loadout on day one, before you can smelt anything better.', note: 'Smithy Lv.1 \u00b7 day-one loadout' }
+];
+
+/* one preset by key: 'road:<i>' for the arm's roads, 'std:<i>' for situational standards */
+export function presetFor(weapon, key) {
+  const [kind, idx] = String(key).split(':');
+  if (kind === 'road') {
+    const r = roadFor(weapon, Number(idx));
+    return r ? { ...r, kind } : null;
+  }
+  const p = SITUATION_PRESETS[Number(idx)];
+  return p ? { name: p.name, fx: [...p.fx], kind: 'std' } : null;
+}
+
+/* the Best Builds dialog body: arm roads + situational standards */
+export function buildsHtml(f) {
+  const w = findExclusive(f.weapon);
+  const roads = w && WEAPON_ROADS[w.name];
+  const match = roadMatchOf(f, w);
+  const troop = w ? db.troops.troops.find((t) => t.name === w.cls) : null;
+  const noActive = troop ? !troop.skills.some((sk) => sk.type === 'active') : false;
+
+  const fxTags = (names) => `<div class="road__fx">${names.map((n) =>
+    `<span class="tag ${COMMON_META[n] && COMMON_META[n].q ? 'tag--red' : 'tag--ghost'}">${esc(n)}</span>`).join('')}</div>`;
+
+  const roadRows = roads ? match.roads.paths.map((p, i) => {
+    const m = match.scored[i];
+    return `<div class="build">
+        <div class="build__head"><b>${esc(p.name)}</b><span class="road__match${m.hits === 4 ? ' road__match--on' : ''}">${m.hits}/4${m.hits === 4 ? ' \u00b7 forged' : ''}</span><small>road for ${esc(w.name)}</small></div>
+        <p>${esc(p.why)}</p>
+        ${fxTags(p.fx)}
+        <button type="button" class="btn btn--dark btn--sm build__load" data-preset="road:${i}">Load build</button>
+      </div>`;
+  }).join('') : `<p class="muted small" style="margin:4px 0 0">Pick an Exclusive arm first to unlock its three roads \u2014 the standards below work on any arm.</p>`;
+
+  const stdRows = SITUATION_PRESETS.map((p, i) => {
+    const fit = p.avoidNoActive && noActive
+      ? '<span class="tag tag--red">poor fit \u00b7 this arm has no active skill</span>' : '';
+    const note = p.note ? `<span class="tag tag--jade">${esc(p.note)}</span>` : '';
+    return `<div class="build">
+        <div class="build__head"><b>${esc(p.name)}</b>${note}${fit}<small>for ${esc(p.for)}</small></div>
+        <p>${esc(p.why)}</p>
+        ${fxTags(p.fx)}
+        <button type="button" class="btn btn--dark btn--sm build__load" data-preset="std:${i}">Load build</button>
+      </div>`;
+  }).join('');
+
+  return `
+    <div class="builds__group">
+      <h3 class="kicker builds__label">${w ? 'Roads for ' + esc(w.name) : 'Arm roads'}</h3>
+      ${roadRows}
+    </div>
+    <div class="builds__group">
+      <h3 class="kicker builds__label">Situational standards \u00b7 any arm</h3>
+      ${stdRows}
+    </div>`;
+}
+
+/* ---------- axes & grades ---------- */
+
 /* how close the current bench is to each road */
 function roadMatchOf(f, w) {
   const roads = w && WEAPON_ROADS[w.name];

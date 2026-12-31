@@ -3,7 +3,7 @@ import {
   db, state, esc, cap, fmt, allCommon, allExclusive, findExclusive, itemPic, toast,
   persistLoadouts
 } from './core.js';
-import { advisorHtml, effectTagChips, weaponRead, roadFor } from './advisor.js';
+import { advisorHtml, effectTagChips, weaponRead, roadFor, buildsHtml, presetFor } from './advisor.js';
 
 const MAX = 2;
 const byName = (name) => allCommon().find((it) => it.name === name);
@@ -75,6 +75,7 @@ export function viewForge() {
             <hr class="rule">
             <div class="pool-toolbar">
               <button type="button" class="btn btn--sm" data-roll>Roll 8 effects</button>
+              <button type="button" class="btn btn--ghost btn--sm" data-builds>Best builds</button>
               <button type="button" class="chip" data-showall hidden>Show all 42</button>
               <label class="sr-only" for="forge-filter">Filter common effects</label>
               <input id="forge-filter" class="field" type="search" placeholder="Filter common effects" value="${esc(f.filter)}" autocomplete="off" spellcheck="false">
@@ -89,6 +90,22 @@ export function viewForge() {
           <div id="forge-saved"></div>
         </aside>
       </div>
+
+      <dialog id="builds-dialog" class="builds" aria-labelledby="builds-title">
+        <div class="builds__head">
+          <div>
+            <span class="kicker">Quartermaster\u2019s book</span>
+            <h2 id="builds-title">Best builds</h2>
+          </div>
+          <button type="button" class="settings__close" data-builds-close aria-label="Close best builds">\u2715</button>
+        </div>
+        <p class="builds__lead">Complete loadouts, one click each. The arm\u2019s own roads come first; the situational standards below them work on any arm and answer a situation instead of a weapon.</p>
+        <div class="builds__body" id="builds-body"></div>
+        <div class="builds__foot">
+          <p class="builds__status" id="builds-status" aria-live="polite"></p>
+          <button type="button" class="btn btn--sm" data-builds-close>Done</button>
+        </div>
+      </dialog>
     </div>`;
 }
 
@@ -262,6 +279,42 @@ export function initForge(root) {
   if (!page) return;
   paintForge(page);
 
+  /* ---------- Best builds dialog ---------- */
+  const buildsDlg = page.querySelector('#builds-dialog');
+  const buildsBody = page.querySelector('#builds-body');
+  const buildsStatus = page.querySelector('#builds-status');
+  const buildsBtn = page.querySelector('[data-builds]');
+
+  const openBuilds = () => {
+    if (!buildsDlg || !buildsBody) return;
+    buildsBody.innerHTML = buildsHtml(state.forge);
+    buildsStatus.textContent = '';
+    if (typeof buildsDlg.showModal === 'function') {
+      if (!buildsDlg.open) buildsDlg.showModal();
+    } else {
+      buildsDlg.setAttribute('open', '');
+    }
+    document.body.classList.add('builds-open');
+  };
+
+  const closeBuilds = () => {
+    if (!buildsDlg) return;
+    if (typeof buildsDlg.close === 'function' && buildsDlg.open) buildsDlg.close();
+    else buildsDlg.removeAttribute('open');
+    document.body.classList.remove('builds-open');
+    if (buildsBtn) buildsBtn.focus({ preventScroll: true });
+  };
+
+  if (buildsDlg) {
+    buildsDlg.addEventListener('close', () => {
+      document.body.classList.remove('builds-open');
+      if (buildsBtn) buildsBtn.focus({ preventScroll: true });
+    });
+    buildsDlg.addEventListener('click', (e) => {
+      if (e.target === buildsDlg) closeBuilds(); /* backdrop click */
+    });
+  }
+
   page.addEventListener('change', (e) => {
     if (e.target.id !== 'forge-weapon') return;
     state.forge.weapon = e.target.value || null;
@@ -276,7 +329,7 @@ export function initForge(root) {
 
   page.addEventListener('click', async (e) => {
     const f = state.forge;
-    const t = e.target.closest('[data-target],[data-roll],[data-showall],[data-add],[data-remove],[data-save],[data-share],[data-clear],[data-load-id],[data-del-id],[data-road]');
+    const t = e.target.closest('[data-target],[data-roll],[data-showall],[data-add],[data-remove],[data-save],[data-share],[data-clear],[data-load-id],[data-del-id],[data-road],[data-builds],[data-builds-close],[data-preset]');
     if (!t) return;
     const d = t.dataset;
 
@@ -351,6 +404,21 @@ export function initForge(root) {
       page.querySelector('#forge-filter').value = '';
       paintForge(page);
       toast(`Forged the ${path.name} road for ${f.weapon}`);
+    } else if (d.builds !== undefined) {
+      openBuilds();
+    } else if (d.buildsClose !== undefined) {
+      closeBuilds();
+    } else if (d.preset !== undefined) {
+      const p = presetFor(f.weapon, d.preset);
+      if (!p) { if (buildsStatus) buildsStatus.textContent = 'That build is not on file.'; return; }
+      f.innates = p.fx.slice(0, MAX);
+      f.smelts = p.fx.slice(MAX);
+      f.pool8 = null;
+      f.target = 'smelt';
+      page.querySelector('#forge-filter').value = '';
+      paintForge(page);
+      closeBuilds();
+      toast(`Loaded ${p.name} for ${f.weapon || 'the bench'}`);
     } else if (d.loadId !== undefined) {
       const item = state.loadouts.find((l) => l.id === d.loadId);
       if (!item) return;

@@ -31,7 +31,7 @@ Then open http://localhost:3001 (set `PORT` to use another port, e.g. `3000` to 
 | `#/troops/:id` | Troop dossier with level toggle and an interactive 11×11 **Tactics board**: test Move reach, Attack range, Active Skill footprints, facing and dash destinations. |
 | `#/equipment/common` | Common armory: 42 effects by Smithy tier, type filters, text filter, grid or full list, inspector with the forge hand-off. |
 | `#/equipment/exclusive` | Exclusive armory: 26 signature arms grouped by line, with crafting/smelting rules and a "Forge this arm" link. |
-| `#/forge` | **Forge Bench**: pick an Exclusive arm, roll 8 random Common effects (or browse all 42), assign 2 innate + 2 smelted effects, save loadouts in this browser and copy a share link. The **Quartermaster** advisor card rates the build live as you pick. |
+| `#/forge` | **Forge Bench**: pick an Exclusive arm, roll 8 random Common effects (or browse all 42), assign 2 innate + 2 smelted effects, save loadouts in this browser and copy a share link. The **Quartermaster** advisor card rates the build live as you pick, and **Best builds** loads curated presets — the arm's three roads plus ten situational standards. |
 | `#/compare` | **Versus table**: compare 2–3 troops side by side (try `#/compare?a=lancer&b=twin-spearman`), highlight the highest HP/ATK, shuffle matchups. |
 
 Global extras:
@@ -76,6 +76,7 @@ Type pairings (display font + body font, loaded lazily from Google Fonts when ch
 The Forge Bench's side card is a built-in advisor — not a cloud AI. `public/js/advisor.js` is a hand-authored rulebook covering all 42 Common effects and all 26 Exclusive signatures, written from the real effect text (rolls, HP/ATK, class data). As you pick, it re-rates the bench instantly:
 
 - **Doctrine & three roads:** every Exclusive arm gets a strategic identity ("why it works", from its real stats and signature) plus three authored build paths — e.g. the Modao Saber's *Anti-tank shredder* (Crit Blade + Darts + Longyuan Sword + Qiankun Saber), *Execution snowball* and *Trading duelist*. Each road explains its own reasoning, shows a live n/4 match badge against your bench, and has a **Forge this road** button that loads the whole 2+2 loadout in one click.
+- **Best builds book:** the **Best builds** button next to the forge roll opens the Quartermaster's book of presets — the arm's three roads plus ten situational standards that work on any arm (The Executioner, The Anvil, Crowd shredder, The Leech, Anti-tank kit, Glass nuke, Rage engine, Duelist standard, Elusive ghost, Recruit budget). Each loads the full 2+2 loadout in one click, with fit warnings (the Rage engine is flagged on arms with no active skill) and a day-one Smithy Lv.1 budget option for new campaigns.
 - **Why this works:** once your bench overlaps a road by 2+ effects, the card explains the build in the road's own terms and names the missing pieces.
 - **Four axes, graded S–F:** maximum damage, burst vs a single enemy, survivability against one enemy and survivability against a crowd. Contributions can be negative — Crescent Blade raises damage and tanks your survival grades.
 - **A verdict archetype:** Executioner, Duelist, Glass blade, Sustain bruiser, The anvil, Line breaker, Tempo engine, Line sergeant, Skirmisher or Shield line, with a line on how the kit wants to be played.
@@ -83,7 +84,7 @@ The Forge Bench's side card is a built-in advisor — not a cloud AI. `public/js
 - **Warnings and tips:** dangers first (glass-cannon builds, Obsidian Armor's round-5 cliff, Iron Shield's ranged blind spot, recast-only items), then synergies — including the troop's real Rage cost when the arm maps to one of the six spearmen (e.g. "Unbridled Dance costs 5/8 Rage").
 - **Next recruits:** with open slots it names the best three effects from the current pool (the rolled 8, if you rolled) aimed at the build's weakest axis — click a chip to slot one in.
 
-Tuning the rulebook means editing the numbers in `COMMON_META` / `WEAPON_META` and the strategy in `WEAPON_ROADS` — the axis letters, verdict archetypes, tips, doctrine and roads all derive from those.
+Tuning the rulebook means editing the numbers in `COMMON_META` / `WEAPON_META`, the strategy in `WEAPON_ROADS` and the presets in `SITUATION_PRESETS` — the axis letters, verdict archetypes, tips, doctrine, roads and the Best builds book all derive from those.
 
 ## Edit the content
 

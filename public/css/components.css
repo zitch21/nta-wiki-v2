@@ -344,6 +344,42 @@ th button:focus-visible { outline: 3px solid var(--straw); outline-offset: 4px; 
 .road__fx { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 9px; }
 .road__go { margin-top: 10px; }
 
+/* ---------- Best builds dialog ---------- */
+body.builds-open { overflow: hidden; }
+.builds {
+  width: min(720px, calc(100vw - 24px));
+  max-height: min(88vh, 900px);
+  margin: auto; padding: 0; overflow: auto;
+  background: var(--wood); color: var(--cream);
+  border: 2px solid var(--gold); border-radius: 0;
+  box-shadow: 8px 8px 0 var(--shadow);
+}
+.builds::backdrop { background: rgba(8, 5, 3, .72); }
+.builds__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; padding: 20px 22px 14px; border-bottom: 2px dashed var(--line-soft); }
+.builds__head h2 { margin-top: 6px; color: var(--gold); font-size: clamp(1.5rem, 4vw, 2.05rem); }
+.builds__lead { padding: 14px 22px 2px; color: var(--muted); font-size: .9rem; line-height: 1.55; max-width: 66ch; }
+.builds__body { padding: 4px 22px 8px; display: grid; gap: 18px; }
+.builds__label { margin: 4px 0 2px; }
+.builds__foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 14px 22px 18px; border-top: 2px dashed var(--line-soft); margin-top: 10px; }
+.builds__status { flex: 1 1 200px; font: 600 .64rem/1.5 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+
+.build { padding-top: 12px; border-top: 1px dashed var(--line-soft); }
+.build:first-child { border-top: 0; padding-top: 4px; }
+.build__head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.build__head b { font: 600 1.05rem var(--display); color: var(--gold); }
+.build__head small { font: 600 .6rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-left: auto; }
+.build > p { margin-top: 7px; font-size: .82rem; line-height: 1.55; color: var(--text-soft); }
+.build__load { margin-top: 10px; }
+
+@media (max-width: 640px) {
+  .builds__head { padding: 16px 16px 12px; }
+  .builds__lead { padding: 12px 16px 0; }
+  .builds__body { padding: 4px 16px 6px; }
+  .builds__foot { padding: 12px 16px 16px; }
+  .builds__foot .btn { flex: 1 1 auto; }
+  .build__head small { flex-basis: 100%; margin-left: 0; }
+}
+
 .advisor__sigread { margin-top: 10px; font-size: .84rem; line-height: 1.5; color: var(--muted); }
 .advisor__sigread b { color: var(--gold); font-weight: 600; }
 
