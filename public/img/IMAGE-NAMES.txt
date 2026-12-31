@@ -10,6 +10,24 @@ dagger-axe-soldier.png
 modao-soldier.png
 long-swordsman.png
 twin-spearman.png
+longbowman.png
+crossbowman.png
+toxibowman.png
+hunter.png
+improved-crossbowman.png
+fire-bowman.png
+saber-shield-soldier.png
+heavy-shield-soldier.png
+spear-shield-soldier.png
+hammer-shield-soldier.png
+sword-shield-soldier.png
+axe-shield-soldier.png
+sword-cavalry.png
+spear-cavalry.png
+broadsword-cavalry.png
+heavy-cavalry.png
+bow-cavalry.png
+axe-cavalry.png
 
 FOLDER: img/equipment  (Common)
 cureblade.png
