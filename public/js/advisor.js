@@ -5,8 +5,8 @@
    maximum damage, 1v1 burst, solo survivability and crowd survivability —
    then writes a verdict, per-effect reads, warnings and next-pick advice. */
 
-import { db, esc, bar, allCommon, findExclusive } from './core.js?v=2.9.0';
-import { POTENTIAL, potState, potUsed, seasonTotals } from './potential.js?v=2.9.0';
+import { db, esc, bar, allCommon, findExclusive } from './core.js?v=2.10.0';
+import { POTENTIAL, potState, potUsed, seasonTotals } from './potential.js?v=2.10.0';
 
 /* ------------------------------------------------------------
    The rulebook.
@@ -415,34 +415,35 @@ const KEYS = ['dm', 'bu', 'ao', 'd1', 'dN', 'he', 'ut'];
 
 /* Meteor Hammer is graded in the arm's context: behind a tank screen,
    +1 range converts a mid-reach unit into a protected backline damage
-   dealer — but crowd arms that dive into the pile never spend it. */
+   dealer — and distance is armor, so it pays into survivability too.
+   d1 = how much the reach protects this arm against a single enemy. */
 const METEOR_CONTEXT = {
-  'Dagger-axe': { mult: 2.2, why: 'reach 2\u21923 turns the scalpel into a backline sniper \u2014 behind the tanks it trades punches with bowmen and wins them.', tip: [3, false, 'Meteor Hammer on a Dagger-axe is the pro play: reach 3 from behind the tank screen snipes like a bowman, and the Dodge pierce deletes evasive duelists.'] },
-  'Modao Saber': { mult: 1.7, why: 'the rack\u2019s biggest swings gain a tile of safety \u2014 force-maxed opening pokes from behind the tanks, out of basic-answer range.' },
-  'Spear': { mult: 1.7, why: 'Stab starts a tile deeper and pokes from behind the line \u2014 the pierce opens dodge-stackers for the whole formation.' },
-  'Lance': { mult: 1.6, why: 'basic pokes gain a tile of safety behind the tanks while Project already owns the far field.' },
-  'Sword&Shield': { mult: 1.5, why: 'reach 1\u21922 lets the counter-guard poke from behind allies instead of standing inside the mess.' },
-  'Long Spear': { mult: 1.5, why: 'the Charge tank pokes at 2 tiles \u2014 bruiser damage while staying out of basic-answer range.' },
-  'Axe&Shield': { mult: 1.4, why: 'the stun blender reaches a tile deeper and drags fewer counterattacks home.' },
-  'Recurve Bow': { mult: .8, why: 'the kiting archer stretches chases by one more tile; the pierce answers dodge builds.' },
-  'Longbow': { mult: .7, why: 'the bow already outranges the field \u2014 the Dodge pierce is the real cargo here.' },
-  'Crossbow': { mult: .7, why: 'the bow already outranges the field \u2014 the Dodge pierce is the real cargo here.' },
-  'Toxibow \u00b7 Torment': { mult: .7, why: 'poison already flies far \u2014 the pierce is what this slot is really buying.' },
-  'Toxibow \u00b7 Agony': { mult: .7, why: 'poison already flies far \u2014 the pierce is what this slot is really buying.' },
-  'Toxibow \u00b7 Destruction': { mult: .7, why: 'poison already flies far \u2014 the pierce is what this slot is really buying.' },
-  'Hunter\'s Bow': { mult: .7, why: 'the bow already outranges the field \u2014 the pierce is the real cargo here.' },
-  'Improved Crossbow': { mult: .7, why: 'the bow already outranges the field \u2014 the pierce is the real cargo here.' },
-  'Bow of Fire': { mult: .7, why: 'the bow already outranges the field \u2014 the pierce is the real cargo here.' },
-  'Wood Shield': { mult: .9, why: 'guards do not need reach, but the pierce still lands on whatever tests the line.' },
-  'Iron Hammer': { mult: .9, why: 'the banner lives mid-line; the pierce still helps its escorting pokes.' },
-  'Two-handed Sword': { mult: .4, why: 'Whirlwind is a self-AoE \u2014 it wants bodies around it, not distance from them. Spend the slot on crowds or sustain.', tip: [3, true, 'Meteor Hammer is wasted here: Whirlwind shines inside the crowd, not at range from it. A crowd or sustain effect earns this slot better.'] },
-  'Double Halberds': { mult: .4, why: 'the dance dashes into the thickest pile \u2014 reach never matters to it.', tip: [3, true, 'Meteor Hammer is wasted here \u2014 the dance closes its own distance. Spend the slot on the pile it lands in.'] },
-  'Great Sword': { mult: .5, why: 'Leap Slash closes the distance itself \u2014 the extra tile is gone before it matters.' },
-  'Halberd': { mult: .5, why: 'the sweep rides the charge in; reach does not follow it.' },
-  'Guandao': { mult: .5, why: 'Chop happens inside the melee pile \u2014 reach is not its currency.' },
-  'Sledge Hammer': { mult: .5, why: 'Collider works on knocked-up neighbours \u2014 it must be inside the pile to matter.' },
-  'Mountain Splitting Axe': { mult: .5, why: 'Cleave wants adjacent crowds, not distance from them.' },
-  'Heavy Shield': { mult: .8, why: 'its stance wants enemies adjacent \u2014 reach is nearly wasted, the pierce is not.' }
+  'Dagger-axe': { mult: 2.2, d1: 3.0, why: 'reach 2\u21923 turns the scalpel into a backline sniper \u2014 behind the tanks it trades punches with bowmen and wins them.', tip: [3, false, 'Meteor Hammer on a Dagger-axe is the pro play: reach 3 from behind the tank screen snipes like a bowman, and the Dodge pierce deletes evasive duelists.'] },
+  'Lance': { mult: 1.6, d1: 2.6, why: 'basic pokes gain a tile of safety behind the tanks while Project already owns the far field.' },
+  'Spear': { mult: 1.7, d1: 2.4, why: 'Stab starts a tile deeper and pokes from behind the line \u2014 the pierce opens dodge-stackers for the whole formation.' },
+  'Modao Saber': { mult: 1.7, d1: 2.4, why: 'the rack\u2019s biggest swings gain a tile of safety \u2014 force-maxed opening pokes from behind the tanks, out of basic-answer range.' },
+  'Sword&Shield': { mult: 1.5, d1: 2.2, why: 'reach 1\u21922 lets the counter-guard poke from behind allies instead of standing inside the mess.' },
+  'Long Spear': { mult: 1.5, d1: 2.2, why: 'the Charge tank pokes at 2 tiles \u2014 bruiser damage while staying out of basic-answer range.' },
+  'Axe&Shield': { mult: 1.4, d1: 2.0, why: 'the stun blender reaches a tile deeper and drags fewer counterattacks home.' },
+  'Recurve Bow': { mult: .8, d1: 1.2, why: 'the kiting archer stretches chases by one more tile; the pierce answers dodge builds.' },
+  'Longbow': { mult: .7, d1: 1.2, why: 'the bow already outranges the field \u2014 the Dodge pierce is the real cargo here.' },
+  'Crossbow': { mult: .7, d1: 1.2, why: 'the bow already outranges the field \u2014 the Dodge pierce is the real cargo here.' },
+  'Toxibow \u00b7 Torment': { mult: .7, d1: 1.2, why: 'poison already flies far \u2014 the pierce is what this slot is really buying.' },
+  'Toxibow \u00b7 Agony': { mult: .7, d1: 1.2, why: 'poison already flies far \u2014 the pierce is what this slot is really buying.' },
+  'Toxibow \u00b7 Destruction': { mult: .7, d1: 1.2, why: 'poison already flies far \u2014 the pierce is what this slot is really buying.' },
+  'Hunter\'s Bow': { mult: .7, d1: 1.2, why: 'the bow already outranges the field \u2014 the pierce is the real cargo here.' },
+  'Improved Crossbow': { mult: .7, d1: 1.2, why: 'the bow already outranges the field \u2014 the pierce is the real cargo here.' },
+  'Bow of Fire': { mult: .7, d1: 1.2, why: 'the bow already outranges the field \u2014 the pierce is the real cargo here.' },
+  'Wood Shield': { mult: .9, d1: .6, why: 'guards stand in front by design \u2014 the screen does not screen them, but the pierce still lands.' },
+  'Iron Hammer': { mult: .9, d1: .6, why: 'the banner lives mid-line; the pierce still helps its escorting pokes.' },
+  'Two-handed Sword': { mult: .4, d1: .2, why: 'Whirlwind is a self-AoE \u2014 it wants bodies around it, not distance from them. Spend the slot on crowds or sustain.', tip: [3, true, 'Meteor Hammer is wasted here: Whirlwind shines inside the crowd, not at range from it. A crowd or sustain effect earns this slot better.'] },
+  'Double Halberds': { mult: .4, d1: .2, why: 'the dance dashes into the thickest pile \u2014 reach never matters to it.', tip: [3, true, 'Meteor Hammer is wasted here \u2014 the dance closes its own distance. Spend the slot on the pile it lands in.'] },
+  'Great Sword': { mult: .5, d1: .2, why: 'Leap Slash closes the distance itself \u2014 the extra tile is gone before it matters.' },
+  'Halberd': { mult: .5, d1: .2, why: 'the sweep rides the charge in; reach does not follow it.' },
+  'Guandao': { mult: .5, d1: .2, why: 'Chop happens inside the melee pile \u2014 reach is not its currency.' },
+  'Sledge Hammer': { mult: .5, d1: .2, why: 'Collider works on knocked-up neighbours \u2014 it must be inside the pile to matter.' },
+  'Mountain Splitting Axe': { mult: .5, d1: .2, why: 'Cleave wants adjacent crowds, not distance from them.' },
+  'Heavy Shield': { mult: .8, d1: .4, why: 'its stance wants enemies adjacent \u2014 reach is nearly wasted, the pierce is not.' }
 };
 
 /* investment items are graded from the stats you set on their forge slot /
@@ -457,7 +458,16 @@ function effectMeta(name, w) {
     const ctx = METEOR_CONTEXT[w.name];
     const a = {};
     KEYS.forEach((k) => { a[k] = (meta.a[k] || 0) * ctx.mult; });
-    return { ...meta, a, r: `${meta.r} On the ${w.name}: ${ctx.why}` };
+    if (ctx.d1 !== undefined) {
+      /* distance is armor: the screen keeps single enemies off you, and
+         mostly blunts crowds too (flankers still exist, hence 0.4x) */
+      a.d1 = ctx.d1;
+      a.dN = Math.max(a.dN || 0, ctx.d1 * 0.4);
+    }
+    return {
+      ...meta, a,
+      r: `${meta.r} On the ${w.name}: ${ctx.why}${ctx.d1 >= 1.8 ? ' Distance is armor \u2014 while the screen holds, most enemies never reach a swing.' : ''}`
+    };
   }
   if (!def || !st) return meta;
   if (def.seasonal) {

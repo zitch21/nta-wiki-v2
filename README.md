@@ -88,7 +88,7 @@ The Forge Bench's side card is a built-in advisor — not a cloud AI. `public/js
 
 Tuning the rulebook means editing the numbers in `COMMON_META` / `WEAPON_META`, the strategy in `WEAPON_ROADS` and the presets in `SITUATION_PRESETS` — the axis letters, verdict archetypes, tips, doctrine, roads and the Best builds book all derive from those.
 
-- **Context-aware ratings:** some effects are graded against the arm holding them. Meteor Hammer is the flagship \u2014 on a Dagger-axe it reads as reach 2\u21923 and grades like the backline sniper it becomes behind a tank screen, while on crowd arms like the Two-handed Sword it is flagged as a wasted slot because Whirlwind wants bodies around it, not distance from them.
+- **Context-aware ratings:** some effects are graded against the arm holding them. Meteor Hammer is the flagship \u2014 on a Dagger-axe it reads as reach 2\u21923 and grades like the backline sniper it becomes behind a tank screen, and its reach pays into survivability too ("distance is armor": solo protection at full value, crowd protection at 40%, flankers being the catch), while on crowd arms like the Two-handed Sword it is flagged as a wasted slot because Whirlwind wants bodies around it, not distance from them.
 
 ## Edit the content
 
