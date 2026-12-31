@@ -1,13 +1,13 @@
 /* app.js · router, global events, search, boot */
 import {
   db, state, loadData, esc, pixelIcon, findTroop, allCommon, allExclusive, persistFavorites, toast
-} from './core.js?v=2.10.0';
-import { viewHome, viewTroops, viewTroop, troopTable, viewMissing } from './views-troops.js?v=2.10.0';
-import { viewEquipment, initArmory } from './views-armory.js?v=2.10.0';
-import { viewForge, initForge, applyForgeParams } from './views-forge.js?v=2.10.0';
-import { viewCompare, initCompare, applyCompareParams } from './views-compare.js?v=2.10.0';
-import { initTactics } from './tactics.js?v=2.10.0';
-import { initSettings } from './settings.js?v=2.10.0';
+} from './core.js?v=3.0.0';
+import { viewHome, viewTroops, viewTroop, troopTable, viewMissing } from './views-troops.js?v=3.0.0';
+import { viewEquipment, initArmory } from './views-armory.js?v=3.0.0';
+import { viewForge, initForge, applyForgeParams } from './views-forge.js?v=3.0.0';
+import { viewCompare, initCompare, applyCompareParams } from './views-compare.js?v=3.0.0';
+import { initTactics } from './tactics.js?v=3.0.0';
+import { initSettings } from './settings.js?v=3.0.0';
 
 const app = document.getElementById('app');
 const searchInput = document.getElementById('q');
@@ -38,7 +38,7 @@ function route() {
       html = viewTroop(a);
       const troop = findTroop(a);
       if (troop) init = () => initTactics(app, troop);
-    } else html = viewTroops();
+    } else html = viewTroops(params);
   } else if (section === 'equipment') {
     nav = 'equipment';
     const kind = a === 'exclusive' ? 'exclusive' : 'common';
@@ -101,6 +101,12 @@ app.addEventListener('click', (e) => {
     rerenderAt(window.scrollY, `[data-roster-lvl="${roster.dataset.rosterLvl}"]`);
     return;
   }
+  const cls = e.target.closest('[data-cls]');
+  if (cls) {
+    state.rosterCls = cls.dataset.cls;
+    rerenderAt(window.scrollY, `[data-cls="${cls.dataset.cls}"]`);
+    return;
+  }
   const sort = e.target.closest('[data-sort]');
   if (sort) {
     const s = state.troopSort;
@@ -145,7 +151,7 @@ function buildIndex() {
   const desks = [
     { group: 'Desks', title: 'Forge Bench', sub: 'Build a five-effect Exclusive loadout', href: '#/forge', hay: 'forge roll smelt loadout exclusive weapon build craft' },
     { group: 'Desks', title: 'Versus table', sub: 'Compare two or three troops', href: '#/compare', hay: 'compare versus side by side matchup' },
-    { group: 'Desks', title: 'The muster', sub: 'All six Spearman dossiers', href: '#/troops', hay: 'troops roster spearman list' }
+    { group: 'Desks', title: 'The muster', sub: 'All 24 troop dossiers', href: '#/troops', hay: 'troops roster spearman bowman shieldman cavalry list' }
   ];
   return [...desks, ...troops, ...common, ...exclusive];
 }

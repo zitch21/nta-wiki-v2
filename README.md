@@ -28,13 +28,13 @@ Then open http://localhost:3001 (set `PORT` to use another port, e.g. `3000` to 
 
 | Route | What it does |
 | --- | --- |
-| `#/` | Cover with the game logo plate, the spear line at a glance, pinned troops and the desks. |
-| `#/troops` | Roster cards (Lv.1 / Lv.6 toggle, Pin to muster) and a sortable stat ledger. |
-| `#/troops/:id` | Troop dossier with level toggle and an interactive 11×11 **Tactics board**: test Move reach, Attack range, Active Skill footprints, facing and dash destinations. |
+| `#/` | Cover with the game logo plate, the four class lines at a glance, pinned troops and the desks. |
+| `#/troops` | The muster: **24 troops across four lines** (Spearman, Bowman, Shieldman, Cavalry) with class filters, Lv.1 / Lv.6 toggle, Pin to muster and a sortable stat ledger. |
+| `#/troops/:id` | Troop dossier with level toggle and an interactive 11×11 **Tactics board**: test Move reach, Attack range and Active Skill footprints (`line`, `range`, `self-aoe`, `target-aoe` or `dash-aoe` grids). Every arm's troop links back from the armory. |
 | `#/equipment/common` | Common armory: 42 effects by Smithy tier, type filters, text filter, grid or full list, inspector with the forge hand-off. Investment items (Radiant Plate Armor, Thousand Tempered Blade, Time Flag) get a **potential calculator** in the inspector \u2014 dial the 50 recasts or the four seasons and see exactly what they become. |
-| `#/equipment/exclusive` | Exclusive armory: 26 signature arms grouped by line, with crafting/smelting rules and a "Forge this arm" link. |
+| `#/equipment/exclusive` | Exclusive armory: 26 signature arms grouped by line, with crafting/smelting rules and a "Forge this arm" link \u2014 plus a "Troop dossier" link now that all four lines are documented. |
 | `#/forge` | **Forge Bench**: pick an Exclusive arm, roll 8 random Common effects (or browse all 42), assign 2 innate + 2 smelted effects, save loadouts in this browser and copy a share link. The **Quartermaster** advisor card rates the build live as you pick, and **Best builds** loads curated presets — the arm's three roads plus ten situational standards. |
-| `#/compare` | **Versus table**: compare 2–3 troops side by side (try `#/compare?a=lancer&b=twin-spearman`), highlight the highest HP/ATK, shuffle matchups. |
+| `#/compare` | **Versus table**: compare 2\u20133 troops from any line side by side (try `#/compare?a=longbowman&b=heavy-shield-soldier&c=sword-cavalry`) \u2014 class-grouped pickers, bars scaled to the strongest fighter on the table, highlighted peaks and shuffle matchups. |
 
 Global extras:
 
@@ -94,7 +94,7 @@ Tuning the rulebook means editing the numbers in `COMMON_META` / `WEAPON_META`, 
 
 All wiki content is in `public/data/`:
 
-- `troops.json`: troop stats, costs and skills. Skill text uses `{0}`, `{1}` placeholders; `vals` holds the `[Lv.1, Lv.6]` value for each one. Active skills also carry a `grid` object describing how the Tactics board draws them (`line`, `range`, `self-aoe`, `target-aoe` or `dash-aoe`).
+- `troops.json`: all 24 troops across the four lines. Troop stats, costs and skills. Skill text uses `{0}`, `{1}` placeholders; `vals` holds the `[Lv.1, Lv.6]` value for each one. Active skills also carry a `grid` object describing how the Tactics board draws them (`line`, `range`, `self-aoe`, `target-aoe` or `dash-aoe`). Each class shares one passive \u2014 new-class shared passives carry their `text` inline on the skill; Spearman entries fall back to the top-level `sharedPassive`.
 - `equipment.json`: Common equipment grouped by Smithy level, Exclusive equipment grouped by line, and the crafting rules.
   Roll ranges are written like `[20-50]` and display as a highlighted `20–50`.
 

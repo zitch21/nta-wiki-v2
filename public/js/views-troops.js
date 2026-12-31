@@ -2,8 +2,8 @@
 import {
   db, state, esc, pad2, pixelIcon, allCommon, allExclusive, maxAt, statRow, pips, troopCard,
   troopPic, itemPic, skillText, skillCol, levelKeys
-} from './core.js?v=2.10.0';
-import { tacticsHtml, activeSkill } from './tactics.js?v=2.10.0';
+} from './core.js?v=3.0.0';
+import { tacticsHtml, activeSkill } from './tactics.js?v=3.0.0';
 
 /* ============================================================
    HOME
@@ -27,15 +27,15 @@ export function viewHome() {
   return `
     <section class="cover" aria-labelledby="cover-title">
       <div class="cover__copy">
-        <span class="kicker">Vol. II · The Spearman Edition</span>
+        <span class="kicker">Vol. II \u00b7 The Four Lines Edition</span>
         <h1 class="cover__title" id="cover-title">Know the <em>line</em> before you march.</h1>
-        <p class="cover__lead">A field codex for <b>Ninety Thousand Acres</b>: every Spearman stat, skill and tile reach \u2014 plus the armory, a five-effect forge bench and a versus table. No account, no fluff. Just the ledger.</p>
+        <p class="cover__lead">A field codex for <b>Ninety Thousand Acres</b>: all 24 troops across the four lines \u2014 stats, skills and tile reach \u2014 plus the armory, a five-effect forge bench and a versus table. No account, no fluff. Just the ledger.</p>
         <div class="cover__cta">
           <a class="btn" href="#/troops">Open the muster <span aria-hidden="true">\u2192</span></a>
           <a class="btn btn--ghost" href="#/forge">Forge a weapon</a>
         </div>
         <dl class="cover__tally">
-          <div><dt>${troops.length}</dt><dd>Spear troops</dd></div>
+          <div><dt>${troops.length}</dt><dd>Troops \u00b7 4 lines</dd></div>
           <div><dt>${c}</dt><dd>Common effects</dd></div>
           <div><dt>${x}</dt><dd>Exclusive arms</dd></div>
         </dl>
@@ -54,16 +54,23 @@ export function viewHome() {
 
     <section class="section" aria-labelledby="line-title">
       <div class="section__head">
-        <div><span class="kicker">The roster</span><h2 id="line-title">The spear line</h2></div>
-        <div class="row-gap">
-          <div class="levels" role="group" aria-label="Stats level">
-            <button type="button" class="chip" data-roster-lvl="1" aria-pressed="${lvl === '1'}">Lv.1</button>
-            <button type="button" class="chip" data-roster-lvl="6" aria-pressed="${lvl === '6'}">Lv.6</button>
-          </div>
-          <a class="btn btn--dark btn--sm" href="#/troops">Full roster \u2192</a>
-        </div>
+        <div><span class="kicker">The roster</span><h2 id="line-title">The four lines</h2></div>
+        <a class="btn btn--dark btn--sm" href="#/troops">Full roster \u2192</a>
       </div>
-      <div class="lineup">${troops.map((t, i) => troopCard(t, i)).join('')}</div>
+      <div class="desks">
+        ${[
+          ['Spearman', 'troop', '\u5175', 'Six spears from the cheap Lancer to the 610-HP Long Swordsman \u2014 all sharing Counter Cavalry.'],
+          ['Bowman', 'weapon', '\u5f13', 'Six archers, reach 3\u20135 tiles \u2014 from the poison-needle Toxibowman to the hard-hitting Improved Crossbowman.'],
+          ['Shieldman', 'armor', '\u76fe', 'Six walls, up to 895 HP \u2014 the screen that bowmen hide behind and cavalry crashes into.'],
+          ['Cavalry', 'versus', '\u9a0e', 'Six riders, 4-tile charges \u2014 from the 53-ATK Broadsword to the colliding Heavy Cavalry.']
+        ].map(([cls, icon, seal, blurb]) => `
+          <article class="desk panel">
+            <div class="desk__top"><span class="desk__ico">${pixelIcon(icon)}</span><span class="seal seal--sm" aria-hidden="true">${seal}</span></div>
+            <h3>${cls} \u00b7 ${troops.filter((t) => t.cls === cls).length}</h3>
+            <p>${blurb}</p>
+            <a class="desk__go" href="#/troops?cls=${encodeURIComponent(cls)}">Browse the ${cls} line</a>
+          </article>`).join('')}
+      </div>
     </section>
 
     <section class="section" aria-labelledby="desk-title">
@@ -111,10 +118,17 @@ export function viewHome() {
    ============================================================ */
 function sortValue(t, key) {
   return {
-    name: t.name.toLowerCase(), hp1: t.levels['1'].hp, hp6: t.levels['6'].hp, atk6: t.levels['6'].atkAvg,
+    cls: t.cls, name: t.name.toLowerCase(), hp1: t.levels['1'].hp, hp6: t.levels['6'].hp, atk6: t.levels['6'].atkAvg,
     rage: t.rage[1], atkRange: t.atkRange, moveRange: t.moveRange, coef: t.coef
   }[key];
 }
+
+const CLASSES = () => [...new Set(db.troops.troops.map((t) => t.cls))];
+const classShared = (cls) => {
+  const t = db.troops.troops.find((x) => x.cls === cls);
+  const sk = t && t.skills.find((s) => s.shared);
+  return sk ? sk.name : 'a shared passive';
+};
 
 export function troopTable() {
   const { key, dir } = state.troopSort;
@@ -123,16 +137,17 @@ export function troopTable() {
     const c = x < y ? -1 : x > y ? 1 : 0;
     return dir === 'asc' ? c : -c;
   });
-  const cols = [['name', 'Troop'], ['hp1', 'HP Lv.1'], ['hp6', 'HP Lv.6'], ['atk6', 'ATK Lv.6'],
+  const cols = [['cls', 'Class'], ['name', 'Troop'], ['hp1', 'HP Lv.1'], ['hp6', 'HP Lv.6'], ['atk6', 'ATK Lv.6'],
     ['rage', 'Rage'], ['atkRange', 'Atk range'], ['moveRange', 'Move'], ['coef', 'Cost coef.']];
   const head = cols.map(([k, label], i) => {
     const sort = key === k ? (dir === 'asc' ? 'ascending' : 'descending') : 'none';
-    return `<th scope="col" class="${i ? 'num' : ''}" aria-sort="${sort}"><button type="button" data-sort="${k}">${label}</button></th>`;
+    return `<th scope="col" class="${i > 1 ? 'num' : ''}" aria-sort="${sort}"><button type="button" data-sort="${k}">${label}</button></th>`;
   }).join('');
   const body = rows.map((t) => {
     const idx = db.troops.troops.indexOf(t);
     return `
       <tr>
+        <td>${esc(t.cls)}</td>
         <td><a class="rowlink" href="#/troops/${t.id}">${troopPic(t)}<span class="tidx">${pad2(idx + 1)}</span>${esc(t.name)}</a></td>
         <td class="num">${t.levels['1'].hp}</td>
         <td class="num">${t.levels['6'].hp}</td>
@@ -146,31 +161,42 @@ export function troopTable() {
   return `<div class="table-wrap"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
 
-export function viewTroops() {
+export function viewTroops(params) {
   document.title = 'Troops · NTA Wiki Field Codex';
+  if (params && params.has('cls')) {
+    const cls = params.get('cls');
+    state.rosterCls = CLASSES().includes(cls) ? cls : 'all';
+  }
   const lvl = state.rosterLevel;
+  const cls = state.rosterCls;
+  const all = db.troops.troops;
+  const shown = cls === 'all' ? all : all.filter((t) => t.cls === cls);
+  const clsChips = ['all', ...CLASSES()].map((k) =>
+    `<button type="button" class="chip" data-cls="${esc(k)}" aria-pressed="${cls === k}">${k === 'all' ? 'All lines' : esc(k)} <small>${k === 'all' ? all.length : all.filter((t) => t.cls === k).length}</small></button>`).join('');
   return `
     <header class="page-head">
       <div class="page-head__top"><span class="kicker">Chapter 01 \u00b7 The muster</span><span class="seal" aria-hidden="true">兵</span></div>
-      <h1>Spearman troops</h1>
-      <p class="page-head__lead">Six soldiers of the spear line, from the cheap Lancer to the wall of HP that is the Long Swordsman. Toggle the level to rescale the cards; bars compare against the strongest value in the class at that level.</p>
+      <h1>The muster \u00b7 ${cls === 'all' ? 'four lines' : esc(cls) + ' line'}</h1>
+      <p class="page-head__lead">${cls === 'all'
+        ? 'Twenty-four troops across the four lines. Filter by class, toggle the level to rescale the cards \u2014 bars compare against the peak of that class at the chosen level.'
+        : `Six ${esc(cls.toLowerCase())} troops, all sharing <b>${esc(classShared(cls))}</b>. Toggle the level to rescale the cards; bars compare against the class peak at that level.`}</p>
     </header>
     <div class="sec-head">
       <div class="row-gap">
+        <div class="chips" role="group" aria-label="Class filter">${clsChips}</div>
         <div class="levels" role="group" aria-label="Roster stats level">
           <button type="button" class="chip" data-roster-lvl="1" aria-pressed="${lvl === '1'}">Lv.1 stats</button>
           <button type="button" class="chip" data-roster-lvl="6" aria-pressed="${lvl === '6'}">Lv.6 stats</button>
         </div>
-        <span class="muted small" style="margin-top:0">All six share <b>Counter Cavalry</b> and \u22122 crops/h upkeep.</span>
       </div>
       <a class="btn btn--dark btn--sm" href="#/compare">Open Versus \u2192</a>
     </div>
-    <div class="lineup">${db.troops.troops.map((t, i) => troopCard(t, i)).join('')}</div>
+    <div class="lineup${shown.length > 6 ? ' lineup--pinned' : ''}">${shown.map((t) => troopCard(t, all.indexOf(t))).join('')}</div>
 
     <section class="section" aria-labelledby="cmp-title">
       <div class="section__head">
         <div><span class="kicker">Ledger view</span><h2 id="cmp-title">Side by side</h2></div>
-        <p>Pick a column heading to sort. Cost is the Cost Coefficient \u2014 lower means cheaper recruits, training and crops.</p>
+        <p>Pick a column heading to sort \u2014 the ledger lists every line together. Cost is the Cost Coefficient \u2014 lower means cheaper recruits, training and crops.</p>
       </div>
       <div id="troop-table">${troopTable()}</div>
     </section>`;
@@ -197,7 +223,7 @@ export function viewTroop(id) {
   const keys = levelKeys(t);
   const lv = keys.includes(state.troopLevel) ? state.troopLevel : (keys.includes('6') ? '6' : keys[keys.length - 1]);
   const cur = t.levels[lv];
-  const m = maxAt(lv);
+  const m = maxAt(lv, t.cls);
   const n = list.length;
   const prev = list[(i + n - 1) % n];
   const next = list[(i + 1) % n];

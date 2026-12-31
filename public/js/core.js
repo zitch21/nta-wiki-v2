@@ -11,6 +11,7 @@ const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } ca
 export const state = {
   troopLevel: '6',
   rosterLevel: '6',
+  rosterCls: 'all',
   troopSort: { key: 'name', dir: 'asc' },
   commonLevel: 'all',
   commonType: 'all',
@@ -144,7 +145,7 @@ export const itemPic = (it) => pic('equipment', it.name, itemIcon(it), '');
 /* ---------- data helpers ---------- */
 export async function loadData() {
   const get = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(u); return r.json(); });
-  const [t, e] = await Promise.all([get('data/troops.json?v=2.10.0'), get('data/equipment.json?v=2.10.0')]);
+  const [t, e] = await Promise.all([get('data/troops.json?v=3.0.0'), get('data/equipment.json?v=3.0.0')]);
   db.troops = t; db.equip = e;
 }
 
@@ -161,8 +162,9 @@ export const findExclusive = (name) => allExclusive().find((w) => w.name === nam
 export const levelKeys = (t) => Object.keys(t.levels).sort((a, b) => Number(a) - Number(b));
 export const skillCol = (lv) => (Number(lv) >= 6 ? 1 : 0);
 
-export function maxAt(level) {
-  const list = db.troops.troops.map((t) => t.levels[level] || t.levels['6']);
+export function maxAt(level, cls) {
+  const pool = cls ? db.troops.troops.filter((t) => t.cls === cls) : db.troops.troops;
+  const list = pool.map((t) => t.levels[level] || t.levels['6']);
   return { hp: Math.max(...list.map((l) => l.hp)), atk: Math.max(...list.map((l) => l.atkAvg)) };
 }
 
@@ -185,7 +187,7 @@ export function pips(rage, showText = true) {
 
 /* skill text with Lv.1 / Lv.6 values swapped in */
 export function skillText(sk, lv) {
-  if (sk.shared) return esc(db.troops.sharedPassive.text);
+  if (sk.shared) return esc(sk.text || (db.troops.sharedPassive ? db.troops.sharedPassive.text : ''));
   const col = skillCol(lv);
   return esc(sk.text).replace(/\{(\d+)\}/g, (_, i) => `<span class="val">${esc(sk.vals[+i][col])}</span>`);
 }
@@ -211,7 +213,7 @@ export function toast(msg) {
 export function troopCard(t, i) {
   const lv = state.rosterLevel;
   const l = t.levels[lv] || t.levels['6'];
-  const m = maxAt(lv);
+  const m = maxAt(lv, t.cls);
   const active = t.skills.find((s) => s.type === 'active');
   const pinned = state.favorites.includes(t.id);
   return `
@@ -220,7 +222,7 @@ export function troopCard(t, i) {
         <div class="dossier__art">${troopPic(t)}<span class="dossier__no">No. ${pad2(i + 1)}</span></div>
         <div class="dossier__body">
           <div class="dossier__meta">
-            <span class="tag tag--ghost">Spearman · Lv.${esc(lv)}</span>
+            <span class="tag tag--ghost">${esc(t.cls)} · Lv.${esc(lv)}</span>
             <span class="dossier__skill">${active ? esc(active.name) : 'No active'}</span>
           </div>
           <h3>${esc(t.name)}</h3>

@@ -1,5 +1,5 @@
 {
-  "classNote": "Passive shared by every Spearman-class troop: Counter Cavalry.",
+  "classNote": "Each class shares one passive: Spearman share Counter Cavalry, Bowman share Counter Spearman, Shieldman share Counter Bowman, and Cavalry share Counter Shield Soldier.",
   "sharedPassive": {
     "name": "Counter Cavalry",
     "text": "When attacking Cavalry, ATK +40%, and ignores 20% DMG Reduction. When being attacked by Cavalry, the attacker's ATK -40%."
@@ -182,6 +182,577 @@
           "text": "Dashes to the location with the most enemies within 4 tiles to dance wildly, dealing 2 stages of 35% DMG each to up to 8 targets within 2 tiles, with a {0} chance of parrying DMG dealt by basic attacks for 1 round.",
           "vals": [["25%", "50%"]],
           "grid": { "kind": "dash-aoe", "dash": 4, "radius": 2, "targets": 8 }
+        }
+      ]
+    },
+    {
+      "id": "longbowman",
+      "name": "Longbowman",
+      "cls": "Bowman",
+      "coef": 114,
+      "rage": [6, 8],
+      "atkRange": 4,
+      "moveRange": 2,
+      "crop": -3,
+      "speed": 62,
+      "levels": {
+        "1": { "hp": 78, "atk": "7", "atkAvg": 7, "cost": "Recruit: 285 Crops, 0:04:45" },
+        "6": { "hp": 128, "atk": "17", "atkAvg": 17, "cost": "Lv.6 Training: 2850 Crops, 3 Exp Scrolls, 0:47:30" }
+      },
+      "skills": [
+        {
+          "type": "passive",
+          "name": "Counter Spearman",
+          "shared": true,
+          "text": "When attacking Spearman, ATK +40%, and ignores 20% DMG Reduction. When being attacked by Spearman, the attacker's ATK -40%."
+        },
+        {
+          "type": "active",
+          "name": "Scatter",
+          "text": "Additionally attacks 2 targets within 6 tiles (3 targets total including the primary target), dealing {0} DMG.",
+          "vals": [["50%", "100%"]],
+          "grid": { "kind": "range", "range": 6 }
+        }
+      ]
+    },
+    {
+      "id": "crossbowman",
+      "name": "Crossbowman",
+      "cls": "Bowman",
+      "coef": 136,
+      "rage": [2, 4],
+      "atkRange": 3,
+      "moveRange": 3,
+      "crop": -3,
+      "speed": 62,
+      "levels": {
+        "1": { "hp": 117, "atk": "6", "atkAvg": 6, "cost": "Recruit: 339 Crops, 0:05:39" },
+        "6": { "hp": 268, "atk": "14", "atkAvg": 14, "cost": "Lv.6 Training: 3390 Crops, 3 Exp Scrolls, 0:56:30" }
+      },
+      "skills": [
+        {
+          "type": "passive",
+          "name": "Counter Spearman",
+          "shared": true,
+          "text": "When attacking Spearman, ATK +40%, and ignores 20% DMG Reduction. When being attacked by Spearman, the attacker's ATK -40%."
+        },
+        {
+          "type": "active",
+          "name": "Rapid Fire",
+          "text": "Fires at the target 3 times, dealing 100% DMG the 1st time and {0} DMG afterward.",
+          "vals": [["45%", "70%"]],
+          "grid": { "kind": "range", "range": 3 }
+        }
+      ]
+    },
+    {
+      "id": "toxibowman",
+      "name": "Toxibowman",
+      "cls": "Bowman",
+      "coef": 78,
+      "rage": [4, 6],
+      "atkRange": 4,
+      "moveRange": 2,
+      "crop": -3,
+      "speed": 62,
+      "levels": {
+        "1": { "hp": 76, "atk": "5", "atkAvg": 5, "cost": "Recruit: 194 Crops, 0:03:14" },
+        "6": { "hp": 122, "atk": "10", "atkAvg": 10, "cost": "Lv.6 Training: 1940 Crops, 3 Exp Scrolls, 0:32:20" }
+      },
+      "skills": [
+        {
+          "type": "passive",
+          "name": "Counter Spearman",
+          "shared": true,
+          "text": "When attacking Spearman, ATK +40%, and ignores 20% DMG Reduction. When being attacked by Spearman, the attacker's ATK -40%."
+        },
+        {
+          "type": "active",
+          "name": "Poison Arrow",
+          "text": "Deals (100%*ATK) DMG to 1 random target within ATK Range and inflicts {0} layers of Poison (unlimited stacks). Each layer deals 1 additional True DMG per round. Layers are halved after triggering, rounding up.",
+          "vals": [["1", "6"]],
+          "grid": { "kind": "range", "range": 4 }
+        }
+      ]
+    },
+    {
+      "id": "hunter",
+      "name": "Hunter",
+      "cls": "Bowman",
+      "coef": 78,
+      "rage": [10, 10],
+      "atkRange": 4,
+      "moveRange": 2,
+      "crop": -3,
+      "speed": 62,
+      "levels": {
+        "1": { "hp": 94, "atk": "7", "atkAvg": 7, "cost": "Recruit: 195 Crops, 0:03:15" },
+        "6": { "hp": 150, "atk": "12", "atkAvg": 12, "cost": "Lv.6 Training: 1950 Crops, 3 Exp Scrolls, 0:32:30" }
+      },
+      "skills": [
+        {
+          "type": "passive",
+          "name": "Counter Spearman",
+          "shared": true,
+          "text": "When attacking Spearman, ATK +40%, and ignores 20% DMG Reduction. When being attacked by Spearman, the attacker's ATK -40%."
+        },
+        {
+          "type": "passive",
+          "name": "Hunting",
+          "text": "When attacking Beast, ATK +30%."
+        },
+        {
+          "type": "active",
+          "name": "Inspire",
+          "text": "Grants the caster and the ally with the lowest buffs within attack range a random level {0} adaptive buff for 3 turns. Buffs of the same type can stack up to 5 times. Inspire cannot be used on mechanical units (Weaponry).",
+          "vals": [["1", "6"]]
+        }
+      ]
+    },
+    {
+      "id": "improved-crossbowman",
+      "name": "Improved Crossbowman",
+      "cls": "Bowman",
+      "coef": 132,
+      "rage": [0, 0],
+      "atkRange": 5,
+      "moveRange": 2,
+      "crop": -3,
+      "speed": 62,
+      "levels": {
+        "1": { "hp": 55, "atk": "15", "atkAvg": 15, "cost": "Recruit: 329 Crops, 0:05:29" },
+        "6": { "hp": 70, "atk": "38", "atkAvg": 38, "cost": "Lv.6 Training: 3290 Crops, 3 Exp Scrolls, 0:54:50" }
+      },
+      "skills": [
+        {
+          "type": "passive",
+          "name": "Counter Spearman",
+          "shared": true,
+          "text": "When attacking Spearman, ATK +40%, and ignores 20% DMG Reduction. When being attacked by Spearman, the attacker's ATK -40%."
+        },
+        {
+          "type": "passive",
+          "name": "Draw",
+          "text": "1 round is required to reload arrows and hold the string before each attack. After attacking, it spends the following round reloading instead of attacking."
+        },
+        {
+          "type": "passive",
+          "name": "Anchor",
+          "text": "Per tile from the target upon attacking, DMG +{0}.",
+          "vals": [["15%", "20%"]]
+        }
+      ]
+    },
+    {
+      "id": "fire-bowman",
+      "name": "Fire Bowman",
+      "cls": "Bowman",
+      "coef": 87,
+      "rage": [8, 10],
+      "atkRange": 4,
+      "moveRange": 2,
+      "crop": -3,
+      "speed": 62,
+      "levels": {
+        "1": { "hp": 78, "atk": "6", "atkAvg": 6, "cost": "Recruit: 218 Crops, 0:03:38" },
+        "6": { "hp": 128, "atk": "11", "atkAvg": 11, "cost": "Lv.6 Training: 2180 Crops, 3 Exp Scrolls, 0:36:20" }
+      },
+      "skills": [
+        {
+          "type": "passive",
+          "name": "Counter Spearman",
+          "shared": true,
+          "text": "When attacking Spearman, ATK +40%, and ignores 20% DMG Reduction. When being attacked by Spearman, the attacker's ATK -40%."
+        },
+        {
+          "type": "passive",
+          "name": "Fire Intensity",
+          "text": "The burning fire on the ground. Each time it is triggered, the Fire Intensity Level is upgraded by 1 and will be degraded after reaching Lv. 3 until the fire burns out."
+        },
+        {
+          "type": "active",
+          "name": "Fire Arrow",
+          "text": "Shoots a fire arrow to an enemy within 7 tiles, setting their ground on fire. The enemy on the burning ground takes ({0}*ATK * Fire Intensity Level) additional True DMG each round.",
+          "vals": [["55%", "80%"]],
+          "grid": { "kind": "range", "range": 7 }
+        }
+      ]
+    },
+    {
+      "id": "saber-shield-soldier",
+      "name": "Saber&Shield Soldier",
+      "cls": "Shieldman",
+      "coef": 127,
+      "rage": [12, 15],
+      "atkRange": 1,
+      "moveRange": 3,
+      "crop": -3,
+      "speed": 62,
+      "levels": {
+        "1": { "hp": 265, "atk": "6", "atkAvg": 6, "cost": "Recruit: 318 Crops, 0:05:18" },
+        "2": { "hp": 326, "atk": "7", "atkAvg": 7, "cost": null },
+        "6": { "hp": 745, "atk": "17", "atkAvg": 17, "cost": "Lv.6 Training: 3180 Crops, 5 Exp Scrolls, 0:53:00" }
+      },
+      "skills": [
+        {
+          "type": "passive",
+          "name": "Counter Bowman",
+          "shared": true,
+          "text": "When attacking Bowman, ATK +40%, and ignores 20% DMG Reduction. When being attacked by Bowman, the attacker's ATK -40%."
+        },
+        {
+          "type": "active",
+          "name": "Shield",
+          "text": "Grants self and the ally with the lowest HP within 5 tiles a Shield which absorbs up to {0} DMG for 3 rounds. Rage cannot increase while self has this Shield.",
+          "vals": [["30", "80"]],
+          "grid": { "kind": "range", "range": 5 }
+        }
+      ]
+    },
+    {
+      "id": "heavy-shield-soldier",
+      "name": "Heavy Shield Soldier",
+      "cls": "Shieldman",
+      "coef": 140,
+      "rage": [10, 16],
+      "atkRange": 1,
+      "moveRange": 3,
+      "crop": -3,
+      "speed": 62,
+      "levels": {
+        "1": { "hp": 318, "atk": "4", "atkAvg": 4, "cost": "Recruit: 350 Crops, 0:05:50" },
+        "6": { "hp": 895, "atk": "11", "atkAvg": 11, "cost": "Lv.6 Training: 3500 Crops, 5 Exp Scrolls, 0:58:20" }
+      },
+      "skills": [
+        {
+          "type": "passive",
+          "name": "Counter Bowman",
+          "shared": true,
+          "text": "When attacking Bowman, ATK +40%, and ignores 20% DMG Reduction. When being attacked by Bowman, the attacker's ATK -40%."
+        },
+        {
+          "type": "active",
+          "name": "Shield Stance",
+          "text": "DMG taken -{0}, lasting for 3 rounds. While in [Shield Stance], cannot act or increase Rage.",
+          "vals": [["30%", "55%"]]
+        }
+      ]
+    },
+    {
+      "id": "spear-shield-soldier",
+      "name": "Spear&Shield Soldier",
+      "cls": "Shieldman",
+      "coef": 105,
+      "rage": [5, 10],
+      "atkRange": 1,
+      "moveRange": 3,
+      "crop": -3,
+      "speed": 62,
+      "levels": {
+        "1": { "hp": 278, "atk": "5", "atkAvg": 5, "cost": "Recruit: 262 Crops, 0:04:22" },
+        "6": { "hp": 784, "atk": "15", "atkAvg": 15, "cost": "Lv.6 Training: 2620 Crops, 5 Exp Scrolls, 0:43:40" }
+      },
+      "skills": [
+        {
+          "type": "passive",
+          "name": "Counter Bowman",
+          "shared": true,
+          "text": "When attacking Bowman, ATK +40%, and ignores 20% DMG Reduction. When being attacked by Bowman, the attacker's ATK -40%."
+        },
+        {
+          "type": "active",
+          "name": "Charge",
+          "text": "Charges towards the furthest target within 5 tiles, dealing ({0}*ATK) DMG and blocking the next attack (negates 1 full incoming attack regardless of damage type).",
+          "vals": [["100%", "125%"]],
+          "grid": { "kind": "range", "range": 5 }
+        }
+      ]
+    },
+    {
+      "id": "hammer-shield-soldier",
+      "name": "Hammer&Shield Soldier",
+      "cls": "Shieldman",
+      "coef": 131,
+      "rage": [10, 15],
+      "atkRange": 1,
+      "moveRange": 3,
+      "crop": -3,
+      "speed": 62,
+      "levels": {
+        "1": { "hp": 239, "atk": "5", "atkAvg": 5, "cost": "Recruit: 327 Crops, 0:05:27" },
+        "6": { "hp": 673, "atk": "14", "atkAvg": 14, "cost": "Lv.6 Training: 3270 Crops, 5 Exp Scrolls, 0:54:30" }
+      },
+      "skills": [
+        {
+          "type": "passive",
+          "name": "Counter Bowman",
+          "shared": true,
+          "text": "When attacking Bowman, ATK +40%, and ignores 20% DMG Reduction. When being attacked by Bowman, the attacker's ATK -40%."
+        },
+        {
+          "type": "active",
+          "name": "Earthshaker",
+          "text": "Deals (70%*ATK) DMG to up to 12 targets within 2 tiles, with a {0} chance to silence them, disabling their Rage boost and skill casting for 2 rounds.",
+          "vals": [["50%", "100%"]],
+          "grid": { "kind": "self-aoe", "radius": 2, "targets": 12 }
+        }
+      ]
+    },
+    {
+      "id": "sword-shield-soldier",
+      "name": "Sword&Shield Soldier",
+      "cls": "Shieldman",
+      "coef": 82,
+      "rage": [8, 15],
+      "atkRange": 1,
+      "moveRange": 3,
+      "crop": -3,
+      "speed": 62,
+      "levels": {
+        "1": { "hp": 159, "atk": "3", "atkAvg": 3, "cost": "Recruit: 204 Crops, 0:03:24" },
+        "6": { "hp": 431, "atk": "8", "atkAvg": 8, "cost": "Lv.6 Training: 2040 Crops, 5 Exp Scrolls, 0:34:00" }
+      },
+      "skills": [
+        {
+          "type": "passive",
+          "name": "Counter Bowman",
+          "shared": true,
+          "text": "When attacking Bowman, ATK +40%, and ignores 20% DMG Reduction. When being attacked by Bowman, the attacker's ATK -40%."
+        },
+        {
+          "type": "passive",
+          "name": "Trainee Warrior",
+          "text": "With each Boar Knight slayed, Sword&Shield Soldiers gain a stack of Leap for ATK +0.5 and HP +5, up to {0} stacks.",
+          "vals": [["10", "100"]]
+        },
+        {
+          "type": "active",
+          "name": "Guardian Sword",
+          "text": "Deals {0} ATK DMG to the target, and gains Shield point equal to 80% DMG for 3 turns.",
+          "vals": [["100%", "125%"]],
+          "grid": { "kind": "line", "length": 1, "targets": 1 }
+        }
+      ]
+    },
+    {
+      "id": "axe-shield-soldier",
+      "name": "Axe&Shield Soldier",
+      "cls": "Shieldman",
+      "coef": 80,
+      "rage": [4, 6],
+      "atkRange": 1,
+      "moveRange": 3,
+      "crop": -3,
+      "speed": 62,
+      "levels": {
+        "1": { "hp": 212, "atk": "10", "atkAvg": 10, "cost": "Recruit: 199 Crops, 0:03:19" },
+        "6": { "hp": 598, "atk": "30", "atkAvg": 30, "cost": "Lv.6 Training: 1990 Crops, 5 Exp Scrolls, 0:33:10" }
+      },
+      "skills": [
+        {
+          "type": "passive",
+          "name": "Counter Bowman",
+          "shared": true,
+          "text": "When attacking Bowman, ATK +40%, and ignores 20% DMG Reduction. When being attacked by Bowman, the attacker's ATK -40%."
+        },
+        {
+          "type": "active",
+          "name": "Whirling Axe",
+          "text": "Selects 1 random target from 4 tiles around and throws a Whirling Axe to the target, dealing ({0}*ATK) DMG and bouncing once within 3 tiles around the target.",
+          "vals": [["75%", "100%"]],
+          "grid": { "kind": "range", "range": 4 }
+        },
+        {
+          "type": "passive",
+          "name": "Shield Bash",
+          "text": "If the Whirling Axe's selected target is within 1 tile, releases Shield Bash instead of throwing the Whirling Axe out, dealing ({0}*ATK) DMG, with a {1} chance to stun the target for 1 round.",
+          "vals": [["100%", "125%"], ["25%", "50%"]]
+        }
+      ]
+    },
+    {
+      "id": "sword-cavalry",
+      "name": "Sword Cavalry",
+      "cls": "Cavalry",
+      "coef": 103,
+      "rage": [4, 10],
+      "atkRange": 1,
+      "moveRange": 4,
+      "crop": -4,
+      "speed": 74,
+      "levels": {
+        "1": { "hp": 155, "atk": "14", "atkAvg": 14, "cost": "Recruit: 257 Crops, 0:04:17" },
+        "2": { "hp": 194, "atk": "18", "atkAvg": 18, "cost": null },
+        "6": { "hp": 475, "atk": "43", "atkAvg": 43, "cost": "Lv.6 Training: 2570 Crops, 5 Exp Scrolls, 0:42:50" }
+      },
+      "skills": [
+        {
+          "type": "passive",
+          "name": "Counter Shield Soldier",
+          "shared": true,
+          "text": "When attacking Shieldman, ATK +40%, and ignores 20% DMG Reduction. When being attacked by Shieldman, the attacker's ATK -40%."
+        },
+        {
+          "type": "active",
+          "name": "Leap Slash",
+          "text": "Leaps to the target with the lowest HP within 5 tiles and slashes it, dealing ({0}*ATK + 10% of the target's lost HP) DMG.",
+          "vals": [["100%", "125%"]],
+          "grid": { "kind": "range", "range": 5 }
+        }
+      ]
+    },
+    {
+      "id": "spear-cavalry",
+      "name": "Spear Cavalry",
+      "cls": "Cavalry",
+      "coef": 115,
+      "rage": [6, 10],
+      "atkRange": 1,
+      "moveRange": 4,
+      "crop": -4,
+      "speed": 74,
+      "levels": {
+        "1": { "hp": 186, "atk": "10", "atkAvg": 10, "cost": "Recruit: 287 Crops, 0:04:47" },
+        "6": { "hp": 569, "atk": "31", "atkAvg": 31, "cost": "Lv.6 Training: 2870 Crops, 5 Exp Scrolls, 0:47:50" }
+      },
+      "skills": [
+        {
+          "type": "passive",
+          "name": "Counter Shield Soldier",
+          "shared": true,
+          "text": "When attacking Shieldman, ATK +40%, and ignores 20% DMG Reduction. When being attacked by Shieldman, the attacker's ATK -40%."
+        },
+        {
+          "type": "active",
+          "name": "Sweep",
+          "text": "Deals {0} DMG to up to 20 targets within 3 tiles. If the target is within 1 tile, DMG Dealt +30%.",
+          "vals": [["45%", "70%"]],
+          "grid": { "kind": "self-aoe", "radius": 3, "targets": 20 }
+        }
+      ]
+    },
+    {
+      "id": "broadsword-cavalry",
+      "name": "Broadsword Cavalry",
+      "cls": "Cavalry",
+      "coef": 109,
+      "rage": [2, 4],
+      "atkRange": 1,
+      "moveRange": 4,
+      "crop": -4,
+      "speed": 74,
+      "levels": {
+        "1": { "hp": 126, "atk": "18", "atkAvg": 18, "cost": "Recruit: 272 Crops, 0:04:32" },
+        "6": { "hp": 386, "atk": "53", "atkAvg": 53, "cost": "Lv.6 Training: 2720 Crops, 5 Exp Scrolls, 0:45:20" }
+      },
+      "skills": [
+        {
+          "type": "passive",
+          "name": "Counter Shield Soldier",
+          "shared": true,
+          "text": "When attacking Shieldman, ATK +40%, and ignores 20% DMG Reduction. When being attacked by Shieldman, the attacker's ATK -40%."
+        },
+        {
+          "type": "active",
+          "name": "Chop",
+          "text": "Chops the target, dealing ({0}*ATK) additional True DMG. The additional True DMG stacks with each chop on the same target until another target is chosen; switching targets wipes all stacks unless its exclusive equipment reserves 50% of the stacks.",
+          "vals": [["20%", "30%"]],
+          "grid": { "kind": "line", "length": 1, "targets": 1 }
+        }
+      ]
+    },
+    {
+      "id": "heavy-cavalry",
+      "name": "Heavy Cavalry",
+      "cls": "Cavalry",
+      "coef": 123,
+      "rage": [4, 12],
+      "atkRange": 1,
+      "moveRange": 4,
+      "crop": -5,
+      "speed": 74,
+      "levels": {
+        "1": { "hp": 256, "atk": "7", "atkAvg": 7, "cost": "Recruit: 308 Crops, 0:05:08" },
+        "6": { "hp": 781, "atk": "23", "atkAvg": 23, "cost": "Lv.6 Training: 3080 Crops, 5 Exp Scrolls, 0:51:20" }
+      },
+      "skills": [
+        {
+          "type": "passive",
+          "name": "Counter Shield Soldier",
+          "shared": true,
+          "text": "When attacking Shieldman, ATK +40%, and ignores 20% DMG Reduction. When being attacked by Shieldman, the attacker's ATK -40%."
+        },
+        {
+          "type": "active",
+          "name": "Collide",
+          "text": "Collides by 2 tiles in the target direction and knocks up encountered enemies, dealing ({0}*ATK) DMG. Can break shields and shield stance.",
+          "vals": [["75%", "100%"]],
+          "grid": { "kind": "line", "length": 2, "targets": 4 }
+        }
+      ]
+    },
+    {
+      "id": "bow-cavalry",
+      "name": "Bow Cavalry",
+      "cls": "Cavalry",
+      "coef": 95,
+      "rage": [2, 6],
+      "atkRange": 4,
+      "moveRange": 4,
+      "crop": -4,
+      "speed": 74,
+      "levels": {
+        "1": { "hp": 93, "atk": "8", "atkAvg": 8, "cost": "Recruit: 237 Crops, 0:03:57" },
+        "6": { "hp": 232, "atk": "18", "atkAvg": 18, "cost": "Lv.6 Training: 2370 Crops, 5 Exp Scrolls, 0:39:30" }
+      },
+      "skills": [
+        {
+          "type": "passive",
+          "name": "Counter Shield Soldier",
+          "shared": true,
+          "text": "When attacking Shieldman, ATK +40%, and ignores 20% DMG Reduction. When being attacked by Shieldman, the attacker's ATK -40%."
+        },
+        {
+          "type": "active",
+          "name": "Equestrian Archery",
+          "text": "Moves by 1 tile and fires at the nearest target, dealing 100% DMG the first time. Afterward, deals {0} DMG. Can move up to 4 times, only while open adjacent tiles are available; if no tiles are available, the skill will not activate.",
+          "vals": [["30%", "80%"]],
+          "grid": { "kind": "range", "range": 4 }
+        }
+      ]
+    },
+    {
+      "id": "axe-cavalry",
+      "name": "Axe Cavalry",
+      "cls": "Cavalry",
+      "coef": 94,
+      "rage": [0, 0],
+      "atkRange": 1,
+      "moveRange": 4,
+      "crop": -4,
+      "speed": 74,
+      "levels": {
+        "1": { "hp": 202, "atk": "9", "atkAvg": 9, "cost": "Recruit: 234 Crops, 0:03:54" },
+        "6": { "hp": 618, "atk": "26", "atkAvg": 26, "cost": "Lv.6 Training: 2340 Crops, 5 Exp Scrolls, 0:39:00" }
+      },
+      "skills": [
+        {
+          "type": "passive",
+          "name": "Counter Shield Soldier",
+          "shared": true,
+          "text": "When attacking Shieldman, ATK +40%, and ignores 20% DMG Reduction. When being attacked by Shieldman, the attacker's ATK -40%."
+        },
+        {
+          "type": "passive",
+          "name": "Shattered Armor",
+          "text": "DMG +{0} against a target with Shield. (The Lv.1 in-game tooltip displays a -50% typo; the effect is a bonus.)",
+          "vals": [["50%", "100%"]]
+        },
+        {
+          "type": "passive",
+          "name": "Cleave",
+          "text": "There is a 50% chance to deal {0} DMG to up to 4 enemies within 1 tile around the target upon attacking. The DMG is considered basic attack DMG and is halved if self ATK Range is more than 1 tile.",
+          "vals": [["45%", "70%"]]
         }
       ]
     }

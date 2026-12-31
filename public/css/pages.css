@@ -91,7 +91,7 @@
 .mini--pin::before { content: "\2726"; font-size: .8rem; }
 
 /* ---------- Home desks ---------- */
-.desks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
+.desks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px; }
 .desk { position: relative; padding: 22px 22px 20px; display: flex; flex-direction: column; gap: 12px; transition: transform .1s steps(2), box-shadow .1s steps(2), border-color .1s; }
 .desk:hover { transform: translate(-3px, -3px); border-color: var(--gold); box-shadow: 9px 9px 0 var(--shadow); }
 .desk__top { display: flex; justify-content: space-between; align-items: flex-start; }

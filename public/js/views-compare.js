@@ -1,7 +1,7 @@
 /* views-compare.js · Versus table: two or three troops side by side */
 import {
-  db, state, esc, pad2, findTroop, maxAt, bar, pips, troopPic, skillText, persistCompare, toast
-} from './core.js?v=2.10.0';
+  db, state, esc, pad2, findTroop, bar, pips, troopPic, skillText, persistCompare, toast
+} from './core.js?v=3.0.0';
 
 const validTroop = (id) => !!findTroop(id);
 
@@ -44,8 +44,10 @@ const labelCell = (txt) => `<div class="vs__cell vs__label">${txt}</div>`;
 function optionsFor(slot) {
   const current = state.compare[slot];
   const used = state.compare.filter((id, i) => i !== slot && id);
-  return `<option value="">\u2014 Empty \u2014</option>` + db.troops.troops.map((t) =>
-    `<option value="${t.id}"${current === t.id ? ' selected' : ''}${used.includes(t.id) ? ' disabled' : ''}>${esc(t.name)}</option>`).join('');
+  const groups = [...new Set(db.troops.troops.map((t) => t.cls))];
+  return `<option value="">\u2014 Empty \u2014</option>` + groups.map((cls) =>
+    `<optgroup label="${esc(cls)}">${db.troops.troops.filter((t) => t.cls === cls).map((t) =>
+      `<option value="${t.id}"${current === t.id ? ' selected' : ''}${used.includes(t.id) ? ' disabled' : ''}>${esc(t.name)}</option>`).join('')}</optgroup>`).join('');
 }
 
 function headCell(t, slot) {
@@ -54,7 +56,7 @@ function headCell(t, slot) {
       <label class="sr-only" for="vs-pick-${slot}">Fighter ${'ABC'[slot]}</label>
       <select class="select" id="vs-pick-${slot}" data-slot="${slot}">${optionsFor(slot)}</select>
       ${t ? `
-        <div class="vs__who">${troopPic(t, t.name)}<div><b>${esc(t.name)}</b><small>Spearman \u00b7 No. ${pad2(idx + 1)}</small></div></div>
+        <div class="vs__who">${troopPic(t, t.name)}<div><b>${esc(t.name)}</b><small>${esc(t.cls)} \u00b7 No. ${pad2(idx + 1)}</small></div></div>
         <div class="rage">${pips(t.rage)}</div>`
       : `<p class="vs__empty">${slot === 2 ? 'Optional third fighter. Pick one to make it a three-way.' : 'Pick a troop for this column.'}</p>`}
     </div>`;
@@ -88,7 +90,10 @@ function skillCell(t, kind) {
 export function versusHtml() {
   const fighters = state.compare.map((id) => (id ? findTroop(id) : null));
   const picked = fighters.filter(Boolean);
-  const m6 = maxAt('6'), m1 = maxAt('1');
+  /* bars scale to the strongest fighter on the table, so cross-class matchups stay readable */
+  const peak = (key, fallback) => picked.length ? Math.max(...picked.map((t) => key(t))) : fallback;
+  const m6 = { hp: peak((t) => t.levels['6'].hp, 1), atk: peak((t) => t.levels['6'].atkAvg, 1) };
+  const m1 = { hp: peak((t) => t.levels['1'].hp, 1), atk: peak((t) => t.levels['1'].atkAvg, 1) };
   const many = picked.length >= 2;
   const bestHp6 = many ? Math.max(...picked.map((t) => t.levels['6'].hp)) : null;
   const bestAtk6 = many ? Math.max(...picked.map((t) => t.levels['6'].atkAvg)) : null;
@@ -141,7 +146,7 @@ export function viewCompare() {
     <header class="page-head">
       <div class="page-head__top"><span class="kicker">Chapter 04 \u00b7 The versus table</span><span class="seal" aria-hidden="true">较</span></div>
       <h1>Versus</h1>
-      <p class="page-head__lead">Put two or three Spearmen side by side. Bars are scaled to the class peak at each level, so the shapes stay honest even when only one column is filled.</p>
+      <p class="page-head__lead">Put two or three troops side by side \u2014 any line against any line. Bars are scaled to the strongest fighter on the table, so the shapes stay honest even when only one column is filled.</p>
     </header>
     <div class="vs__pick-row">
       <span class="muted small" style="margin:0">Pick a fighter in each column. The third is optional.</span>
