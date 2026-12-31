@@ -5,8 +5,8 @@
    single target, ally effects sit idle, and engagement distance is the
    attacker's reach. */
 
-import { db, findTroop, findExclusive, allCommon } from './core.js?v=3.0.8';
-import { potState, seasonTotals } from './potential.js?v=3.0.8';
+import { db, findTroop, findExclusive, allCommon } from './core.js?v=3.0.9';
+import { potState, seasonTotals } from './potential.js?v=3.0.9';
 
 /* ---------- helpers ---------- */
 const rng = Math.random;
@@ -16,6 +16,14 @@ const statMid = (s) => { const m = String(s || '').match(/\[(\d+)-(\d+)\]/); ret
 const pctMid = (s) => { const n = mid(s); return n === null ? (parseFloat(s) || 0) / 100 : n / 100; };
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 const R = (n) => Math.max(0, Math.round(n));
+
+/* ---------- the 11×11 field ---------- */
+/* the deadlock flag holds the very middle tile — nobody steps on it */
+const FLAG = { r: 6, c: 6 };
+const cheb = (p, q) => Math.max(Math.abs(p.r - q.r), Math.abs(p.c - q.c));
+const onBoard = (p) => p.r >= 1 && p.r <= 11 && p.c >= 1 && p.c <= 11;
+const onFlag = (p) => p.r === FLAG.r && p.c === FLAG.c;
+const legalTile = (p, oPos) => onBoard(p) && !onFlag(p) && !(oPos && p.r === oPos.r && p.c === oPos.c);
 
 /* effects that cannot do their job in a 1v1 arena (shown in the setup note) */
 export const IDLE_1V1 = {
@@ -139,16 +147,18 @@ export function simulateBattle(setupA, setupB) {
   const a = buildFighter({ ...setupA, side: 'a' });
   const b = buildFighter({ ...setupB, side: 'b' });
   if (!a || !b) return null;
+  /* placed on opposite edges of the field, row 6; the deadlock flag owns (6,6) */
+  a.pos = { r: 6, c: 1 };
+  b.pos = { r: 6, c: 11 };
   const ev = [];
   let round = 0;
-  /* the lane: an 11-tile board, fighters placed on opposite edges — they march until one is inside attack range */
-  let d = 10;
-  const log = (side, k, text) => ev.push({ r: round, side, k, text, a: vis(a), b: vis(b), d });
+  const dist = () => cheb(a.pos, b.pos);
+  const log = (side, k, text) => ev.push({ r: round, side, k, text, a: vis(a), b: vis(b), d: dist(), pa: { ...a.pos }, pb: { ...b.pos } });
 
   /* opening: the faster mover acts first each round */
   const aFirst = a.move !== b.move ? a.move > b.move : (a.reach !== b.reach ? a.reach > b.reach : roll(0.5));
   const order = aFirst ? [a, b] : [b, a];
-  log(null, 'start', `${a.name} (${R(a.hpMax)} HP · ${R(a.atkCur)} ATK · rage ${a.rage}/${a.rageMax || '—'}) and ${b.name} (${R(b.hpMax)} HP · ${R(b.atkCur)} ATK · rage ${b.rage}/${b.rageMax || '—'}) are placed on opposite edges of an 11-tile lane, 10 tiles apart. ${order[0].name} acts first — ${order[0].move} tiles of march to the ${order[0].reach}-tile reach.`);
+  log(null, 'start', `${a.name} (${R(a.hpMax)} HP · ${R(a.atkCur)} ATK · rage ${a.rage}/${a.rageMax || '—'}) holds the west edge; ${b.name} (${R(b.hpMax)} HP · ${R(b.atkCur)} ATK · rage ${b.rage}/${b.rageMax || '—'}) holds the east edge — 10 tiles apart. The deadlock flag sits on the centre tile and may not be stepped on. ${order[0].name} acts first.`);
 
   const idle = [...a.effects, ...b.effects].filter((n) => IDLE_1V1[n]);
   if (idle.length) log(null, 'note', `1v1 arena: ${[...new Set(idle)].join(', ')} sit idle here (${[...new Set(idle)].map((n) => IDLE_1V1[n]).join('; ')}).`);
@@ -156,6 +166,7 @@ export function simulateBattle(setupA, setupB) {
   /* ---------- damage pipeline ---------- */
   function attackOnce(f, o, mult, { isSkill = false, extraTrue = 0, label = '' } = {}) {
     if (o.hp <= 0) return;
+    const dd = cheb(f.pos, o.pos);
     /* parry (Twin Spearman dance) */
     if (!isSkill && o.parry > 0 && roll(o.parryChance)) { log(o.side, 'proc', `${o.name} parries the ${label || 'attack'}.`); return; }
     /* block (Spear&Shield Charge) */
@@ -170,7 +181,7 @@ export function simulateBattle(setupA, setupB) {
     const notes = [];
     if (f.counterCls === o.cls) { dmg *= 1.4; notes.push('Counter +40%'); }
     if (o.counterCls === f.cls) { dmg *= 0.60; notes.push(`${o.name}'s Counter guard: attacker ATK \u221240%`); }
-    if (f.anchorPct) { dmg *= 1 + f.anchorPct * d; notes.push(`Anchor +${R(f.anchorPct * d * 100)}% at ${d} tiles`); }
+    if (f.anchorPct) { dmg *= 1 + f.anchorPct * dd; notes.push(`Anchor +${R(f.anchorPct * dd * 100)}% at ${dd} tiles`); }
     if (f.exclusive && f.exclusive.fxName === 'Guerrilla' && o.reach === 1) { dmg *= 1.2; notes.push('Guerrilla +20% vs melee'); }
     if (f.cavalrySuffer && o.cls === 'Cavalry') { dmg += mid(f.cavalrySuffer) || 50; notes.push('Cavalry Suffer'); }
     if (f.sim['Silver Serpent Whip'] && !f.silverUsed) { dmg *= 1.35; f.silverUsed = true; notes.push('fresh target +35%'); }
@@ -196,7 +207,7 @@ export function simulateBattle(setupA, setupB) {
     let atkDmg = dmg - (f.sim['Darts'] ? dmg * 0.35 : 0);
 
     /* defender dodge — Dexterity thins by 10% per tile of distance */
-    const dex = Math.max(0, (o.dexDodge || 0) - 0.10 * Math.max(0, d - 1));
+    const dex = Math.max(0, (o.dexDodge || 0) - 0.10 * Math.max(0, dd - 1));
     const dodge = (f.sim['Meteor Hammer'] ? 0.5 : 1) * ((o.sim['Dodge Boots'] ? 0.225 : 0) + (!isSkill ? dex : 0));
     if (roll(dodge)) { log(o.side, 'miss', `${o.name} dodges the ${label || 'attack'}${o.sim['Dodge Boots'] ? ' — Dodge Boots' : ' — Dexterity'}.`); return; }
 
@@ -287,9 +298,11 @@ export function simulateBattle(setupA, setupB) {
       `${f.name} ${kindTxt}${label ? ' — ' + label : ''}: ${R(atkDmg)} dmg${R(trueDmg) ? ` + ${R(trueDmg)} true` : ''} → ${o.name} at ${R(Math.max(0, o.hp))}/${R(o.hpMax)} HP${notes.length ? ' (' + notes.join(', ') + ')' : ''}${crit ? ' · crit ×1.65' : ''}`);
 
     /* Improved Crossbow exclusive: knock the target back a tile at max range */
-    if (!isSkill && f.exclusive && f.exclusive.fxName === 'Anchor' && d === f.reach && o.stance <= 0) {
-      d = Math.min(10, d + 1);
-      log(f.side, 'move', `${f.name}'s Anchor knocks ${o.name} back — ${d} tiles apart.`);
+    if (!isSkill && f.exclusive && f.exclusive.fxName === 'Anchor' && dd === f.reach && o.stance <= 0) {
+      const away = f.side === 'a' ? 1 : -1;
+      o.pos.c = clamp(o.pos.c + away, 1, 11);
+      while (onFlag(o.pos)) o.pos.c = clamp(o.pos.c + away, 1, 11);
+      log(f.side, 'move', `${f.name}'s Anchor knocks ${o.name} back a tile — ${cheb(f.pos, o.pos)} apart.`);
     }
 
     /* Twin Spearman dance grants parry rounds */
@@ -342,11 +355,11 @@ export function simulateBattle(setupA, setupB) {
         break;
       }
       case 'Unbridled Dance': {
-        d = 1;
+        f.pos = landNear(f, o, Math.min(2, Math.max(1, cheb(f.pos, o.pos) - 1)));
         attackOnce(f, o, 0.35, { isSkill: true, label: 'Unbridled Dance · stage 1' });
         attackOnce(f, o, 0.35, { isSkill: true, label: 'Unbridled Dance · stage 2' });
         f.parry = f.exclusive ? 2 : 1;
-        log(f.side, 'skill', `${f.name} dashes into melee and dances clear — ${f.parry} round(s) of parry.`);
+        log(f.side, 'skill', `${f.name} dashes into the pile and dances clear — ${f.parry} round(s) of parry.`);
         break;
       }
       case 'Scatter': attackOnce(f, o, 1.0, { isSkill: true, label: 'Scatter (single target here)' }); break;
@@ -385,7 +398,7 @@ export function simulateBattle(setupA, setupB) {
       }
       case 'Charge': {
         f.block = 1;
-        d = 1;
+        f.pos = landNear(f, o, 1);
         attackOnce(f, o, 1.25, { isSkill: true, label: 'Charge' + (f.exclusive ? ' (+5% max HP)' : '') });
         if (f.exclusive) { const ex = R(f.hpMax * 0.05); o.hp -= ex; f.dmgDealt += ex; }
         log(f.side, 'move', `${f.name} charges in — adjacent now, and braced: the next incoming attack will be blocked.`);
@@ -412,7 +425,7 @@ export function simulateBattle(setupA, setupB) {
         break;
       }
       case 'Leap Slash': {
-        d = 1;
+        f.pos = landNear(f, o, 1);
         const lost = o.hpMax - o.hp;
         attackOnce(f, o, 1.25, { isSkill: true, label: `Leap Slash (+${R(lost * 0.10)} from 10% of lost HP)` });
         o.hp -= R(lost * 0.10); f.dmgDealt += R(lost * 0.10);
@@ -426,7 +439,9 @@ export function simulateBattle(setupA, setupB) {
         break;
       }
       case 'Collide': {
-        d = Math.max(1, d - 2);
+        /* ploughs up to 2 tiles down the target's direction, knocking up whatever is met */
+        const before = cheb(f.pos, o.pos);
+        f.pos = landNear(f, o, Math.max(1, before - 2));
         attackOnce(f, o, 1.0, { isSkill: true, label: 'Collide (breaks shields and stances)' });
         if (o.shield > 0) { log(f.side, 'skill', `${f.name}'s Collide shatters ${o.name}'s ${R(o.shield)}-point shield.`); o.shield = 0; o.shieldExp = 0; o.rageFrozen = false; }
         if (o.stance > 0) { log(f.side, 'skill', `${f.name}'s Collide breaks ${o.name}'s Shield Stance.`); o.stance = 0; o.stanceDr = 0; }
@@ -434,10 +449,25 @@ export function simulateBattle(setupA, setupB) {
         break;
       }
       case 'Equestrian Archery': {
-        attackOnce(f, o, 1.0, { isSkill: true, label: 'Equestrian Archery · 1st shot' });
-        for (let i = 0; i < 3 && o.hp > 0; i++) attackOnce(f, o, 0.80, { isSkill: true, label: `Equestrian Archery · shot ${i + 2}` });
-        const drift = Math.min(10 - d, 4);
-        if (drift > 0) { d += drift; log(f.side, 'move', `${f.name} drifts ${drift} tile${drift === 1 ? '' : 's'} while firing — ${d} tiles apart.`); }
+        /* moves 1 tile and fires, up to 4 times — drift away from melee chasers while the target stays in reach */
+        let fired = 0;
+        for (let i = 0; i < 4 && o.hp > 0; i++) {
+          if (cheb(f.pos, o.pos) > f.reach && f.move > 0) {
+            const note = march(f, o, 1, f.reach);
+            if (note) log(f.side, 'move', `${f.name} rides forward${note}.`);
+          }
+          if (cheb(f.pos, o.pos) > f.reach) break;
+          attackOnce(f, o, i === 0 ? 1.0 : 0.80, { isSkill: true, label: `Equestrian Archery · shot ${i + 1}` });
+          fired++;
+          /* kite one tile away while the target stays within reach and the board allows */
+          const away = f.side === 'a' ? -1 : 1;
+          const cand = { r: f.pos.r, c: clamp(f.pos.c + away, 1, 11) };
+          if (cheb(cand, o.pos) <= f.reach && legalTile(cand, o.pos)) {
+            f.pos = cand;
+            log(f.side, 'move', `${f.name} drifts back a tile while nocking the next arrow — ${cheb(f.pos, o.pos)} apart.`);
+          }
+        }
+        if (!fired) log(f.side, 'note', `${f.name} cannot bring Equestrian Archery to bear.`);
         break;
       }
       default: attackOnce(f, o, 1.0, { isSkill: true, label: name });
@@ -457,6 +487,44 @@ export function simulateBattle(setupA, setupB) {
     return f.reach;
   }
 
+  /* land on a legal tile exactly `dist` Chebyshev tiles from the target, on the fighter's own side where possible */
+  function landNear(f, o, dist) {
+    const cands = [];
+    for (let dr = -dist; dr <= dist; dr++) {
+      const dc = dist - Math.abs(dr);
+      for (const sign of [f.side === 'a' ? -1 : 1, f.side === 'a' ? 1 : -1]) {
+        if (dc === 0 && sign !== (f.side === 'a' ? -1 : 1)) continue;
+        cands.push({ r: o.pos.r + dr, c: o.pos.c + dc * sign });
+      }
+    }
+    const legal = cands.filter((p) => legalTile(p, o.pos) && !(p.r === f.pos.r && p.c === f.pos.c));
+    if (!legal.length) return f.pos;
+    legal.sort((x, y) => cheb(x, f.pos) - cheb(y, f.pos));
+    return legal[0];
+  }
+
+  /* march up to `budget` tiles toward the enemy, never ending on the deadlock flag */
+  function march(f, o, budget, wanted) {
+    let moved = 0;
+    const startC = f.pos.c;
+    while (moved < budget && cheb(f.pos, o.pos) > wanted) {
+      const cur = cheb(f.pos, o.pos);
+      let best = null, bestCheb = cur;
+      for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+        if (!dr && !dc) continue;
+        const cand = { r: f.pos.r + dr, c: f.pos.c + dc };
+        if (!legalTile(cand, o.pos)) continue;
+        const c = cheb(cand, o.pos);
+        if (c < bestCheb) { bestCheb = c; best = cand; }
+      }
+      if (!best) break; /* wedged against the flag */
+      f.pos = best; moved++;
+    }
+    if (!moved) return '';
+    const crossed = (startC < FLAG.c && f.pos.c > FLAG.c) || (startC > FLAG.c && f.pos.c < FLAG.c);
+    return ` — ${moved} tile${moved === 1 ? '' : 's'}${crossed ? ', swinging around the deadlock flag' : ''}, ${cheb(f.pos, o.pos)} apart`;
+  }
+
   /* ---------- per-fighter turn: march, then act ---------- */
   function turn(f, o) {
     if (f.hp <= 0 || o.hp <= 0) return;
@@ -468,13 +536,12 @@ export function simulateBattle(setupA, setupB) {
     const wanted = canSkill ? Math.max(f.reach, skillReach(f)) : f.reach;
 
     /* march until the target is inside reach (or the active's strike range) */
-    if (d > wanted) {
-      const step = Math.min(f.move, d - wanted);
-      d -= step;
-      log(f.side, 'move', `${f.name} marches ${step} tile${step === 1 ? '' : 's'} — ${d} apart.`);
-      if (d > f.reach && d > wanted) return; /* the round was spent closing */
+    if (cheb(f.pos, o.pos) > wanted) {
+      const note = march(f, o, f.move, wanted);
+      if (note) log(f.side, 'move', `${f.name} marches${note}.`);
+      if (cheb(f.pos, o.pos) > f.reach && cheb(f.pos, o.pos) > wanted) return; /* the round was spent closing */
     }
-    if (d > f.reach && !canSkill) return;
+    if (cheb(f.pos, o.pos) > f.reach && !canSkill) return;
 
     if (canSkill) castSkill(f, o);
     else {
@@ -492,7 +559,6 @@ export function simulateBattle(setupA, setupB) {
   /* ---------- round start: dots, regen, timers ---------- */
   function roundStart(f, o) {
     if (f.hp <= 0) return;
-    const melee = d === 1;
     if (f.poison > 0) {
       const d = f.poison; f.hp -= d; o.dmgDealt += d;
       f.poison = Math.ceil(f.poison / 2);
@@ -519,7 +585,7 @@ export function simulateBattle(setupA, setupB) {
       f.shield = 0; f.shieldExp = 0; f.rageFrozen = false;
     }
     if (f.sim['Wine Gourd']) heal(f, f.hpMax * 0.025, 'Wine Gourd');
-    if (f.sim['Sunfire Armor'] && melee && roll(0.35)) {
+    if (f.sim['Sunfire Armor'] && cheb(f.pos, o.pos) === 1 && roll(0.35)) {
       const d = R(f.hpMax * 0.04); o.hp -= d; f.dmgDealt += d;
       log(f.side, 'dot', `${f.name}'s Sunfire Armor scorches ${o.name} for ${d} true damage.`);
     }

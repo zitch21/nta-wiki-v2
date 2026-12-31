@@ -1,9 +1,9 @@
 /* views-compare.js · Versus table: two or three troops side by side + the 1v1 battle arena */
 import {
   db, state, esc, pad2, findTroop, bar, pips, troopPic, skillText, persistCompare, toast, allCommon
-} from './core.js?v=3.0.8';
-import { effectCategory } from './advisor.js?v=3.0.8';
-import { buildFighter, simulateBattle, IDLE_1V1 } from './battle.js?v=3.0.8';
+} from './core.js?v=3.0.9';
+import { effectCategory } from './advisor.js?v=3.0.9';
+import { buildFighter, simulateBattle, IDLE_1V1 } from './battle.js?v=3.0.9';
 
 const validTroop = (id) => !!findTroop(id);
 
@@ -277,18 +277,23 @@ function btRunHtml(res) {
       <div class="bt__mid"><b id="bt-round">\u2014</b><small>round</small><span id="bt-dist" class="muted small">10 tiles apart</span></div>
       ${btCardHtml(res.events[0].b, 'b')}
     </div>
-    <div class="bt__controls">
-      <span class="bt__speed">
-        <button type="button" class="chip" data-bt-speed="1" aria-pressed="true">\u00d71</button>
-        <button type="button" class="chip" data-bt-speed="2" aria-pressed="false">\u00d72</button>
-        <button type="button" class="chip" data-bt-speed="4" aria-pressed="false">\u00d74</button>
-      </span>
-      <button type="button" class="chip" data-bt-skip>Skip to end</button>
-      <button type="button" class="chip" data-bt-again>Re-run (new rolls)</button>
-      <button type="button" class="chip" data-bt-setup>Change setup</button>
-    </div>
-    <div class="bt-banner" id="bt-banner" hidden></div>
-    <ol class="bt-log" id="bt-log"></ol>`;
+    <div class="bt__lower">
+      <div class="bt-map" id="bt-map" aria-label="Battle field"></div>
+      <div class="bt__right">
+        <div class="bt__controls">
+          <span class="bt__speed">
+            <button type="button" class="chip" data-bt-speed="1" aria-pressed="true">\u00d71</button>
+            <button type="button" class="chip" data-bt-speed="2" aria-pressed="false">\u00d72</button>
+            <button type="button" class="chip" data-bt-speed="4" aria-pressed="false">\u00d74</button>
+          </span>
+          <button type="button" class="chip" data-bt-skip>Skip to end</button>
+          <button type="button" class="chip" data-bt-again>Re-run (new rolls)</button>
+          <button type="button" class="chip" data-bt-setup>Change setup</button>
+        </div>
+        <div class="bt-banner" id="bt-banner" hidden></div>
+        <ol class="bt-log" id="bt-log"></ol>
+      </div>
+    </div>`;
 }
 
 function btStartPlayback(page, res) {
@@ -308,6 +313,19 @@ function btStartPlayback(page, res) {
       const card = page.querySelector(`#bt-card-${side}`);
       if (card) { card.classList.add('is-cast'); setTimeout(() => card.classList.remove('is-cast'), 650); }
     }
+  };
+  const paintMap = (ev) => {
+    const map = page.querySelector('#bt-map');
+    if (!map) return;
+    let html = '';
+    for (let r = 1; r <= 11; r++) for (let c = 1; c <= 11; c++) {
+      const alt = (r + c) % 2 ? ' alt' : '';
+      const flag = r === 6 && c === 6;
+      const tok = ev.pa.r === r && ev.pa.c === c ? '<span class="bt-token bt-token--a">A</span>'
+        : ev.pb.r === r && ev.pb.c === c ? '<span class="bt-token bt-token--b">B</span>' : '';
+      html += `<i class="${alt.trim()}${flag ? ' flag' : ''}">${flag ? '旗' : ''}${tok}</i>`;
+    }
+    map.innerHTML = html;
   };
   const line = (ev) => {
     const li = document.createElement('li');
@@ -329,6 +347,7 @@ function btStartPlayback(page, res) {
     const ev = res.events[i++];
     paintCard('a', ev.a, ev.side === 'a' && (ev.k === 'skill' || ev.k === 'crit'));
     paintCard('b', ev.b, ev.side === 'b' && (ev.k === 'skill' || ev.k === 'crit'));
+    paintMap(ev);
     if (ev.r > 0) { const rd = page.querySelector('#bt-round'); if (rd) rd.textContent = ev.r; }
     { const dist = page.querySelector('#bt-dist'); if (dist) dist.textContent = `${ev.d} tile${ev.d === 1 ? '' : 's'} apart`; }
     line(ev);
@@ -341,8 +360,10 @@ function btStartPlayback(page, res) {
     while (i < res.events.length) line(res.events[i++]);
     paintCard('a', last.a);
     paintCard('b', last.b);
+    paintMap(last);
     showBanner(last);
     const rd = page.querySelector('#bt-round'); if (rd) rd.textContent = res.rounds;
+    const dist = page.querySelector('#bt-dist'); if (dist) dist.textContent = `${last.d} tile${last.d === 1 ? '' : 's'} apart`;
   });
   page.querySelectorAll('[data-bt-speed]').forEach((b) => b.addEventListener('click', () => {
     speed = Number(b.dataset.btSpeed);
