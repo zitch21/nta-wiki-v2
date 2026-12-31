@@ -1,9 +1,9 @@
 /* views-compare.js · Versus table: two or three troops side by side + the 1v1 battle arena */
 import {
   db, state, esc, pad2, findTroop, bar, pips, troopPic, skillText, persistCompare, toast, allCommon
-} from './core.js?v=3.0.6';
-import { effectCategory } from './advisor.js?v=3.0.6';
-import { buildFighter, simulateBattle, IDLE_1V1 } from './battle.js?v=3.0.6';
+} from './core.js?v=3.0.7';
+import { effectCategory } from './advisor.js?v=3.0.7';
+import { buildFighter, simulateBattle, IDLE_1V1 } from './battle.js?v=3.0.7';
 
 const validTroop = (id) => !!findTroop(id);
 

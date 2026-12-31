@@ -5,8 +5,8 @@
    single target, ally effects sit idle, and engagement distance is the
    attacker's reach. */
 
-import { db, findTroop, findExclusive, allCommon } from './core.js?v=3.0.6';
-import { potState, seasonTotals } from './potential.js?v=3.0.6';
+import { db, findTroop, findExclusive, allCommon } from './core.js?v=3.0.7';
+import { potState, seasonTotals } from './potential.js?v=3.0.7';
 
 /* ---------- helpers ---------- */
 const rng = Math.random;
@@ -168,6 +168,7 @@ export function simulateBattle(setupA, setupB) {
     /* attacker modifiers */
     const notes = [];
     if (f.counterCls === o.cls) { dmg *= 1.4; notes.push('Counter +40%'); }
+    if (o.counterCls === f.cls) { dmg *= 0.60; notes.push(`${o.name}'s Counter guard: attacker ATK \u221240%`); }
     if (f.anchorPct) { dmg *= 1 + f.anchorPct * f.reach; notes.push(`Anchor +${R(f.anchorPct * f.reach * 100)}% at ${f.reach} tiles`); }
     if (f.exclusive && f.exclusive.fxName === 'Guerrilla' && o.reach === 1) { dmg *= 1.2; notes.push('Guerrilla +20% vs melee'); }
     if (f.cavalrySuffer && o.cls === 'Cavalry') { dmg += mid(f.cavalrySuffer) || 50; notes.push('Cavalry Suffer'); }
@@ -212,7 +213,14 @@ export function simulateBattle(setupA, setupB) {
     if (f.sim['Crescent Blade']) pierce += 0.20;
     dr = clamp(dr * (1 - pierce), 0, 0.85);
     atkDmg *= (1 - dr);
-    if (o.sim['Chainmail']) atkDmg = Math.max(0, atkDmg - 5);
+    if (o.sim['Chainmail']) {
+      atkDmg = Math.max(0, atkDmg - 5);
+      /* per effective attack taken: [5-20]% chance to shave 1 more, +1 chance per 50 max HP */
+      const rolls = 1 + Math.floor(o.hpMax / 50);
+      let shaved = 0;
+      for (let k = 0; k < rolls; k++) if (roll(0.125)) shaved++;
+      if (shaved) { atkDmg = Math.max(0, atkDmg - shaved); notes.push(`Chainmail shaves ${shaved} more`); }
+    }
     if (o.sim['Obsidian Armor'] && o.obsidianPhase === 2) { atkDmg *= 1.5; trueDmg *= 1.5; }
     if (o.sim['Crescent Blade']) { atkDmg *= 2; trueDmg *= 2; }
 
@@ -239,7 +247,7 @@ export function simulateBattle(setupA, setupB) {
 
     /* on-hit procs */
     if (f.sim['Cureblade'] && total > 0) heal(f, f.reach > 2 ? 3.5 : 7, 'Cureblade');
-    if (f.sim['Golden Axe'] && total > 0 && roll(0.65) && !f.goldShield) { const s = grantShield(f, Math.round(o.hpMax * 0.10)); f.goldShield = true; notes.push(`Golden Axe shield-strike +${s} shield`); }
+    if (f.sim['Golden Axe'] && total > 0 && roll(0.65) && f.shield <= 0) { const s = grantShield(f, Math.round(o.hpMax * 0.10)); notes.push(`Golden Axe shield-strike +${s} shield`); }
     if (f.sim['Mace'] && o.hp > 0) { const bite = R(o.hp * 0.03); o.hp -= bite; f.dmgDealt += bite; notes.push(`Mace bites ${bite} (3% current HP)`); }
     if (f.sim['Billhook']) { const bill = R(o.atkCur * 0.36); o.hp -= bill; f.dmgDealt += bill; notes.push(`Billhook +${bill} (36% of target ATK)`); }
     if (f.sim['Hook Swords'] && roll(0.25)) {
@@ -280,9 +288,10 @@ export function simulateBattle(setupA, setupB) {
     if (isSkill && f.troop.name === 'Twin Spearman') f.parry = (f.exclusive ? 2 : 1);
   }
 
-  function grantShield(f, amount) {
+  function grantShield(f, amount, exp) {
     const amt = R(amount * (f.sim['Pure Gold Shield'] ? 1.35 : 1));
     f.shield += amt;
+    if (exp) f.shieldExp = round + exp;
     if (f.exclusive && f.exclusive.fxName === 'Shield') { /* Saber&Shield: rage frozen while shielded */ f.rageFrozen = f.shield > 0; }
     return amt;
   }
@@ -320,7 +329,8 @@ export function simulateBattle(setupA, setupB) {
       case 'Whirlwind': {
         attackOnce(f, o, 0.70, { isSkill: true, label: 'Whirlwind' });
         o.bleed = 3; o.bleedDmg = R(f.atkCur * 0.70);
-        log(f.side, 'skill', `${o.name} is bleeding for ${o.bleedDmg} true damage per round (3 rounds).`);
+        if (f.exclusive && /restores HP by 40%/.test(f.exclusive.effect)) o.bleedHealSide = f.side;
+        log(f.side, 'skill', `${o.name} is bleeding for ${o.bleedDmg} true damage per round (3 rounds)${o.bleedHealSide ? ` — and ${f.name} drinks 40% of it back` : ''}.`);
         break;
       }
       case 'Unbridled Dance': {
@@ -349,14 +359,14 @@ export function simulateBattle(setupA, setupB) {
       }
       case 'Fire Arrow': {
         attackOnce(f, o, 0.80, { isSkill: true, label: 'Fire Arrow' });
-        o.burn = 4; o.burnIntensity = 1;
-        log(f.side, 'skill', `${o.name}'s ground is on fire (Fire Intensity climbs to ×3).`);
+        o.burn = 4; o.burnIntensity = 1; o.burnDmg = R(f.atkCur * 0.80);
+        log(f.side, 'skill', `${o.name}'s ground is on fire — ${o.burnDmg} base true damage per round, Fire Intensity climbing to ×3.`);
         break;
       }
       case 'Shield': {
         const amt = 80 + (f.exclusive ? Math.round(f.hpMax * 0.05) : 0);
-        grantShield(f, amt); f.rageFrozen = true;
-        log(f.side, 'skill', `${f.name} raises a ${R(f.shield)}-point shield — rage frozen while it holds.`);
+        grantShield(f, amt, 3); f.rageFrozen = true;
+        log(f.side, 'skill', `${f.name} raises a ${R(f.shield)}-point shield for 3 rounds — rage frozen while it holds.`);
         break;
       }
       case 'Shield Stance': {
@@ -382,8 +392,8 @@ export function simulateBattle(setupA, setupB) {
       case 'Guardian Sword': {
         const before = o.hp;
         attackOnce(f, o, 1.25, { isSkill: true, label: 'Guardian Sword' });
-        grantShield(f, (before - o.hp) * 0.80);
-        log(f.side, 'skill', `${f.name}'s Guardian Sword grants a shield worth 80% of the damage dealt.`);
+        grantShield(f, (before - o.hp) * 0.80, 3);
+        log(f.side, 'skill', `${f.name}'s Guardian Sword grants a shield worth 80% of the damage dealt, for 3 turns.`);
         break;
       }
       case 'Whirling Axe': case 'Shield Bash': {
@@ -408,8 +418,9 @@ export function simulateBattle(setupA, setupB) {
         break;
       }
       case 'Collide': {
-        attackOnce(f, o, 1.0, { isSkill: true, label: 'Collide (breaks shields)' });
-        if (o.shield > 0) { log(f.side, 'skill', `${f.name}'s Collide shatters ${o.name}'s ${R(o.shield)}-point shield.`); o.shield = 0; o.rageFrozen = false; }
+        attackOnce(f, o, 1.0, { isSkill: true, label: 'Collide (breaks shields and stances)' });
+        if (o.shield > 0) { log(f.side, 'skill', `${f.name}'s Collide shatters ${o.name}'s ${R(o.shield)}-point shield.`); o.shield = 0; o.shieldExp = 0; o.rageFrozen = false; }
+        if (o.stance > 0) { log(f.side, 'skill', `${f.name}'s Collide breaks ${o.name}'s Shield Stance.`); o.stance = 0; o.stanceDr = 0; }
         if (f.exclusive) { o.stun = Math.max(o.stun, 1); log(f.side, 'skill', `${o.name} is stunned by the collision.`); }
         break;
       }
@@ -453,14 +464,24 @@ export function simulateBattle(setupA, setupB) {
       log(o.side, 'dot', `${f.name} takes ${d} poison damage (${f.poison} layers left after halving).`);
     }
     if (f.burnDmg > 0 && f.burn > 0) {
-      let dmg = f.burnDmg;
-      if (f.burnIntensity) { f.burnIntensity = Math.min(3, f.burnIntensity + 1); }
+      if (f.burnIntensity) {
+        f.burnIntensity = f.burnPeak ? Math.max(1, f.burnIntensity - 1) : Math.min(3, f.burnIntensity + 1);
+        if (f.burnIntensity === 3) f.burnPeak = true;
+      }
+      const dmg = f.burnDmg * (f.burnIntensity || 1);
       f.hp -= dmg; o.dmgDealt += dmg; f.burn--;
       log(o.side, 'dot', `${f.name} burns for ${R(dmg)} true damage${f.burnIntensity ? ` (Intensity ×${f.burnIntensity})` : ''} — ${f.burn} round(s) left.`);
     }
     if (f.bleedDmg > 0 && f.bleed > 0) {
       f.hp -= f.bleedDmg; o.dmgDealt += f.bleedDmg; f.bleed--;
       log(o.side, 'dot', `${f.name} bleeds for ${R(f.bleedDmg)} true damage — ${f.bleed} round(s) left.`);
+      if (f.bleedHealSide === o.side && o.exclusive && /restores HP by 40%/.test(o.exclusive.effect)) {
+        heal(o, f.bleedDmg * 0.40, 'Two-handed Sword drinks 40% of the bleed');
+      }
+    }
+    if (f.shieldExp && round > f.shieldExp && f.shield > 0) {
+      log(f.side, 'note', `${f.name}'s shield fades after 3 rounds.`);
+      f.shield = 0; f.shieldExp = 0; f.rageFrozen = false;
     }
     if (f.sim['Wine Gourd']) heal(f, f.hpMax * 0.025, 'Wine Gourd');
     if (f.sim['Sunfire Armor'] && melee && roll(0.35)) {
