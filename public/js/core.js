@@ -117,18 +117,19 @@ const PH = (name) => `<svg class="pic__ph" viewBox="0 0 16 16" shape-rendering="
 }</svg>`;
 
 const EXTS = ['png', 'jpg', 'jpeg', 'webp'];
+const IMG_V = '?v=3.0.1';
 
 /* A placeholder sits underneath; the real picture covers it when the file exists. */
 function pic(folder, name, icon, alt) {
   const base = `img/${folder}/${fileSlug(name)}`;
-  return `<span class="pic">${PH(icon)}<img src="${base}.${EXTS[0]}" data-base="${base}" data-ext="0" alt="${esc(alt || '')}" loading="lazy"></span>`;
+  return `<span class="pic">${PH(icon)}<img src="${base}.${EXTS[0]}${IMG_V}" data-base="${base}" data-ext="0" alt="${esc(alt || '')}" loading="lazy"></span>`;
 }
 
 document.addEventListener('error', (e) => {
   const img = e.target;
   if (!(img instanceof HTMLImageElement) || !img.dataset.base) return;
   const next = Number(img.dataset.ext) + 1;
-  if (next < EXTS.length) { img.dataset.ext = String(next); img.src = `${img.dataset.base}.${EXTS[next]}`; }
+  if (next < EXTS.length) { img.dataset.ext = String(next); img.src = `${img.dataset.base}.${EXTS[next]}${IMG_V}`; }
   else img.remove();
 }, true);
 
@@ -145,7 +146,7 @@ export const itemPic = (it) => pic('equipment', it.name, itemIcon(it), '');
 /* ---------- data helpers ---------- */
 export async function loadData() {
   const get = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(u); return r.json(); });
-  const [t, e] = await Promise.all([get('data/troops.json?v=3.0.0'), get('data/equipment.json?v=3.0.0')]);
+  const [t, e] = await Promise.all([get('data/troops.json?v=3.0.1'), get('data/equipment.json?v=3.0.1')]);
   db.troops = t; db.equip = e;
 }
 
