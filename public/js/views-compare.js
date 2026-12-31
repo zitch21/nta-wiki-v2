@@ -1,7 +1,7 @@
 /* views-compare.js · Versus table: two or three troops side by side */
 import {
   db, state, esc, pad2, findTroop, maxAt, bar, pips, troopPic, skillText, persistCompare, toast
-} from './core.js?v=2.6.0';
+} from './core.js?v=2.7.0';
 
 const validTroop = (id) => !!findTroop(id);
 

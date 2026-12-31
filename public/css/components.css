@@ -150,6 +150,8 @@ th button:focus-visible { outline: 3px solid var(--straw); outline-offset: 4px; 
 .pot-out span { font: 600 1rem var(--display); color: var(--straw); }
 .pot-note { margin-top: 11px; font-size: .78rem; line-height: 1.55; color: var(--muted); }
 .pot-note b { color: var(--gold); font-weight: 600; }
+.pot-routes { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 11px; }
+.pot-routes .chip { font-size: .8rem; padding: 7px 11px 6px; }
 .pot-actions { margin-top: 11px; display: flex; gap: 8px; flex-wrap: wrap; }
 .pot-actions .chip { font-size: .78rem; padding: 7px 10px 6px; }
 
@@ -286,8 +288,16 @@ th button:focus-visible { outline: 3px solid var(--straw); outline-offset: 4px; 
 .fpot__btn:hover { border-color: var(--gold); color: var(--gold); }
 .fpot__btn:active { transform: translate(1px, 1px); }
 .fpot__out { font: 600 .56rem var(--mono); letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
+.fpot__rt {
+  font: 600 .6rem/1 var(--mono); letter-spacing: .08em; text-transform: uppercase;
+  background: var(--wood-2); color: var(--muted); border: 1px solid var(--line);
+  cursor: pointer; padding: 5px 8px 4px;
+}
+.fpot__rt:hover { border-color: var(--gold); color: var(--gold); }
+.fpot__rt.is-on { background: var(--gold); border-color: var(--gold); color: var(--on-accent); }
 @media (max-width: 760px) {
   .fpot__btn { width: 28px; height: 28px; }
+  .fpot__rt { padding: 7px 10px 6px; }
 }
 
 .forge__side { position: sticky; top: 92px; display: grid; gap: 14px; }

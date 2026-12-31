@@ -33,7 +33,11 @@ export const POTENTIAL = {
   },
   'Time Flag': {
     seasonal: true,
-    note: 'One of the two routes is granted at random when the flag is crafted \u2014 the flag decides, not you. It then compounds across the four seasons of the campaign, and does nothing inside a single battle.'
+    routes: [
+      { key: 'hp', label: 'HP route' },
+      { key: 'atk', label: 'ATK route' }
+    ],
+    note: 'The type is rolled at random when the flag is crafted \u2014 but rerolls let you aim for the one you want, so pick your route here. It then compounds across the four seasons of the campaign, and does nothing inside a single battle.'
   }
 };
 
@@ -43,7 +47,7 @@ const KEY = 'nta2:potential';
 const DEFAULTS = {
   'Radiant Plate Armor': { hp: 50, dr: 0 },
   'Thousand Tempered Blade': { atk: 50, leech: 0 },
-  'Time Flag': { level: 6, seasons: 4 }
+  'Time Flag': { level: 6, seasons: 4, route: 'hp' }
 };
 
 function readStored() {
@@ -62,6 +66,7 @@ function readStored() {
           const v = Number(saved[k]);
           if (Number.isFinite(v)) out[name][k] = Math.max(POT_BOUNDS[k][0], Math.min(POT_BOUNDS[k][1], Math.round(v)));
         }
+        if (def.routes && def.routes.some((r) => r.key === saved.route)) out[name].route = saved.route;
       }
     } catch { /* storage blocked: defaults */ }
   }
@@ -95,16 +100,29 @@ export function potUsed(name) {
   return def && def.parts ? def.parts.reduce((s, p) => s + (st[p.key] || 0), 0) : 0;
 }
 
-/* Time Flag maths at the currently set level / seasons */
+/* choose the rolled type on a seasonal item (rerolls make it a choice) */
+export function setPotRoute(name, route) {
+  const st = potState[name];
+  const def = POTENTIAL[name];
+  if (st && def && def.routes && def.routes.some((r) => r.key === route)) {
+    st.route = route;
+    savePotential();
+  }
+}
+
+/* Time Flag maths at the currently set level / seasons / route */
 export function seasonTotals(name) {
   const st = potState[name] || DEFAULTS[name];
   const level = st.level || 1;
   const seasons = st.seasons || 0;
+  const route = st.route === 'atk' ? 'atk' : 'hp';
   return {
-    level, seasons,
+    level, seasons, route,
     hpPer: (3 + level) * 10,
     atkPer: 3 + level,
     hp: (3 + level) * 10 * seasons,
-    atk: (3 + level) * seasons
+    atk: (3 + level) * seasons,
+    chosen: route === 'hp' ? (3 + level) * 10 * seasons : (3 + level) * seasons,
+    chosenPer: route === 'hp' ? (3 + level) * 10 : 3 + level
   };
 }

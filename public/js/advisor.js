@@ -5,8 +5,8 @@
    maximum damage, 1v1 burst, solo survivability and crowd survivability —
    then writes a verdict, per-effect reads, warnings and next-pick advice. */
 
-import { db, esc, bar, allCommon, findExclusive } from './core.js?v=2.6.0';
-import { POTENTIAL, potState, potUsed, seasonTotals } from './potential.js?v=2.6.0';
+import { db, esc, bar, allCommon, findExclusive } from './core.js?v=2.7.0';
+import { POTENTIAL, potState, potUsed, seasonTotals } from './potential.js?v=2.7.0';
 
 /* ------------------------------------------------------------
    The rulebook.
@@ -60,7 +60,7 @@ const COMMON_META = {
 
   'Dodge Boots': { a: { d1: 3.4, dN: 2.8 }, t: ['dodge'], r: 'A [10-35]% chance to dodge everything \u2014 unreliable, but it rolls every single hit.' },
   'Flying Guillotine': { a: { bu: 3, dm: 1.4, ao: .4 }, t: ['executioner'], r: 'Slays targets under [5-20]% HP and stacks ATK forever \u2014 snowballs through weak lines.' },
-  'Time Flag': { a: {}, t: ['seasonal'], q: true, r: 'One of two routes is granted at random when the flag is crafted \u2014 +(3+level)\u00d710 HP or +(3+level) ATK per season, across the four seasons. Worthless inside a single battle; enormous across a campaign.' },
+  'Time Flag': { a: {}, t: ['seasonal'], q: true, r: 'One random type is granted when the flag is crafted \u2014 but rerolls let you aim for the route you want: +(3+level)\u00d710 HP or +(3+level) ATK per season, across the four seasons. Worthless inside a single battle; enormous across a campaign.' },
   'Hourglass': { a: { ut: 2.8, bu: .8, dm: .6 }, t: ['tempo'], r: 'A [5-25]% chance to act 2 rounds \u2014 an extra action multiplies every other effect on this bench.' },
   'Blinding Pendant': { a: { d1: 1.4, dN: 1.4, ut: .8 }, t: ['control'], r: 'True damage taken may stun the attacker for a round \u2014 chip and true-damage meta hates you.' },
   'Darksteel Staff': { a: { dm: 1.8, bu: 1.4, he: 1 }, t: ['skirmish'], r: 'First hit on each new target: +([10-25]% max HP) true damage and a shield worth 40% of it.' }
@@ -423,7 +423,8 @@ function effectMeta(name) {
   if (!def || !st) return meta;
   if (def.seasonal) {
     const s = seasonTotals(name);
-    return { ...meta, a: {}, r: `${meta.r} Your flag: Lv.${s.level} after ${s.seasons} season${s.seasons === 1 ? '' : 's'} \u2014 +${s.hp} HP or +${s.atk} ATK so far.` };
+    const isHp = s.route === 'hp';
+    return { ...meta, a: {}, r: `${meta.r} Your flag: ${isHp ? 'HP' : 'ATK'} route, Lv.${s.level} after ${s.seasons} season${s.seasons === 1 ? '' : 's'} \u2014 +${s.chosen} ${isHp ? 'HP' : 'ATK'} so far.` };
   }
   const a = {};
   def.parts.forEach((p) => {
@@ -552,7 +553,7 @@ function tipsOf(s) {
       ? `${n} is at full potential \u2014 graded accordingly.`
       : `${n} has ${used}/${POTENTIAL[n].cap} recasts paid \u2014 graded for what it is now, not its ceiling. Edit its stats right on the slot.`);
   }
-  if (has('Time Flag')) push(5, false, 'The Time Flag does nothing inside a battle \u2014 its +(3+level)\u00d710 HP or +(3+level) ATK per season only lands across the four seasons. Edit its level and seasons on the slot; grade it by the campaign, not the fight.');
+  if (has('Time Flag')) push(5, false, 'The Time Flag does nothing inside a battle \u2014 pick its route, level and seasons on the slot; the payout only lands across the four seasons. Grade it by the campaign, not the fight.');
   if (has('Army Flag')) push(5, false, 'The Flag only plants when you die \u2014 it strengthens the army, not this unit.');
   if (has('Time Flag')) push(6, false, 'Time Flag pays out season by season on the strategic map, not inside battles.');
   if (has('Hourglass')) push(5, false, 'Every extra round from the Hourglass multiplies your damage, your actives and your healing alike.');

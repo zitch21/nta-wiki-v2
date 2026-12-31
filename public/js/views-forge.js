@@ -2,9 +2,9 @@
 import {
   db, state, esc, cap, fmt, allCommon, allExclusive, findExclusive, itemPic, toast,
   persistLoadouts
-} from './core.js?v=2.6.0';
-import { advisorHtml, effectTagChips, weaponRead, roadFor, buildsHtml, presetFor } from './advisor.js?v=2.6.0';
-import { POTENTIAL, potState, bumpPot, potUsed, seasonTotals } from './potential.js?v=2.6.0';
+} from './core.js?v=2.7.0';
+import { advisorHtml, effectTagChips, weaponRead, roadFor, buildsHtml, presetFor } from './advisor.js?v=2.7.0';
+import { POTENTIAL, potState, bumpPot, potUsed, seasonTotals, setPotRoute } from './potential.js?v=2.7.0';
 
 const MAX = 2;
 const byName = (name) => allCommon().find((it) => it.name === name);
@@ -134,10 +134,12 @@ function forgePotHtml(name) {
     </span>`;
   if (def.seasonal) {
     const s = seasonTotals(name);
+    const isHp = s.route === 'hp';
     return `<div class="fpot">
+        ${def.routes.map((r) => `<button type="button" class="fpot__rt${s.route === r.key ? ' is-on' : ''}" data-potroute="${esc(name)}:${r.key}" aria-pressed="${s.route === r.key}">${r.key === 'hp' ? 'HP' : 'ATK'}</button>`).join('')}
         ${step('level', 'unit level', 'Lv.' + s.level)}
         ${step('seasons', 'seasons', s.seasons + '/4')}
-        <span class="fpot__out">+${s.hp} HP or +${s.atk} ATK so far</span>
+        <span class="fpot__out">+${s.chosen} ${isHp ? 'HP' : 'ATK'} so far</span>
       </div>`;
   }
   const used = potUsed(name);
@@ -357,7 +359,7 @@ export function initForge(root) {
 
   page.addEventListener('click', async (e) => {
     const f = state.forge;
-    const t = e.target.closest('[data-target],[data-roll],[data-showall],[data-add],[data-remove],[data-save],[data-share],[data-clear],[data-load-id],[data-del-id],[data-road],[data-builds],[data-builds-close],[data-preset],[data-pot]');
+    const t = e.target.closest('[data-target],[data-roll],[data-showall],[data-add],[data-remove],[data-save],[data-share],[data-clear],[data-load-id],[data-del-id],[data-road],[data-builds],[data-builds-close],[data-preset],[data-pot],[data-potroute]');
     if (!t) return;
     const d = t.dataset;
 
@@ -432,6 +434,12 @@ export function initForge(root) {
       page.querySelector('#forge-filter').value = '';
       paintForge(page);
       toast(`Forged the ${path.name} road for ${f.weapon}`);
+    } else if (d.potroute !== undefined) {
+      /* seasonal item: chosen granted type (rerolls make it a choice) */
+      const [name, route] = d.potroute.split(':');
+      setPotRoute(name, route);
+      page.querySelector('#forge-slots').innerHTML = slotsHtml(f);
+      page.querySelector('#forge-advisor').innerHTML = advisorHtml(f);
     } else if (d.pot !== undefined) {
       /* investment item stats edited on the slot: re-paint slots + verdict only */
       const [name, key, delta] = d.pot.split(':');

@@ -1,5 +1,5 @@
 /* tactics.js · interactive 11x11 range board for a troop dossier */
-import { esc } from './core.js?v=2.6.0';
+import { esc } from './core.js?v=2.7.0';
 
 const SIZE = 11;
 const HOME = { r: 5, c: 5 };

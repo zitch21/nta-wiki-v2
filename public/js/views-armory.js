@@ -1,8 +1,8 @@
 /* views-armory.js · Common and Exclusive equipment */
 import {
   db, state, esc, cap, fileSlug, fmt, allCommon, allExclusive, findTroop, itemPic
-} from './core.js?v=2.6.0';
-import { POTENTIAL, potState, bumpPot, savePotential } from './potential.js?v=2.6.0';
+} from './core.js?v=2.7.0';
+import { POTENTIAL, potState, bumpPot, savePotential, seasonTotals, setPotRoute } from './potential.js?v=2.7.0';
 
 const currentKind = (page) => (page ? page.dataset.kind : 'common');
 
@@ -35,17 +35,19 @@ function potentialHtml(name) {
     </span>`;
 
   if (def.seasonal) {
-    const hpPer = (3 + st.level) * 10;
-    const atkPer = 3 + st.level;
+    const s = seasonTotals(name);
+    const isHp = s.route === 'hp';
     return `<div class="potential" data-potbox="${esc(name)}">
         <span class="kicker">Full potential \u00b7 the four seasons</span>
-        <div class="pot-row"><b>Unit level</b>${stepper('level', 'unit level', 'Lv.' + st.level, -1)}</div>
-        <div class="pot-row"><b>Seasons passed</b>${stepper('seasons', 'seasons', st.seasons + ' / 4', -1)}</div>
-        <div class="pot-out">
-          <div><b>HP route</b><span>+${hpPer * st.seasons} HP total</span></div>
-          <div><b>ATK route</b><span>+${atkPer * st.seasons} ATK total</span></div>
+        <div class="pot-routes" role="group" aria-label="Granted type">
+          ${def.routes.map((r) => `<button type="button" class="chip" data-potroute="${esc(name)}:${r.key}" aria-pressed="${s.route === r.key}">${esc(r.label)}</button>`).join('')}
         </div>
-        <p class="pot-note">${esc(def.note)} At level ${st.level} that is <b>${hpPer} HP</b> or <b>${atkPer} ATK</b> per season, paid out all four.</p>
+        <div class="pot-row"><b>Unit level</b>${stepper('level', 'unit level', 'Lv.' + s.level, -1)}</div>
+        <div class="pot-row"><b>Seasons passed</b>${stepper('seasons', 'seasons', s.seasons + ' / 4', -1)}</div>
+        <div class="pot-out">
+          <div><b>${isHp ? 'HP route' : 'ATK route'}</b><span>+${s.chosen} ${isHp ? 'HP' : 'ATK'} total</span></div>
+        </div>
+        <p class="pot-note">${esc(def.note)} At level ${s.level} that is <b>+${s.chosenPer} ${isHp ? 'HP' : 'ATK'}</b> per season, paid out all four.</p>
       </div>`;
   }
 
@@ -215,11 +217,15 @@ export function initArmory(root) {
   paintEquipment(page);
 
   page.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-level],[data-type],[data-line],[data-item],[data-view],[data-close],[data-pot],[data-poteven],[data-potmax]');
+    const t = e.target.closest('[data-level],[data-type],[data-line],[data-item],[data-view],[data-close],[data-pot],[data-poteven],[data-potmax],[data-potroute]');
     if (!t) return;
     const d = t.dataset;
     const kind = currentKind(page);
-    if (d.pot !== undefined) {
+    if (d.potroute !== undefined) {
+      const [name, route] = d.potroute.split(':');
+      setPotRoute(name, route);
+      repaintPotential(page, name);
+    } else if (d.pot !== undefined) {
       const [name, key, delta] = d.pot.split(':');
       bumpPot(name, key, Number(delta));
       repaintPotential(page, name);
