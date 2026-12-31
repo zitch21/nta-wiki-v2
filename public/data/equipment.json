@@ -1,0 +1,125 @@
+{
+  "mechanics": {
+    "unlock": "All Exclusive Equipment items unlock at Lv.10 Smithy.",
+    "crafting": "In every battle, 8 random Common Equipment effects are available and 2 of them will be effective when crafting (giving the weapon 2 innate Common Equipment effects).",
+    "smelting": "Players can smelt up to 2 additional Common Equipment items into an Exclusive Equipment piece.",
+    "capacity": "A fully upgraded Exclusive Equipment piece holds 5 total effects: 1 unique Exclusive Effect (the weapon's signature skill effect) + 4 Common Equipment effects (2 innate from crafting + 2 from smelting Common Equipment)."
+  },
+  "common": [
+    {
+      "lv": 1,
+      "items": [
+        { "name": "Cureblade", "atk": "[1-5]", "effect": "Restores [4-10] HP upon dealing effective DMG, with a 40% chance to restore the same HP for 1 ally with the lowest HP within 5 tiles. Cannot heal weaponry. The restoration is halved if the ATK Range is more than 2." },
+        { "name": "Crit Blade", "atk": "[2-10]", "effect": "There is a [20-40]% chance to deal [150-180]% Crit DMG." },
+        { "name": "Meteor Hammer", "atk": "[2-10]", "effect": "ATK Range +1. Ignores [30-70]% Dodge upon attacking." },
+        { "name": "Dual Axe", "atk": "[2-10]", "effect": "Each attack grants extra 1 Rage. Has a [20-50]% chance to gain 50% more Rage after casting skills." },
+        { "name": "Crescent Blade", "atk": "[2-8]", "effect": "Increases DMG dealt by [20-50]% and DMG taken by 100%, ignoring 20% DMG Reduction." },
+        { "name": "Longyuan Sword", "atk": "[2-8]", "effect": "ATK +[10-20]%. There is a 30% chance to +1% ATK after the first attack in each round. Stackable without limit." }
+      ]
+    },
+    {
+      "lv": 3,
+      "items": [
+        { "name": "Chainmail", "hp": "[20-70]", "effect": "DMG taken -5. For every 1 effective attack taken, there is a [5-20]% chance to reduce the DMG taken by 1. For every 50 Max HP owned, +1 stackable chance." },
+        { "name": "Wine Gourd", "hp": "[20-50]", "effect": "Restores [1-4]% of the max HP at the start of each round." },
+        { "name": "DMG Reflection Armor", "hp": "[20-80]", "effect": "There is a [20-40]% chance to reflect 5 True DMG to the attacker upon taking DMG. For every 50 Max HP owned, +1 reflected dmg." },
+        { "name": "Copper Shield", "hp": "[20-60]", "effect": "The first time HP drops below 50%, gains (Max HP * [5-15]%) Shield point and restores 30% of the Max HP." },
+        { "name": "Golden Axe", "hp": "[20-40]", "atk": "[1-5]", "effect": "When dealing effective DMG to a target, has a [50-80]% chance to gain a Shield equal to (4+own level)% of the target's Max HP. Cannot be stacked." },
+        { "name": "Iron Shield", "hp": "[20-70]", "effect": "Melee DMG -[10-35]%. Doubles the effect at less than 50% HP." }
+      ]
+    },
+    {
+      "lv": 5,
+      "items": [
+        { "name": "Leech Sword", "hp": "[20-40]", "atk": "[2-10]", "effect": "Upon attacking, restores ([10-50]% * DMG dealt) HP and converts excessive HP into a Shield, up to self Level * 6." },
+        { "name": "Circle Blade", "hp": "[20-40]", "atk": "[2-10]", "effect": "Per DMG taken, next attack's Leech +[4-10]%, stackable up to 60%. Increases next attack's DMG by 30% upon reaching 30% Leech." },
+        { "name": "Obsidian Armor", "hp": "[20-50]", "effect": "In the first 5 rounds upon entering a battle, gains [40-80]% DMG Reduction. Afterward, increases DMG taken by 50%, lasting until the end of the battle." },
+        { "name": "Radiant Plate Armor", "hp": "10", "effect": "Max HP +0%, DMG Reduction +0%, one of which is increased by 1% when the equipment is recast. Can be recast up to 50 times." },
+        { "name": "Thousand Tempered Blade", "atk": "1", "effect": "ATK +0%, Leech +0%, one of which is increased by +1% when the equipment is recast. Can be recast up to 50 times." }
+      ]
+    },
+    {
+      "lv": 7,
+      "items": [
+        { "name": "Darts", "atk": "[4-14]", "effect": "Converts [20-50]% DMG dealt into True DMG." },
+        { "name": "Rattan Shield", "hp": "[20-60]", "effect": "Ranged DMG -[30-60]%. Halves the effect at less than 50% HP." },
+        { "name": "Mace", "atk": "[2-8]", "effect": "Deals ([1-5]% * target's current HP) additional DMG." },
+        { "name": "Army Flag", "hp": "[20-50]", "effect": "Upon death, drops an Army Flag with [2-4] HP. In 2 tiles, allies' DMG +20% while enemies' DMG -20%. Only one Army Flag can occupy a location." },
+        { "name": "Qiankun Saber", "atk": "[2-8]", "effect": "Basic attacks deal extra ([30-60]% * ATK) True DMG to up to 4 enemies within 1 tile around the target." },
+        { "name": "Sunfire Armor", "hp": "[20-60]", "effect": "At the start of each round, there is a [20-50]% chance to deal True DMG by 4% of self Max HP to up to 4 enemies within 1 tile." },
+        { "name": "Helmet of Calmness", "hp": "[20-50]", "effect": "Max HP +[10-20]%, restores 20% of the HP lost for self and up to 4 allies around self every 5 rounds." },
+        { "name": "Pure Gold Shield", "hp": "[20-50]", "effect": "Gains a Shield equal to 4% of Max HP every 3 rounds and increases any Shield effect on self by [20-50]%." },
+        { "name": "Silver Serpent Whip", "atk": "[2-10]", "effect": "Randomly select the nearest target within the ATK Range upon launching a basic attack. If the target is new, DMG dealt to the target +[20-50]%." }
+      ]
+    },
+    {
+      "lv": 12,
+      "items": [
+        { "name": "Lamellar Cuirass", "hp": "[20-80]", "effect": "DMG taken is no more than [15-30]. Reduces HP by (50% * Excessive DMG) each turn for several turns. If reduced HP is no higher than [15-30], reduces (100% * Excessive DMG) HP instead." },
+        { "name": "Hook Swords", "atk": "[2-8]", "effect": "There is a [15-35]% chance to deal additional True DMG by 2 + (2 + own level)% * target's max HP, (1 + own level)% for a ranged owner." },
+        { "name": "Mirror Armor", "hp": "[20-70]", "effect": "Upon being attacked by different targets, gains 4% DMG Reduction, stackable up to [10-15] times. Increases Max HP by 10% when stacked to 8 times." },
+        { "name": "Battle Axe", "atk": "[2-8]", "effect": "When HP drops to 50% for the first time, ATK +(3 * self Level), and Leech +[10-30]%." },
+        { "name": "Jade Pendant", "hp": "[20-50]", "effect": "At the start of the first round, grants the 3 closest allies a shield equal to [5-10]% of self Max HP and defends DMG dealt by active skills for once, lasting for 10 rounds." },
+        { "name": "Lethal Umbrella", "hp": "[20-40]", "atk": "[2-6]", "effect": "When a battle starts, ATK +[5-15]%, DMG Taken -[5-15]%, and doubles a random effect from above." },
+        { "name": "Ring of Burning Heart", "atk": "[2-6]", "effect": "When a skill hits a target, there is a 50% chance to inflict Burning Heart, causing the target to take additional True DMG equal to [20-40]% of ATK each round. When the target takes True DMG during their turn, splashes (self level * 10)% onto up to 4 enemies within 1 tile for 3 rounds." },
+        { "name": "Billhook", "atk": "[2-8]", "effect": "Deals additional DMG equal to ([4-8] * own level)% of the target's ATK." },
+        { "name": "Bloodrage Belt", "hp": "[20-50]", "effect": "After casting a skill for the first time each turn, restores HP equal to 4% of Max HP plus 40% of ATK. Each time the unit takes damage from an attack, it has a [30-50]% chance to gain 1 extra Rage." },
+        { "name": "Spiked Mace", "atk": "[2-8]", "effect": "When a target is killed, deals extra ([50-100]% * ATK) True DMG to up to 8 enemies within 2 tiles around the target." }
+      ]
+    },
+    {
+      "lv": 14,
+      "items": [
+        { "name": "Dodge Boots", "hp": "[20-50]", "effect": "Has a [10-35]% chance to dodge all DMG." },
+        { "name": "Flying Guillotine", "atk": "[2-8]", "effect": "Slays targets with HP lower than [5-20]% and gains ATK +1 until the battle ends." },
+        { "name": "Time Flag", "hp": "30", "atk": "3", "effect": "1 random type(s) from the following effects:", "list": ["Only grants HP, increases HP by (3 + self level) * 10 each season.", "Only grants ATK, increases ATK by (3 + self level) each season."] },
+        { "name": "Hourglass", "atk": "[2-4]", "effect": "Has a [5-25]% chance of acting 2 rounds." },
+        { "name": "Blinding Pendant", "hp": "[20-50]", "effect": "When taking True DMG, there is a [10-35]% chance to stun the attacker for 1 round." },
+        { "name": "Darksteel Staff", "hp": "[20-40]", "atk": "[2-6]", "effect": "When attacking a new target each time, deals extra ([10-25]% * target's Max HP) True DMG and gains a Shield equal to 40% of the DMG dealt. Each target can only trigger this effect once." }
+      ]
+    }
+  ],
+  "exclusive": [
+    {
+      "line": "Infantry, Soldier and Shield lines",
+      "items": [
+        { "name": "Spear", "cls": "Longspearman", "hp": "[20-40]", "atk": "[4-12]", "fxName": "Stab", "effect": "Stabs +1 tile in the target's direction. For every 1 target hit, gains 15% Dodge, lasting for 3 rounds." },
+        { "name": "Lance", "cls": "Lancer", "hp": "[20-40]", "atk": "[4-13]", "fxName": "Project", "effect": "Also deals (allied soldier count*own level) additional DMG (multiplier cannot exceed 40)." },
+        { "name": "Dagger-axe", "cls": "Dagger-axe Soldier", "hp": "[20-40]", "atk": "[4-10]", "fxName": "Disarm", "effect": "Disarms up to 4 enemies within 1 tile around the target." },
+        { "name": "Modao Saber", "cls": "Modao Soldier", "hp": "[20-40]", "atk": "[4-15]", "fxName": "Steady Attack", "effect": "The first 3 attacks deal max DMG of the random range and the following attack after killing the target will also deal max DMG." },
+        { "name": "Two-handed Sword", "cls": "Long Swordsman", "hp": "[25-45]", "atk": "[4-10]", "fxName": "Whirlwind", "effect": "When an enemy within 2 tiles triggers bleed, self restores HP by 40% of the Bleed DMG." },
+        { "name": "Double Halberds", "cls": "Twin Spearman", "hp": "[20-40]", "atk": "[4-12]", "fxName": "Unbridled Dance", "effect": "Parry Duration after dancing wildly +1 round." },
+        { "name": "Wood Shield", "cls": "Saber&Shield Soldier", "hp": "[50-100]", "atk": "[1-2]", "fxName": "Shield", "effect": "When granting shield, additionally increases Shield value by 5% of self Max HP." },
+        { "name": "Heavy Shield", "cls": "Heavy Shield Soldier", "hp": "[60-120]", "atk": "[1-2]", "fxName": "Shield Stance", "effect": "per enemy around the shield, DMG taken -5%." },
+        { "name": "Long Spear", "cls": "Spear&Shield Soldier", "hp": "[45-90]", "atk": "[1-4]", "fxName": "Charge", "effect": "Also deals (5%*own max HP) additional DMG to the target." },
+        { "name": "Iron Hammer", "cls": "Hammer&Shield Soldier", "hp": "[40-80]", "atk": "[1-2]", "fxName": "Earthshaker", "effect": "Also increases Rage by 1 for all allies within range whose Rage is below half." },
+        { "name": "Sword&Shield", "cls": "Sword&Shield Soldier", "hp": "[30-70]", "atk": "[2-6]", "fxName": "Guardian Sword", "effect": "each time taking DMG out of own round, next attack DMG +3%." },
+        { "name": "Axe&Shield", "cls": "Axe&Shield Soldier", "hp": "[30-70]", "atk": "[2-8]", "fxName": "Enhancement", "effect": "Bounce Time of Whirling Axe +2. Shield Bash's Chance of Stunning the Target +20%." }
+      ]
+    },
+    {
+      "line": "Ranged: bow and crossbow lines",
+      "items": [
+        { "name": "Longbow", "cls": "Longbowman", "hp": "[10-20]", "atk": "[2-10]", "fxName": "Scatter", "effect": "the extra attack hits 4 targets instead." },
+        { "name": "Crossbow", "cls": "Crossbowman", "hp": "[10-20]", "atk": "[2-8]", "fxName": "Dexterity", "effect": "When taking ATK DMG, there is a 30% chance to dodge it. For every 1 tile away from the attacker, the chance is reduced by 10%." },
+        { "name": "Toxibow · Torment", "cls": "Toxibowman", "hp": "[10-20]", "atk": "[2-8]", "fxName": "Torment", "effect": "Poison Arrow has a (12 x self level)% chance to Paralyze the target for 1 round, preventing it from moving or attacking. Prioritizes targets that are not Paralyzed." },
+        { "name": "Toxibow · Agony", "cls": "Toxibowman", "hp": "[10-20]", "atk": "[2-8]", "fxName": "Agony", "effect": "Poison Arrow applies additional Poison stacks equal to 100% of ATK and reduces the target's HP recovery by (15x the caster's level)% for 3 turns." },
+        { "name": "Toxibow · Destruction", "cls": "Toxibowman", "hp": "[10-20]", "atk": "[2-8]", "fxName": "Destruction", "effect": "Poison Arrow deals additional true damage equal to (25x the caster's level)% of ATK and deals 50% of that damage as splash damage to up to 4 poisoned enemies within 2 tiles of the target." },
+        { "name": "Hunter's Bow", "cls": "Hunter", "hp": "[10-20]", "atk": "[2-8]", "fxName": "Inspire", "effect": "Inspire Targets +1" },
+        { "name": "Improved Crossbow", "cls": "Improved Crossbowman", "hp": "[10-20]", "atk": "[2-10]", "fxName": "Anchor", "effect": "Knocks back the target by 1 tile in the max attack range, except those in Shield Stance or weaponry." },
+        { "name": "Bow of Fire", "cls": "Fire Bowman", "hp": "[10-20]", "atk": "[2-8]", "fxName": "Prairie Fire", "effect": "When fire is triggered, the fire of surrounding allies will also be triggered." }
+      ]
+    },
+    {
+      "line": "Cavalry line",
+      "items": [
+        { "name": "Great Sword", "cls": "Sword Cavalry", "hp": "[20-40]", "atk": "[4-13]", "fxName": "Leap Slash", "effect": "killing a target with Leap Slash has a 85% chance of granting one more slash." },
+        { "name": "Halberd", "cls": "Spear Cavalry", "hp": "[30-60]", "atk": "[4-10]", "fxName": "Sweep", "effect": "Inflicts 20% Leech when sweeping." },
+        { "name": "Guandao", "cls": "Broadsword Cavalry", "hp": "[20-40]", "atk": "[4-15]", "fxName": "Chop", "effect": "reserves 50% of the stacked DMG when switching the target." },
+        { "name": "Sledge Hammer", "cls": "Heavy Cavalry", "hp": "[50-100]", "atk": "[2-8]", "fxName": "Collider", "effect": "stuns up to 4 knocked-up targets for 1 round." },
+        { "name": "Recurve Bow", "cls": "Bow Cavalry", "hp": "[15-25]", "atk": "[2-8]", "fxName": "Guerrilla", "effect": "ATK +20% to a Melee target." },
+        { "name": "Mountain Splitting Axe", "cls": "Axe Cavalry", "hp": "[35-65]", "atk": "[4-10]", "fxName": "Cleave", "effect": "When Cleave is triggered, gains 6 Shield for each target hit; otherwise, DMG +30%." }
+      ]
+    }
+  ]
+}

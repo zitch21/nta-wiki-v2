@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NTA Wiki · Field Codex | Ninety Thousand Acres</title>
+  <meta name="description" content="Field codex for Ninety Thousand Acres: Spearman troop dossiers with an 11x11 tactics grid, Common and Exclusive equipment, a five-effect weapon forge, and side-by-side troop comparison.">
+  <meta name="theme-color" content="#17100b">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%2317100b'/%3E%3Cpath d='M7 1h2v2h1v2h1v2H9v1H8v6H6V8H5V6H4V4h1V2h1V1h1z' fill='%23f6b71d'/%3E%3Crect x='2' y='14' width='12' height='1' fill='%23c9432a'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;500;600;700&family=Spectral:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/pages.css">
+</head>
+<body>
+  <a class="skip" href="#app">Skip to content</a>
+
+  <header class="topbar">
+    <div class="topbar__inner">
+      <a class="brand" href="#/" aria-label="NTA Wiki home">
+        <span class="brand__mark" id="brand-mark" aria-hidden="true"></span>
+        <span class="brand__text">
+          <span class="brand__name">NTA Wiki</span>
+          <span class="brand__sub">Field Codex · Vol. II</span>
+        </span>
+      </a>
+
+      <nav class="nav" aria-label="Main">
+        <a href="#/troops" data-nav="troops"><i>01</i>Troops</a>
+        <a href="#/equipment/common" data-nav="equipment"><i>02</i>Armory</a>
+        <a href="#/forge" data-nav="forge"><i>03</i>Forge</a>
+        <a href="#/compare" data-nav="compare"><i>04</i>Versus</a>
+      </nav>
+
+      <div class="search">
+        <label class="sr-only" for="q">Search troops and equipment</label>
+        <span class="search__glyph" aria-hidden="true"></span>
+        <input id="q" type="search" placeholder="Search the codex" autocomplete="off" spellcheck="false">
+        <kbd class="search__kbd" aria-hidden="true">/</kbd>
+        <div id="results" class="search__results" role="listbox" hidden></div>
+      </div>
+    </div>
+  </header>
+
+  <main id="app" tabindex="-1">
+    <p class="loading">Unrolling the scroll...</p>
+  </main>
+
+  <footer class="footer">
+    <div class="footer__inner">
+      <div class="footer__brand">
+        <span class="seal seal--sm" aria-hidden="true">册</span>
+        <div>
+          <b>NTA Wiki · Field Codex</b>
+          <p>Fan-made reference for Ninety Thousand Acres. Numbers come from in-game screens and may change with updates.</p>
+        </div>
+      </div>
+      <dl class="footer__keys">
+        <div><dt><kbd>/</kbd></dt><dd>Search</dd></div>
+        <div><dt><kbd>Esc</kbd></dt><dd>Close</dd></div>
+        <div><dt>v2.0</dt><dd>Redesign</dd></div>
+      </dl>
+    </div>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

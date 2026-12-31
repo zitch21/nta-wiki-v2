@@ -1,0 +1,189 @@
+{
+  "classNote": "Passive shared by every Spearman-class troop: Counter Cavalry.",
+  "sharedPassive": {
+    "name": "Counter Cavalry",
+    "text": "When attacking Cavalry, ATK +40%, and ignores 20% DMG Reduction. When being attacked by Cavalry, the attacker's ATK -40%."
+  },
+  "troops": [
+    {
+      "id": "longspearman",
+      "name": "Longspearman",
+      "cls": "Spearman",
+      "coef": 110,
+      "rage": [4, 6],
+      "atkRange": 1,
+      "moveRange": 3,
+      "crop": -2,
+      "speed": 62,
+      "levels": {
+        "1": { "hp": 135, "atk": "10", "atkAvg": 10, "cost": "Recruit: 276 Crops, 0:04:36" },
+        "6": { "hp": 396, "atk": "30", "atkAvg": 30, "cost": "Lv.6 Training: 2760 Crops, 3 Exp Scrolls, 0:46:00" }
+      },
+      "skills": [
+        {
+          "type": "passive",
+          "name": "Counter Cavalry",
+          "shared": true
+        },
+        {
+          "type": "active",
+          "name": "Stab",
+          "text": "Stabs 2 tiles in the target's direction, dealing {0} ATK DMG to up to 4 targets and restores 30% of the lost HP.",
+          "vals": [["100%", "150%"]],
+          "grid": { "kind": "line", "length": 2, "targets": 4 }
+        }
+      ]
+    },
+    {
+      "id": "lancer",
+      "name": "Lancer",
+      "cls": "Spearman",
+      "coef": 78,
+      "rage": [4, 8],
+      "atkRange": 1,
+      "moveRange": 3,
+      "crop": -2,
+      "speed": 62,
+      "levels": {
+        "1": { "hp": 104, "atk": "12", "atkAvg": 12, "cost": "Recruit: 196 Crops, 0:03:16" },
+        "2": { "hp": 129, "atk": "15", "atkAvg": 15, "cost": null },
+        "6": { "hp": 305, "atk": "37", "atkAvg": 37, "cost": "Lv.6 Training: 1960 Crops, 3 Exp Scrolls, 0:32:40" }
+      },
+      "skills": [
+        {
+          "type": "passive",
+          "name": "Counter Cavalry",
+          "shared": true
+        },
+        {
+          "type": "active",
+          "name": "Project",
+          "text": "Projects at the farthest enemy within 5 tiles, dealing {0} (*ATK) DMG.",
+          "vals": [["70%", "120%"]],
+          "grid": { "kind": "range", "range": 5 }
+        }
+      ]
+    },
+    {
+      "id": "dagger-axe-soldier",
+      "name": "Dagger-axe Soldier",
+      "cls": "Spearman",
+      "coef": 97,
+      "rage": [5, 8],
+      "atkRange": 2,
+      "moveRange": 2,
+      "crop": -2,
+      "speed": 62,
+      "levels": {
+        "1": { "hp": 88, "atk": "8", "atkAvg": 8, "cost": "Recruit: 242 Crops, 0:04:02" },
+        "6": { "hp": 257, "atk": "24", "atkAvg": 24, "cost": "Lv.6 Training: 2420 Crops, 3 Exp Scrolls, 0:40:20" }
+      },
+      "skills": [
+        {
+          "type": "passive",
+          "name": "Counter Cavalry",
+          "shared": true
+        },
+        {
+          "type": "active",
+          "name": "Disarm",
+          "text": "Deals {0} (*ATK) DMG, reducing the target's ATK by {1} for 3 rounds.",
+          "vals": [["100%", "125%"], ["30%", "80%"]],
+          "grid": { "kind": "target-aoe", "range": 2, "radius": 1, "targets": 4 }
+        }
+      ]
+    },
+    {
+      "id": "modao-soldier",
+      "name": "Modao Soldier",
+      "cls": "Spearman",
+      "coef": 95,
+      "rage": [0, 0],
+      "atkRange": 1,
+      "moveRange": 3,
+      "crop": -2,
+      "speed": 62,
+      "levels": {
+        "1": { "hp": 94, "atk": "3-20", "atkAvg": 11.5, "cost": "Recruit: 237 Crops, 0:03:57" },
+        "6": { "hp": 277, "atk": "9-58", "atkAvg": 33.5, "cost": "Lv.6 Training: 2370 Crops, 3 Exp Scrolls, 0:39:30" }
+      },
+      "skills": [
+        {
+          "type": "passive",
+          "name": "Counter Cavalry",
+          "shared": true
+        },
+        {
+          "type": "passive",
+          "name": "Erratic Attack",
+          "text": "Deals {0} random DMG and ignores {1} DMG Reduction upon attacking.",
+          "vals": [["3-20", "9-58"], ["5%", "30%"]]
+        },
+        {
+          "type": "passive",
+          "name": "Cavalry Suffer",
+          "text": "Deals {0} random DMG to cavalry.",
+          "vals": [["16-20", "42-58"]]
+        }
+      ]
+    },
+    {
+      "id": "long-swordsman",
+      "name": "Long Swordsman",
+      "cls": "Spearman",
+      "coef": 82,
+      "rage": [6, 10],
+      "atkRange": 1,
+      "moveRange": 3,
+      "crop": -2,
+      "speed": 62,
+      "levels": {
+        "1": { "hp": 208, "atk": "9", "atkAvg": 9, "cost": "Recruit: 206 Crops, 0:03:26" },
+        "6": { "hp": 610, "atk": "26", "atkAvg": 26, "cost": "Lv.6 Training: 2060 Crops, 3 Exp Scrolls, 0:34:20" }
+      },
+      "skills": [
+        {
+          "type": "passive",
+          "name": "Counter Cavalry",
+          "shared": true
+        },
+        {
+          "type": "active",
+          "name": "Whirlwind",
+          "text": "Deals {0} DMG to up to 12 targets within 2 tiles and bleeds them, dealing ({1}*ATK) True DMG each round, lasting for 3 rounds.",
+          "vals": [["45%", "70%"], ["45%", "70%"]],
+          "grid": { "kind": "self-aoe", "radius": 2, "targets": 12 }
+        }
+      ]
+    },
+    {
+      "id": "twin-spearman",
+      "name": "Twin Spearman",
+      "cls": "Spearman",
+      "coef": 88,
+      "rage": [5, 8],
+      "atkRange": 1,
+      "moveRange": 3,
+      "crop": -2,
+      "speed": 62,
+      "levels": {
+        "1": { "hp": 125, "atk": "11", "atkAvg": 11, "cost": "Recruit: 221 Crops, 0:03:41" },
+        "6": { "hp": 366, "atk": "32", "atkAvg": 32, "cost": "Lv.6 Training: 2210 Crops, 3 Exp Scrolls, 0:36:50" }
+      },
+      "skills": [
+        {
+          "type": "passive",
+          "name": "Counter Cavalry",
+          "shared": true
+        },
+        {
+          "type": "active",
+          "name": "Unbridled Dance",
+          "text": "Dashes to the location with the most enemies within 4 tiles to dance wildly, dealing 2 stages of 35% DMG each to up to 8 targets within 2 tiles, with a {0} chance of parrying DMG dealt by basic attacks for 1 round.",
+          "vals": [["25%", "50%"]],
+          "grid": { "kind": "dash-aoe", "dash": 4, "radius": 2, "targets": 8 }
+        }
+      ]
+    }
+  ]
+}

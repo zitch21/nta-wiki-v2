@@ -1,0 +1,84 @@
+HOW TO ADD PICTURES
+Save each picture with the name below into the matching folder, then refresh the browser.
+Use .png, .jpg, .jpeg or .webp (the list shows .png). Square pictures look best.
+No code changes needed. Anything missing keeps its placeholder.
+
+FOLDER: img/troops
+longspearman.png
+lancer.png
+dagger-axe-soldier.png
+modao-soldier.png
+long-swordsman.png
+twin-spearman.png
+
+FOLDER: img/equipment  (Common)
+cureblade.png
+crit-blade.png
+meteor-hammer.png
+dual-axe.png
+crescent-blade.png
+longyuan-sword.png
+chainmail.png
+wine-gourd.png
+dmg-reflection-armor.png
+copper-shield.png
+golden-axe.png
+iron-shield.png
+leech-sword.png
+circle-blade.png
+obsidian-armor.png
+radiant-plate-armor.png
+thousand-tempered-blade.png
+darts.png
+rattan-shield.png
+mace.png
+army-flag.png
+qiankun-saber.png
+sunfire-armor.png
+helmet-of-calmness.png
+pure-gold-shield.png
+silver-serpent-whip.png
+lamellar-cuirass.png
+hook-swords.png
+mirror-armor.png
+battle-axe.png
+jade-pendant.png
+lethal-umbrella.png
+ring-of-burning-heart.png
+billhook.png
+bloodrage-belt.png
+spiked-mace.png
+dodge-boots.png
+flying-guillotine.png
+time-flag.png
+hourglass.png
+blinding-pendant.png
+darksteel-staff.png
+
+FOLDER: img/equipment  (Exclusive)
+spear.png
+lance.png
+dagger-axe.png
+modao-saber.png
+two-handed-sword.png
+double-halberds.png
+wood-shield.png
+heavy-shield.png
+long-spear.png
+iron-hammer.png
+sword-shield.png
+axe-shield.png
+longbow.png
+crossbow.png
+toxibow-torment.png
+toxibow-agony.png
+toxibow-destruction.png
+hunters-bow.png
+improved-crossbow.png
+bow-of-fire.png
+great-sword.png
+halberd.png
+guandao.png
+sledge-hammer.png
+recurve-bow.png
+mountain-splitting-axe.png

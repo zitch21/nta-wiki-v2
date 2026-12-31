@@ -1,0 +1,8 @@
+# local working copies / backups, not part of the v2 project
+backup-original/
+node_modules/
+
+# editor / OS noise
+.DS_Store
+Thumbs.db
+*.log
