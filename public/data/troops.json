@@ -522,7 +522,7 @@
         {
           "type": "passive",
           "name": "Trainee Warrior",
-          "text": "With each Boar Knight slayed, Sword&Shield Soldiers gain a stack of Leap for ATK +0.5 and HP +5, up to {0} stacks.",
+          "text": "With each Boar Knight slayed, Sword&Shield Soldiers gain a stack of Leap for ATK +0.5 and HP +5, up to {0} stacks. At the full 100 stacks that is ATK +50 and HP +500 \u2014 a Lv.6 ATK of 8 becomes 58.",
           "vals": [["10", "100"]]
         },
         {
