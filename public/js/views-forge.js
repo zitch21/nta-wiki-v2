@@ -2,8 +2,8 @@
 import {
   db, state, esc, cap, fmt, allCommon, allExclusive, findExclusive, itemPic, toast,
   persistLoadouts
-} from './core.js';
-import { advisorHtml, effectTagChips, weaponRead, roadFor, buildsHtml, presetFor } from './advisor.js';
+} from './core.js?v=2.5.0';
+import { advisorHtml, effectTagChips, weaponRead, roadFor, buildsHtml, presetFor } from './advisor.js?v=2.5.0';
 
 const MAX = 2;
 const byName = (name) => allCommon().find((it) => it.name === name);

@@ -1,7 +1,7 @@
 /* views-armory.js · Common and Exclusive equipment */
 import {
   db, state, esc, cap, fileSlug, fmt, allCommon, allExclusive, findTroop, itemPic
-} from './core.js';
+} from './core.js?v=2.5.0';
 
 const currentKind = (page) => (page ? page.dataset.kind : 'common');
 

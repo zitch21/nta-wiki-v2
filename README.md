@@ -13,6 +13,8 @@ Published with GitHub Pages from the `public/` folder by `.github/workflows/page
 
 Repo: https://github.com/zitch21/nta-wiki-v2 (branch `v2-field-codex`). Any push to that branch redeploys the site; the workflow can also be run by hand from the Actions tab.
 
+GitHub Pages caches files for about ten minutes, so every asset link in the project carries a `?v=` tag (`index.html` links, the `import` lines in `public/js/`, and the two data fetches in `core.js`). **When you release an update, bump the tag everywhere** (search for `?v=` in `public/`) — a fresh tag makes every visitor's browser pull the new files immediately instead of serving the stale ones for the rest of the cache window.
+
 ## Run it
 
 ```

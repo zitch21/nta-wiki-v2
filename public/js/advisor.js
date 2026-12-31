@@ -5,7 +5,7 @@
    maximum damage, 1v1 burst, solo survivability and crowd survivability —
    then writes a verdict, per-effect reads, warnings and next-pick advice. */
 
-import { db, esc, bar, allCommon, findExclusive } from './core.js';
+import { db, esc, bar, allCommon, findExclusive } from './core.js?v=2.5.0';
 
 /* ------------------------------------------------------------
    The rulebook.
