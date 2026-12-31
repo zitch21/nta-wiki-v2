@@ -31,7 +31,7 @@ Then open http://localhost:3001 (set `PORT` to use another port, e.g. `3000` to 
 | `#/troops/:id` | Troop dossier with level toggle and an interactive 11×11 **Tactics board**: test Move reach, Attack range, Active Skill footprints, facing and dash destinations. |
 | `#/equipment/common` | Common armory: 42 effects by Smithy tier, type filters, text filter, grid or full list, inspector with the forge hand-off. |
 | `#/equipment/exclusive` | Exclusive armory: 26 signature arms grouped by line, with crafting/smelting rules and a "Forge this arm" link. |
-| `#/forge` | **Forge Bench**: pick an Exclusive arm, roll 8 random Common effects (or browse all 42), assign 2 innate + 2 smelted effects, save loadouts in this browser and copy a share link. |
+| `#/forge` | **Forge Bench**: pick an Exclusive arm, roll 8 random Common effects (or browse all 42), assign 2 innate + 2 smelted effects, save loadouts in this browser and copy a share link. The **Quartermaster** advisor card rates the build live as you pick. |
 | `#/compare` | **Versus table**: compare 2–3 troops side by side (try `#/compare?a=lancer&b=twin-spearman`), highlight the highest HP/ATK, shuffle matchups. |
 
 Global extras:
@@ -40,6 +40,7 @@ Global extras:
 - **Pin to muster**: star troops on any roster card; pinned cards collect on the home page. Stored in `localStorage` (`nta2:favorites`).
 - **Saved forge loadouts** (`nta2:loadouts`), **shareable forge links** (`#/forge?w=Spear&i=Iron%20Shield,Crit%20Blade&s=Cureblade,Bloodrage%20Belt`), and a persistent **Versus pick** (`nta2:compare`).
 - **Customize settings** (the button at the top right): switch the whole site between six background themes and six typeface pairings; see below.
+- **The Quartermaster** (Forge Bench): an offline advisor that rates your weapon build on four axes, flags danger picks and suggests the next effect to recruit; see below.
 - Hover/focus-visible states, keyboard usable controls and a narrow-screen layout (horizontal scroll inside tables and the Versus grid instead of the page).
 
 ## Customize settings
@@ -70,6 +71,18 @@ Type pairings (display font + body font, loaded lazily from Google Fonts when ch
 
 **Restore defaults** in the dialog resets both to `codex`. To add a theme, define its palette under `:root[data-theme="id"]` in `public/css/themes.css` (semantic tokens only — the defaults live in `base.css :root`), add an entry to `THEMES` in `public/js/settings.js` (name, subtitle, swatch preview colours, browser chrome colour). The early script in `index.html` copies whatever id is stored, so it needs no edit; `settings.js` validates ids against the registry. New type pairings follow the same pattern with `:root[data-fonts="id"]` and `FONTS` (also add a Google Fonts request URL to the `FONTS` entry, or leave it out for a system stack).
 
+## The Quartermaster
+
+The Forge Bench's side card is a built-in advisor — not a cloud AI. `public/js/advisor.js` is a hand-authored rulebook covering all 42 Common effects and all 26 Exclusive signatures, written from the real effect text (rolls, HP/ATK, class data). As you pick, it re-rates the bench instantly:
+
+- **Four axes, graded S–F:** maximum damage, burst vs a single enemy, survivability against one enemy and survivability against a crowd. Contributions can be negative — Crescent Blade raises damage and tanks your survival grades.
+- **A verdict archetype:** Executioner, Duelist, Glass blade, Sustain bruiser, The anvil, Line breaker, Tempo engine, Line sergeant, Skirmisher or Shield line, with a line on how the kit wants to be played.
+- **Per-pick grades and reads:** every chosen effect gets a letter and a one-line quartermaster's note; the signature arm gets its read under Step 1.
+- **Warnings and tips:** dangers first (glass-cannon builds, Obsidian Armor's round-5 cliff, Iron Shield's ranged blind spot, recast-only items), then synergies — including the troop's real Rage cost when the arm maps to one of the six spearmen (e.g. "Unbridled Dance costs 5/8 Rage").
+- **Next recruits:** with open slots it names the best three effects from the current pool (the rolled 8, if you rolled) aimed at the build's weakest axis — click a chip to slot one in.
+
+Tuning the rulebook means editing the numbers in `COMMON_META` / `WEAPON_META` — the axis letters, verdict archetypes and tip rules all derive from those contributions.
+
 ## Edit the content
 
 All wiki content is in `public/data/`:
@@ -92,6 +105,7 @@ public/css/themes.css   theme palettes ([data-theme]) and font pairings ([data-f
 public/css/settings.css Customize button + appearance dialog
 public/js/core.js       state + localStorage, data loading, formatting, shared markup
 public/js/settings.js   themes/fonts registry, persistence, cross-tab sync, dialog logic
+public/js/advisor.js    the Quartermaster: rulebook, axis scoring, verdicts, tips, recruits
 public/js/tactics.js    11×11 tactics board renderer + interaction
 public/js/views-troops.js  home, roster, dossier
 public/js/views-armory.js  common/exclusive armory + inspector

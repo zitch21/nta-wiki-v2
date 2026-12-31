@@ -3,6 +3,7 @@ import {
   db, state, esc, cap, fmt, allCommon, allExclusive, findExclusive, itemPic, toast,
   persistLoadouts
 } from './core.js';
+import { advisorHtml, effectTagChips, weaponRead } from './advisor.js';
 
 const MAX = 2;
 const byName = (name) => allCommon().find((it) => it.name === name);
@@ -84,6 +85,7 @@ export function viewForge() {
         </div>
         <aside class="forge__side">
           <div id="forge-card"></div>
+          <div id="forge-advisor"></div>
           <div id="forge-saved"></div>
         </aside>
       </div>
@@ -97,6 +99,7 @@ function sigPreview(w) {
     <div class="loadcard__sig" style="margin:14px 0 0">
       <b>Signature \u00b7 ${esc(w.fxName)} <span class="tag tag--ghost" style="margin-left:6px">${esc(w.cls)}</span></b>
       <p>${fmt(cap(w.effect))}</p>
+      ${weaponRead(w.name)}
     </div>`;
 }
 
@@ -136,6 +139,7 @@ function poolHtml(f, rolled) {
     return `<button type="button" class="pool__item${cls}" data-add="${esc(it.name)}" aria-pressed="${loc !== null}">
         ${loc ? `<span class="pool__badge">${loc === 'innate' ? 'INNATE' : 'SMELT'} ${idx + 1}</span>` : ''}
         <h4>${esc(it.name)} <small>Lv.${it.lv} \u00b7 ${esc(stat)}</small></h4>
+        ${effectTagChips(it.name)}
         <span class="pool__fx">${esc(it.effect)}${it.list ? ' ' + esc(it.list.join(' ')) : ''}</span>
       </button>`;
   }).join('') || '<p class="muted">No Common effect matches that filter.</p>';
@@ -229,6 +233,7 @@ function paintForge(page) {
   showAll.hidden = !(f.pool8 && f.target === 'innate');
   page.querySelector('[data-roll]').textContent = f.pool8 ? 'Re-roll 8 effects' : 'Roll 8 effects';
   page.querySelector('#forge-card').innerHTML = loadcardHtml(f);
+  page.querySelector('#forge-advisor').innerHTML = advisorHtml(f);
   page.querySelector('#forge-saved').innerHTML = savedHtml();
 }
 
