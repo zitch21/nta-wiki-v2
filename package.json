@@ -1,6 +1,6 @@
 {
   "name": "nta-wiki-v2",
-  "version": "3.0.3",
+  "version": "3.0.4",
   "description": "NTA Wiki v2 Field Codex: troops, equipment, tactics board, forge bench with the Quartermaster advisor, versus table and appearance customization for Ninety Thousand Acres.",
   "main": "server.js",
   "scripts": {

@@ -5,8 +5,8 @@
    maximum damage, 1v1 burst, solo survivability and crowd survivability —
    then writes a verdict, per-effect reads, warnings and next-pick advice. */
 
-import { db, esc, bar, allCommon, findExclusive } from './core.js?v=3.0.3';
-import { POTENTIAL, potState, potUsed, seasonTotals } from './potential.js?v=3.0.3';
+import { db, esc, bar, allCommon, findExclusive } from './core.js?v=3.0.4';
+import { POTENTIAL, potState, potUsed, seasonTotals } from './potential.js?v=3.0.4';
 
 /* ------------------------------------------------------------
    The rulebook.
@@ -101,212 +101,914 @@ const WEAPON_META = {
    build roads — each a full 2+2 loadout with its reasoning.
    ------------------------------------------------------------ */
 const WEAPON_ROADS = {
-  'Spear': {
-    why: 'Longspearman balance \u2014 396 HP at Lv.6, a 4/6 Rage bar and Stab, a 2-tile line that hits up to 4 targets and refunds 30% of lost HP. This is a mid-line poker that heals itself for doing its job.',
-    paths: [
-      { name: 'Line thresher', fx: ['Dual Axe', 'Crit Blade', 'Qiankun Saber', 'Spiked Mace'], why: 'Stab costs only 4 of 6 Rage, so Dual Axe turns it into a near-constant 4-target cleave; Qiankun and the Mace make every kill detonate on the neighbours Stab just lined up.' },
-      { name: 'Reach duelist', fx: ['Meteor Hammer', 'Hook Swords', 'Iron Shield', 'Wine Gourd'], why: 'Meteor\u2019s +1 ATK Range starts Stab a tile deeper and pries open dodge-stackers; Hook Swords bite % max HP, and the shield-plus-gourd pair keeps you trading at the front.' },
-      { name: 'Formation anvil', fx: ['Iron Shield', 'Lamellar Cuirass', 'Helmet of Calmness', 'Pure Gold Shield'], why: 'Stack the guard kit, stand where the melee is thickest and let Stab\u2019s heal-on-cast top you up \u2014 a front line that refuses to fold.' }
+  "Spear": {
+    "why": "Longspearman balance — 396 HP at Lv.6, a 4/6 Rage bar and Stab, a 2-tile line that hits up to 4 targets and refunds 30% of lost HP. This is a mid-line poker that heals itself for doing its job.",
+    "paths": [
+      {
+        "name": "Line reaper",
+        "fx": [
+          "Time Flag",
+          "Crit Blade",
+          "Darts",
+          "Longyuan Sword"
+        ],
+        "why": "Stab is a 2-tile line that hits up to 4 targets for 4 of 6 Rage — every crit-true-damage piece lands four times per poke. The flag (ATK route) and Longyuan’s uncapped ramp set the base, and Stab’s 30% heal-on-cast pays the upkeep for free."
+      },
+      {
+        "name": "Column breaker",
+        "fx": [
+          "Time Flag",
+          "Darts",
+          "Qiankun Saber",
+          "Spiked Mace"
+        ],
+        "why": "Line them up, then break the column: Qiankun splashes [30-60]% ATK true damage onto the very neighbours Stab just queued, and every kill novas [50-100]% ATK across up to 8 more."
+      },
+      {
+        "name": "Rage pike",
+        "fx": [
+          "Dual Axe",
+          "Hourglass",
+          "Crit Blade",
+          "Darts"
+        ],
+        "why": "Stab costs 4 of 6 Rage — the rage engine plus double rounds turn the poke into a near-permanent line clear, with crit-true-damage riding every pass."
+      }
     ]
   },
-  'Lance': {
-    why: 'The hardest average swing of the six spearman classes (37 ATK at Lv.6), and Project fires 5 tiles deep, gaining damage with every allied soldier standing near (cap 40\u00d7level). It is back-row artillery that grows with a full formation.',
-    paths: [
-      { name: 'Back-row cannon', fx: ['Darts', 'Crit Blade', 'Longyuan Sword', 'Meteor Hammer'], why: 'Turn the biggest average ATK into true damage no target can reduce, then let Longyuan compound it \u2014 Project picks the back line apart from outside most counterattack range.' },
-      { name: 'Rage battery', fx: ['Dual Axe', 'Bloodrage Belt', 'Crit Blade', 'Darts'], why: 'Project only costs 4 of 8 Rage, so a rage engine nearly doubles how often the formation-scaled shot fires \u2014 and the belt\u2019s heal keeps the battery alive while it cycles.' },
-      { name: 'Skirmish survivor', fx: ['Rattan Shield', 'Dodge Boots', 'Hook Swords', 'Wine Gourd'], why: 'A stationed gunner draws arrows \u2014 Rattan and Dodge Boots answer them, while Hook Swords keep the lance relevant when the line finally comes to you.' }
+  "Lance": {
+    "why": "The hardest average swing of the six spearman classes (37 ATK at Lv.6), and Project fires 5 tiles deep, gaining damage with every allied soldier standing near (cap 40×level). It is back-row artillery that grows with a full formation.",
+    "paths": [
+      {
+        "name": "Formation cannon",
+        "fx": [
+          "Time Flag",
+          "Crit Blade",
+          "Darts",
+          "Longyuan Sword"
+        ],
+        "why": "Project fires 5 tiles deep and scales with every ally near (cap 40×level) — the biggest average ATK on the rack (37 at Lv.6) becomes artillery: crits multiply it, Darts makes it unreduceable, Longyuan compounds it, and the flag’s ATK route fattens every shot."
+      },
+      {
+        "name": "Bunker buster",
+        "fx": [
+          "Hook Swords",
+          "Mace",
+          "Darts",
+          "Time Flag"
+        ],
+        "why": "The back wall is fat: % max-HP hooks and current-HP bites ignore everything a defensive line stacks, and it all lands from outside melee answer range."
+      },
+      {
+        "name": "Battery tempo",
+        "fx": [
+          "Dual Axe",
+          "Hourglass",
+          "Crit Blade",
+          "Darts"
+        ],
+        "why": "Project costs 4 of 8 Rage — the engine nearly doubles how often the formation-scaled shot fires, and double rounds let the battery walk and shoot in the same turn."
+      }
     ]
   },
-  'Dagger-axe': {
-    why: 'Reach 2 on 2 move makes it the scalpel of the front rank, and Disarm guts the ATK of up to 4 enemies around the target by 30\u201380% for 3 rounds. It wins fights before damage is even dealt.',
-    paths: [
-      { name: 'ATK shredder', fx: ['Billhook', 'Mace', 'Crit Blade', 'Darts'], why: 'Disarm already steals their ATK \u2014 Billhook then charges you for it and Mace bites current HP. Crit and true damage make the disarmed fold twice as fast.' },
-      { name: 'Anvil poker', fx: ['Iron Shield', 'Lamellar Cuirass', 'Qiankun Saber', 'Wine Gourd'], why: 'Play the reach-2 wall: blunt whatever closes, and let Qiankun splash every guarded poke onto the enemies Disarm just huddled together.' },
-      { name: 'Tempo disarm', fx: ['Dual Axe', 'Battle Axe', 'Hook Swords', 'Leech Sword'], why: 'Disarm at 5/8 Rage cycles hard with an engine behind it; Battle Axe catches the half-HP slump, and the leech turns each poke into recovery.' }
+  "Dagger-axe": {
+    "why": "Reach 2 on 2 move makes it the scalpel of the front rank, and Disarm guts the ATK of up to 4 enemies around the target by 30–80% for 3 rounds. It wins fights before damage is even dealt.",
+    "paths": [
+      {
+        "name": "ATK shredder",
+        "fx": [
+          "Billhook",
+          "Mace",
+          "Crit Blade",
+          "Darts"
+        ],
+        "why": "Disarm already steals [30-80]% of the ATK of up to 4 enemies — Billhook charges you for what they lost, Mace bites their current HP, and crit-true-damage makes the disarmed fold twice as fast."
+      },
+      {
+        "name": "Pile driver",
+        "fx": [
+          "Time Flag",
+          "Darts",
+          "Qiankun Saber",
+          "Spiked Mace"
+        ],
+        "why": "Disarm huddles up to 4 enemies around one tile — splash true damage across the pile and nova every kill into the survivors."
+      },
+      {
+        "name": "Tempo scalpel",
+        "fx": [
+          "Dual Axe",
+          "Hourglass",
+          "Crit Blade",
+          "Longyuan Sword"
+        ],
+        "why": "Reach-2 pokes from safety cycle faster with the rage engine and double rounds, while Longyuan’s uncapped ATK% compounds every patient poke."
+      }
     ]
   },
-  'Modao Saber': {
-    why: 'The rack\u2019s biggest ATK roll [4-15] riding a Lv.6 swing of 9\u201358 \u2014 the widest spread in the codex. Erratic Attack already ignores 30% DMG Reduction, and Steady Attack force-maxes the first 3 swings and every swing after a kill. One warning: no active skill, so rage and on-cast effects (Dual Axe, Bloodrage Belt, Ring of Burning Heart) are dead weight here.',
-    paths: [
-      { name: 'Anti-tank shredder', fx: ['Crit Blade', 'Darts', 'Longyuan Sword', 'Qiankun Saber'], why: 'Crits multiply the force-maxed swings, Darts converts them into true damage no DMG Reduction can touch, Longyuan compounds ATK% without limit, and Qiankun\u2019s true-damage splash punishes the escorts huddled beside the tank.' },
-      { name: 'Execution snowball', fx: ['Flying Guillotine', 'Battle Axe', 'Spiked Mace', 'Leech Sword'], why: 'Steady Attack re-maxes your swing after every kill \u2014 Guillotine executes the survivors, the Mace novas their neighbours, and Leech turns each 58-damage cleave into health. One kill becomes three.' },
-      { name: 'Trading duelist', fx: ['Hook Swords', 'Iron Shield', 'Cureblade', 'Longyuan Sword'], why: 'The versatile line trooper: Hook Swords answer big-HP tanks, Iron Shield blunts the counter-swings, Cureblade keeps the poke war going, and Longyuan rewards every round you stay standing.' }
+  "Modao Saber": {
+    "why": "The rack’s biggest ATK roll [4-15] riding a Lv.6 swing of 9–58 — the widest spread in the codex. Erratic Attack already ignores 30% DMG Reduction, and Steady Attack force-maxes the first 3 swings and every swing after a kill. One warning: no active skill, so rage and on-cast effects (Dual Axe, Bloodrage Belt, Ring of Burning Heart) are dead weight here.",
+    "paths": [
+      {
+        "name": "Force-max nuker",
+        "fx": [
+          "Time Flag",
+          "Crit Blade",
+          "Darts",
+          "Longyuan Sword"
+        ],
+        "why": "Steady Attack force-maxes the first 3 swings and every swing after a kill — crits multiply the rack’s biggest rolls, Darts makes them unreduceable, Longyuan compounds without limit, and the flag’s ATK route raises the whole swing table."
+      },
+      {
+        "name": "Titan breaker",
+        "fx": [
+          "Hook Swords",
+          "Mace",
+          "Billhook",
+          "Darts"
+        ],
+        "why": "% max-HP hooks, current-HP bites and ATK-scaling stabs turn the enemy wall’s own stats into its bill. No rage pieces here — this arm has no active skill to feed."
+      },
+      {
+        "name": "Erratic storm",
+        "fx": [
+          "Time Flag",
+          "Darts",
+          "Qiankun Saber",
+          "Spiked Mace"
+        ],
+        "why": "Erratic Attack’s wild swings already skip 30% DMG Reduction — splash true damage and kill-novas cash every big roll into the escorts huddled beside the target."
+      }
     ]
   },
-  'Two-handed Sword': {
-    why: 'The heaviest body on the line (610 HP at Lv.6) carrying the six\u2019s only true AoE: Whirlwind hits up to 12 targets within 2 tiles and bleeds each for 45\u201370% ATK per round. The 6/10 Rage bar is slow \u2014 Whirlwind has to land at the right moment.',
-    paths: [
-      { name: 'Eye of the storm', fx: ['Obsidian Armor', 'Dual Axe', 'Spiked Mace', 'Qiankun Saber'], why: 'Obsidian\u2019s 5-round DR window is timed exactly for the dive; the rage engine pulls Whirlwind in early, and the Mace-plus-Qiankun pair makes each kill inside the storm chain into the next.' },
-      { name: 'Bleed engine', fx: ['Ring of Burning Heart', 'Battle Axe', 'Crit Blade', 'Leech Sword'], why: 'Whirlwind is a skill hit, so Burning Heart ignites the whole crowd on top of the bleed; Battle Axe catches the half-HP moment and Leech drinks the chaos.' },
-      { name: 'Unkillable wheel', fx: ['Lamellar Cuirass', 'Helmet of Calmness', 'Pure Gold Shield', 'Wine Gourd'], why: 'Stack the bulwark kit and simply out-live everything: capped hits, % HP shields, squad healing \u2014 Whirlwind still bleeds the field while you refuse to die.' }
+  "Two-handed Sword": {
+    "why": "The heaviest body on the line (610 HP at Lv.6) carrying the six’s only true AoE: Whirlwind hits up to 12 targets within 2 tiles and bleeds each for 45–70% ATK per round. The 6/10 Rage bar is slow — Whirlwind has to land at the right moment.",
+    "paths": [
+      {
+        "name": "Storm core",
+        "fx": [
+          "Time Flag",
+          "Darts",
+          "Spiked Mace",
+          "Qiankun Saber"
+        ],
+        "why": "Whirlwind hits up to 12 targets within 2 tiles — splash true damage across the pile and nova every kill into the survivors; the flag’s ATK route raises the whole whirl."
+      },
+      {
+        "name": "Bleed engine",
+        "fx": [
+          "Ring of Burning Heart",
+          "Dual Axe",
+          "Crit Blade",
+          "Darts"
+        ],
+        "why": "Whirlwind is a skill hit, so Burning Heart ignites the entire crowd for [20-40]% ATK true damage per round on top of the bleed — and the slow 6/10 Rage bar is exactly why the rage engine is here."
+      },
+      {
+        "name": "Colossus blade",
+        "fx": [
+          "Time Flag",
+          "Crit Blade",
+          "Longyuan Sword",
+          "Darts"
+        ],
+        "why": "The raw read: 610 HP of swing weight behind crit multipliers, unreduceable true damage and an uncapped ATK ramp."
+      }
     ]
   },
-  'Double Halberds': {
-    why: 'A dive bomber: Unbridled Dance teleports 4 tiles into the thickest crowd, deals two 35% stages to up to 8 targets, and parries basic attacks \u2014 with the signature, for 2 rounds. It trades safety for placement.',
-    paths: [
-      { name: 'Dive bomber', fx: ['Obsidian Armor', 'Spiked Mace', 'Qiankun Saber', 'Dual Axe'], why: 'Obsidian\u2019s early DR covers the landing, the Mace and Qiankun turn each kill in the pile into a nova, and the rage engine brings the next dance sooner.' },
-      { name: 'Ghost dancer', fx: ['Dodge Boots', 'Iron Shield', 'Crit Blade', 'Leech Sword'], why: 'Parry plus Dodge Boots makes basic attacks a coin flip against you \u2014 crit the packed crowd mid-dance and leech back whatever lands.' },
-      { name: 'Rage blender', fx: ['Dual Axe', 'Bloodrage Belt', 'Crit Blade', 'Spiked Mace'], why: 'The dance costs 5/8 Rage \u2014 feed it with both engines and the crowd never gets a round without a dance in it.' }
+  "Double Halberds": {
+    "why": "A dive bomber: Unbridled Dance teleports 4 tiles into the thickest crowd, deals two 35% stages to up to 8 targets, and parries basic attacks — with the signature, for 2 rounds. It trades safety for placement.",
+    "paths": [
+      {
+        "name": "Dance of death",
+        "fx": [
+          "Time Flag",
+          "Spiked Mace",
+          "Qiankun Saber",
+          "Darts"
+        ],
+        "why": "The dash lands in the thickest pile — two 35% stages on up to 8 targets, splashed, nova’d and armor-piercing; the flag’s ATK route scales every stage."
+      },
+      {
+        "name": "Rage blender",
+        "fx": [
+          "Dual Axe",
+          "Hourglass",
+          "Crit Blade",
+          "Spiked Mace"
+        ],
+        "why": "The dance costs 5 of 8 Rage — feed it with both engines and the crowd never gets a round without a dance in it; crit the packed pile and nova the kills."
+      },
+      {
+        "name": "Crowd reaper",
+        "fx": [
+          "Flying Guillotine",
+          "Crit Blade",
+          "Darts",
+          "Time Flag"
+        ],
+        "why": "The dance softens everyone it touches — execute whoever drops under [5-20]% HP and snowball through the survivors."
+      }
     ]
   },
-  'Wood Shield': {
-    why: 'Not a killer \u2014 a multiplier for everyone beside it. Every shield it grants grows by 5% of its own max HP, so this is the escort piece of the Shield line: the longer it stands, the harder the whole formation is to kill.',
-    paths: [
-      { name: 'Escort bulwark', fx: ['Pure Gold Shield', 'Helmet of Calmness', 'Jade Pendant', 'Iron Shield'], why: 'Amplify the amplifier: Pure Gold boosts every shield you throw, the Helmet heals the squad on schedule, and Jade Pendant extends the cover to the three nearest allies.' },
-      { name: 'Counter-puncher', fx: ['Battle Axe', 'DMG Reflection Armor', 'Crit Blade', 'Wine Gourd'], why: 'Guard units get hit \u2014 Reflection and Battle Axe make the attacker regret it, Crit Blade gives the counter real teeth, and the Gourd refills the tank between rounds.' },
-      { name: 'Formation anchor', fx: ['Lamellar Cuirass', 'Iron Shield', 'Helmet of Calmness', 'Wine Gourd'], why: 'The immovable version: capped single hits, halved melee, squad healing \u2014 nothing gets past the anchor to the soft ranks behind it.' }
+  "Wood Shield": {
+    "why": "Not a killer — a multiplier for everyone beside it. Every shield it grants grows by 5% of its own max HP, so this is the escort piece of the Shield line: the longer it stands, the harder the whole formation is to kill.",
+    "paths": [
+      {
+        "name": "Escort bulwark",
+        "fx": [
+          "Pure Gold Shield",
+          "Helmet of Calmness",
+          "Jade Pendant",
+          "Iron Shield"
+        ],
+        "why": "Amplify the amplifier: Pure Gold boosts every shield you throw, the Helmet heals the squad on schedule, and Jade Pendant extends the cover to the three nearest allies."
+      },
+      {
+        "name": "Counter-puncher",
+        "fx": [
+          "Battle Axe",
+          "DMG Reflection Armor",
+          "Crit Blade",
+          "Wine Gourd"
+        ],
+        "why": "Guard units get hit — Reflection and Battle Axe make the attacker regret it, Crit Blade gives the counter real teeth, and the Gourd refills the tank between rounds."
+      },
+      {
+        "name": "Formation anchor",
+        "fx": [
+          "Lamellar Cuirass",
+          "Iron Shield",
+          "Helmet of Calmness",
+          "Wine Gourd"
+        ],
+        "why": "The immovable version: capped single hits, halved melee, squad healing — nothing gets past the anchor to the soft ranks behind it."
+      }
     ]
   },
-  'Heavy Shield': {
-    why: 'Shield Stance cuts damage taken by 5% per enemy around it \u2014 this arm is mathematically strongest in the worst possible place. The middle of the melee is home; open fields waste it.',
-    paths: [
-      { name: 'Hedgehog', fx: ['DMG Reflection Armor', 'Lamellar Cuirass', 'Sunfire Armor', 'Pure Gold Shield'], why: 'Every enemy in reach eats thorns and round-start scorch \u2014 the crowd that powers your stance pays rent for standing there.' },
-      { name: 'Crowd wall', fx: ['Mirror Armor', 'Iron Shield', 'Helmet of Calmness', 'Wine Gourd'], why: 'Mirror Armor stacks 4% DR per different attacker \u2014 the focus fire that should melt you is exactly what makes you harder to melt.' },
-      { name: 'Thorn king', fx: ['Spiked Mace', 'DMG Reflection Armor', 'Chainmail', 'Leech Sword'], why: 'The meaner wall: Chainmail\u2019s rolls and Reflection\u2019s thorns both scale with your stacked max HP, kills nova the pile, and Leech keeps the crown on.' }
+  "Heavy Shield": {
+    "why": "Shield Stance cuts damage taken by 5% per enemy around it — this arm is mathematically strongest in the worst possible place. The middle of the melee is home; open fields waste it.",
+    "paths": [
+      {
+        "name": "Hedgehog",
+        "fx": [
+          "DMG Reflection Armor",
+          "Lamellar Cuirass",
+          "Sunfire Armor",
+          "Pure Gold Shield"
+        ],
+        "why": "Every enemy in reach eats thorns and round-start scorch — the crowd that powers your stance pays rent for standing there."
+      },
+      {
+        "name": "Crowd wall",
+        "fx": [
+          "Mirror Armor",
+          "Iron Shield",
+          "Helmet of Calmness",
+          "Wine Gourd"
+        ],
+        "why": "Mirror Armor stacks 4% DR per different attacker — the focus fire that should melt you is exactly what makes you harder to melt."
+      },
+      {
+        "name": "Thorn king",
+        "fx": [
+          "Spiked Mace",
+          "DMG Reflection Armor",
+          "Chainmail",
+          "Leech Sword"
+        ],
+        "why": "The meaner wall: Chainmail’s rolls and Reflection’s thorns both scale with your stacked max HP, kills nova the pile, and Leech keeps the crown on."
+      }
     ]
   },
-  'Long Spear': {
-    why: 'Charge converts 5% of your own max HP into damage \u2014 the tankier you build it, the harder it hits. HP is not defense on this arm; it is ammunition.',
-    paths: [
-      { name: 'HP engine', fx: ['Helmet of Calmness', 'Chainmail', 'DMG Reflection Armor', 'Wine Gourd'], why: 'Every 50 max HP feeds Chainmail\u2019s stacks and Reflection\u2019s thorns, while the Helmet\u2019s +[10-20]% HP raises both the wall and the Charge that scales off it.' },
-      { name: 'Charging bruiser', fx: ['Crit Blade', 'Longyuan Sword', 'Iron Shield', 'Leech Sword'], why: 'The aggressive read: stack crits and ATK% so the HP-backed Charge lands like a hammer \u2014 with just enough guard and leech to keep charging.' },
-      { name: 'Escort tank', fx: ['Jade Pendant', 'Pure Gold Shield', 'Lamellar Cuirass', 'Helmet of Calmness'], why: 'The support version: shield the three nearest allies, eat an active skill, cap the big hits \u2014 and still swing a HP-backed Charge into whatever tests you.' }
+  "Long Spear": {
+    "why": "Charge converts 5% of your own max HP into damage — the tankier you build it, the harder it hits. HP is not defense on this arm; it is ammunition.",
+    "paths": [
+      {
+        "name": "Ammo belt",
+        "fx": [
+          "Helmet of Calmness",
+          "Chainmail",
+          "Crit Blade",
+          "Darts"
+        ],
+        "why": "Charge pays out 5% of your max HP as damage — on this arm the Helmet’s +[10-20]% HP and Chainmail’s HP-scaled rolls are literally ammunition, not defense. Crit-true-damage makes every charge land like a hammer."
+      },
+      {
+        "name": "Charging bruiser",
+        "fx": [
+          "Time Flag",
+          "Crit Blade",
+          "Longyuan Sword",
+          "Darts"
+        ],
+        "why": "The aggressive read: the flag’s ATK route, crits and an uncapped ramp turn the HP-backed Charge into a duel-ending opener."
+      },
+      {
+        "name": "Wall skewer",
+        "fx": [
+          "Hook Swords",
+          "Mace",
+          "Crit Blade",
+          "Darts"
+        ],
+        "why": "The anti-tank kit for a charging arm: % max-HP hooks and current-HP bites mean the fatter the wall, the harder it pays."
+      }
     ]
   },
-  'Iron Hammer': {
-    why: 'A banner, not a blade: Earthshaker refills Rage for every nearby ally below half. This arm wins battles by making everyone else\u2019s active fire sooner \u2014 protect the banner and it protects the army.',
-    paths: [
-      { name: 'Banner engine', fx: ['Dual Axe', 'Bloodrage Belt', 'Iron Shield', 'Helmet of Calmness'], why: 'Keep the drummer alive and beating: guard up front, both rage pieces humming, and the Helmet\u2019s squad heal holding the formation together.' },
-      { name: 'Bulwark standard', fx: ['Lamellar Cuirass', 'Pure Gold Shield', 'Rattan Shield', 'Wine Gourd'], why: 'The unkillable flagpole \u2014 capped hits, stacking shields, cover from both damage types. Armies rally longer behind a banner that will not fall.' },
-      { name: 'Chip war', fx: ['Sunfire Armor', 'DMG Reflection Armor', 'Chainmail', 'Helmet of Calmness'], why: 'A front-line irritant: scorch the crowd each round, thorn their attacks, and let % HP scaling quietly win the war of attrition.' }
+  "Iron Hammer": {
+    "why": "A banner, not a blade: Earthshaker refills Rage for every nearby ally below half. This arm wins battles by making everyone else’s active fire sooner — protect the banner and it protects the army.",
+    "paths": [
+      {
+        "name": "Banner engine",
+        "fx": [
+          "Dual Axe",
+          "Bloodrage Belt",
+          "Iron Shield",
+          "Helmet of Calmness"
+        ],
+        "why": "Keep the drummer alive and beating: guard up front, both rage pieces humming, and the Helmet’s squad heal holding the formation together."
+      },
+      {
+        "name": "Bulwark standard",
+        "fx": [
+          "Lamellar Cuirass",
+          "Pure Gold Shield",
+          "Rattan Shield",
+          "Wine Gourd"
+        ],
+        "why": "The unkillable flagpole — capped hits, stacking shields, cover from both damage types. Armies rally longer behind a banner that will not fall."
+      },
+      {
+        "name": "Chip war",
+        "fx": [
+          "Sunfire Armor",
+          "DMG Reflection Armor",
+          "Chainmail",
+          "Helmet of Calmness"
+        ],
+        "why": "A front-line irritant: scorch the crowd each round, thorn their attacks, and let % HP scaling quietly win the war of attrition."
+      }
     ]
   },
-  'Sword&Shield': {
-    why: 'Guardian Sword turns patience into a weapon \u2014 every hit taken out of your turn charges the next swing +3%. It is built to be attacked, and it keeps score.',
-    paths: [
-      { name: 'Counter-pest', fx: ['Iron Shield', 'Blinding Pendant', 'Battle Axe', 'Leech Sword'], why: 'Blunt the melee swarm, stun whoever chips with true damage, and cash the +3% stacks through Battle Axe\u2019s half-HP surge and steady leech.' },
-      { name: 'Patient blade', fx: ['Longyuan Sword', 'Crit Blade', 'Lamellar Cuirass', 'Wine Gourd'], why: 'The compounding duelist: Longyuan\u2019s uncapped ATK% grows with every patient round, crits cash it in, and the Cuirass keeps you alive to compound.' },
-      { name: 'Line guardian', fx: ['Helmet of Calmness', 'Jade Pendant', 'Chainmail', 'Crit Blade'], why: 'The squad version: heal the line, shield the three nearest, stack thorns off your HP pool \u2014 and still hit back harder than a guard should.' }
+  "Sword&Shield": {
+    "why": "Guardian Sword turns patience into a weapon — every hit taken out of your turn charges the next swing +3%. It is built to be attacked, and it keeps score.",
+    "paths": [
+      {
+        "name": "Counter blade",
+        "fx": [
+          "Battle Axe",
+          "Crit Blade",
+          "Longyuan Sword",
+          "Darts"
+        ],
+        "why": "Every hit taken out of your turn charges the next swing +3% — the half-HP surge and uncapped ramp cash that patience in, and true damage makes the counters unreduceable."
+      },
+      {
+        "name": "Punish the rush",
+        "fx": [
+          "Hook Swords",
+          "Crit Blade",
+          "Darts",
+          "Lethal Umbrella"
+        ],
+        "why": "Guards get mobbed by design: % max-HP hooks bite the fattest attacker, crit-true-damage answers the swarm, and the umbrella’s random ATK doubling swings every trade."
+      },
+      {
+        "name": "Patient ledger",
+        "fx": [
+          "Time Flag",
+          "Longyuan Sword",
+          "Golden Axe",
+          "Darts"
+        ],
+        "why": "The flag banks permanent ATK while you stand and take it, Longyuan compounds every patient round, and Golden Axe’s [50-80]% shield-strikes turn each blocked hit into a counter."
+      }
     ]
   },
-  'Axe&Shield': {
-    why: 'The control build of the Shield line: Whirling Axe bounces +2 more and Shield Bash stuns 20% more often. It does not out-damage \u2014 it out-tempos, locking targets for the line behind it.',
-    paths: [
-      { name: 'Stun carousel', fx: ['Spiked Mace', 'Qiankun Saber', 'Dual Axe', 'Crit Blade'], why: 'Stunned clusters are easy clusters: every bounce feeds the Mace\u2019s kill-nova and Qiankun\u2019s splash, and the rage engine keeps the carousel spinning.' },
-      { name: 'Guardian blender', fx: ['Iron Shield', 'Leech Sword', 'Battle Axe', 'Helmet of Calmness'], why: 'The front-line mixer: halve the melee, leech through the brawl, surge at half HP and patch the squad every 5 rounds.' },
-      { name: 'Thorn spinner', fx: ['DMG Reflection Armor', 'Chainmail', 'Mace', 'Wine Gourd'], why: 'The defensive twist \u2014 % current HP bites, thorns answer every swing taken, and the Gourd refills between stun cycles.' }
+  "Axe&Shield": {
+    "why": "The control build of the Shield line: Whirling Axe bounces +2 more and Shield Bash stuns 20% more often. It does not out-damage — it out-tempos, locking targets for the line behind it.",
+    "paths": [
+      {
+        "name": "Stun carousel",
+        "fx": [
+          "Spiked Mace",
+          "Qiankun Saber",
+          "Dual Axe",
+          "Crit Blade"
+        ],
+        "why": "Stunned clusters are easy clusters: every Whirling Axe bounce feeds the Mace’s kill-nova and Qiankun’s splash, and the rage engine keeps the carousel spinning."
+      },
+      {
+        "name": "Bounce blitz",
+        "fx": [
+          "Hourglass",
+          "Crit Blade",
+          "Darts",
+          "Time Flag"
+        ],
+        "why": "Whirling Axe bounces +2 more — double rounds spread the spin wider, the flag’s ATK route and crit-true-damage fatten every bounce."
+      },
+      {
+        "name": "Bash & break",
+        "fx": [
+          "Mace",
+          "Hook Swords",
+          "Crit Blade",
+          "Darts"
+        ],
+        "why": "Shield Bash stuns 20% more often — punish the stunned with current-HP bites, % max-HP hooks and crit-true-damage while they cannot answer."
+      }
     ]
   },
-  'Longbow': {
-    why: 'Scatter turns the extra attack into 4 arrows \u2014 output multiplied by targets, not stats. It is volume, not precision: point it at the densest part of the field.',
-    paths: [
-      { name: 'Rain engine', fx: ['Qiankun Saber', 'Crit Blade', 'Darts', 'Longyuan Sword'], why: 'Four arrows a volley, each true-damage boosted and crit-capable, splashing onto the neighbours \u2014 density is the only target worth aiming at.' },
-      { name: 'Volley battery', fx: ['Dual Axe', 'Hourglass', 'Crit Blade', 'Darts'], why: 'Tempo is damage on this arm: extra actions and faster cycles mean more Scatter volleys \u2014 every double round, the field eats 8 arrows.' },
-      { name: 'Kite survivor', fx: ['Dodge Boots', 'Rattan Shield', 'Meteor Hammer', 'Wine Gourd'], why: 'The self-preserving gunner: harder to hit, harder to catch at +1 range, healed between volleys \u2014 survive long enough and the rain wins alone.' }
+  "Longbow": {
+    "why": "Scatter turns the extra attack into 4 arrows — output multiplied by targets, not stats. It is volume, not precision: point it at the densest part of the field.",
+    "paths": [
+      {
+        "name": "Rain engine",
+        "fx": [
+          "Qiankun Saber",
+          "Crit Blade",
+          "Darts",
+          "Longyuan Sword"
+        ],
+        "why": "Four arrows a volley, each crit-capable and true-damage boosted, splashing onto the neighbours — density is the only target worth aiming at."
+      },
+      {
+        "name": "Volley battery",
+        "fx": [
+          "Dual Axe",
+          "Hourglass",
+          "Crit Blade",
+          "Darts"
+        ],
+        "why": "Tempo is volume on this arm: extra Rage and double rounds mean more Scatter volleys — every double round, the field eats 8 arrows."
+      },
+      {
+        "name": "Stormfront",
+        "fx": [
+          "Time Flag",
+          "Crit Blade",
+          "Flying Guillotine",
+          "Darts"
+        ],
+        "why": "The volley softens the whole rank — execute whoever drops under [5-20]% HP, and the flag’s ATK route raises every one of the four arrows."
+      }
     ]
   },
-  'Crossbow': {
-    why: 'Dexterity gives a 30% dodge that thins with every tile an attacker closes \u2014 this arm wins by managing distance, then punishing whoever misjudges it.',
-    paths: [
-      { name: 'Duel sniper', fx: ['Crit Blade', 'Darts', 'Hook Swords', 'Iron Shield'], why: 'True-damage bolts and % max HP hooks that ignore armor \u2014 with a shield waiting for the moment someone finally closes the gap.' },
-      { name: 'Elusive gunner', fx: ['Dodge Boots', 'Rattan Shield', 'Meteor Hammer', 'Wine Gourd'], why: 'Stack the miss chance from both damage types and extend the range \u2014 most chasers die tired before landing a second hit.' },
-      { name: 'Executioner perch', fx: ['Flying Guillotine', 'Longyuan Sword', 'Darts', 'Rattan Shield'], why: 'Pick the wounded from across the field: Guillotine executes the ones your volleys already cut, and Longyuan compounds the whole barrage.' }
+  "Crossbow": {
+    "why": "Dexterity gives a 30% dodge that thins with every tile an attacker closes — this arm wins by managing distance, then punishing whoever misjudges it.",
+    "paths": [
+      {
+        "name": "Duel sniper",
+        "fx": [
+          "Time Flag",
+          "Crit Blade",
+          "Darts",
+          "Hook Swords"
+        ],
+        "why": "Single-target bolts: crit-true-damage and % max-HP hooks melt any duel at range, while Dexterity’s 30% dodge keeps the trade one-sided."
+      },
+      {
+        "name": "Executioner perch",
+        "fx": [
+          "Flying Guillotine",
+          "Longyuan Sword",
+          "Darts",
+          "Time Flag"
+        ],
+        "why": "Pick the wounded from across the field: Guillotine executes whatever your volleys already cut, Longyuan compounds the barrage, and the flag’s ATK route raises every bolt."
+      },
+      {
+        "name": "Rapid bolts",
+        "fx": [
+          "Dual Axe",
+          "Hourglass",
+          "Crit Blade",
+          "Darts"
+        ],
+        "why": "Pure tempo: more shots per battle from safety — the dodge does the defending so every slot can buy damage."
+      }
     ]
   },
-  'Toxibow \u00b7 Torment': {
-    why: 'Torment rolls a (12\u00d7level)% chance to paralyze on every Poison Arrow \u2014 a locked-down enemy deals exactly zero. This is the control bow: value measured in enemy turns stolen, not raw damage.',
-    paths: [
-      { name: 'Lockdown battery', fx: ['Dual Axe', 'Hourglass', 'Blinding Pendant', 'Rattan Shield'], why: 'More arrows, more paralysis dice \u2014 the rage engine and double actions multiply the turns you steal, while Blinding stuns whoever chips you back.' },
-      { name: 'Venom bunker', fx: ['Rattan Shield', 'Lamellar Cuirass', 'Helmet of Calmness', 'Wine Gourd'], why: 'The safe controller: hold range behind cover and capped hits, healing through chip while the poison does your talking.' },
-      { name: 'Poison sniper', fx: ['Crit Blade', 'Darts', 'Hook Swords', 'Rattan Shield'], why: 'The meaner arrow: crits and true damage ride each shot, Hook Swords bite the tanks that shrug poison \u2014 control plus real kill pressure.' }
+  "Toxibow · Torment": {
+    "why": "Torment rolls a (12×level)% chance to paralyze on every Poison Arrow — a locked-down enemy deals exactly zero. This is the control bow: value measured in enemy turns stolen, not raw damage.",
+    "paths": [
+      {
+        "name": "Venom battery",
+        "fx": [
+          "Dual Axe",
+          "Hourglass",
+          "Crit Blade",
+          "Darts"
+        ],
+        "why": "More arrows, more (12×level)% paralysis dice — the rage engine and double turns multiply the turns you steal, and crit-true-damage closes what the poison locks down."
+      },
+      {
+        "name": "Poison sniper",
+        "fx": [
+          "Time Flag",
+          "Crit Blade",
+          "Darts",
+          "Hook Swords"
+        ],
+        "why": "The meaner arrow: the flag’s ATK route and crit-true-damage ride every Poison Arrow, and Hook Swords bite the fat tanks poison alone cannot melt."
+      },
+      {
+        "name": "Rampant toxin",
+        "fx": [
+          "Longyuan Sword",
+          "Crit Blade",
+          "Darts",
+          "Mace"
+        ],
+        "why": "The ramping read: uncapped ATK% behind every poisoned stack, current-HP bites for the healers’ bodyguards, crit-true-damage to finish."
+      }
     ]
   },
-  'Toxibow \u00b7 Agony': {
-    why: 'Agony doubles down on attrition: poison stacks worth 100% ATK and a (15\u00d7level)% cut to the target\u2019s healing for 3 turns. It is anti-sustain \u2014 made to out-last healers, second winds and stall tactics.',
-    paths: [
-      { name: 'Anti-sustain executioner', fx: ['Flying Guillotine', 'Darts', 'Crit Blade', 'Longyuan Sword'], why: 'Cut the healing, then execute what cannot recover \u2014 Guillotine reaps the targets your poison has already starved past the [5-20]% line.' },
-      { name: 'Venom blender', fx: ['Ring of Burning Heart', 'Mace', 'Crit Blade', 'Wine Gourd'], why: 'Burning Heart rides the skill hit for splash true damage while Mace bites the current HP your poison drains \u2014 stacks on stacks while you sip HP.' },
-      { name: 'Poison wall', fx: ['Rattan Shield', 'Chainmail', 'Helmet of Calmness', 'Jade Pendant'], why: 'The line-holding version: attrition needs time, so cover the archer, heal the squad and let the healing cut win the long war.' }
+  "Toxibow · Agony": {
+    "why": "Agony doubles down on attrition: poison stacks worth 100% ATK and a (15×level)% cut to the target’s healing for 3 turns. It is anti-sustain — made to out-last healers, second winds and stall tactics.",
+    "paths": [
+      {
+        "name": "Anti-sustain executioner",
+        "fx": [
+          "Flying Guillotine",
+          "Darts",
+          "Crit Blade",
+          "Longyuan Sword"
+        ],
+        "why": "Cut the healing, then execute what cannot recover — Guillotine reaps the targets your poison has already starved past the [5-20]% line."
+      },
+      {
+        "name": "Venom blender",
+        "fx": [
+          "Ring of Burning Heart",
+          "Mace",
+          "Crit Blade",
+          "Darts"
+        ],
+        "why": "Burning Heart rides the skill hit for splash true damage while Mace bites the current HP your poison drains — stacks on stacks, no survival pieces needed."
+      },
+      {
+        "name": "Attrition archer",
+        "fx": [
+          "Longyuan Sword",
+          "Darts",
+          "Crit Blade",
+          "Hook Swords"
+        ],
+        "why": "Outlast them with damage instead of armor: the uncapped ramp grows every round of the standoff, hooks punish whatever closes, and everything flies unreduceable."
+      }
     ]
   },
-  'Toxibow \u00b7 Destruction': {
-    why: 'Destruction is the crowd bow: +[25\u00d7level]% ATK true damage on the arrow, splashing 50% onto up to 4 poisoned enemies within 2 tiles. Its damage scales with how packed the enemy line is.',
-    paths: [
-      { name: 'Plague spreader', fx: ['Ring of Burning Heart', 'Spiked Mace', 'Qiankun Saber', 'Dual Axe'], why: 'Splash on splash: Burning Heart and Qiankun push true damage through the poisoned cluster, kills nova the pile, and the rage engine keeps the arrows coming.' },
-      { name: 'Poison cannon', fx: ['Crit Blade', 'Darts', 'Longyuan Sword', 'Rattan Shield'], why: 'The single-target read: crit and true-damage the prime target so the 50% splash that follows is worth twice as much.' },
-      { name: 'Safe harass', fx: ['Rattan Shield', 'Dodge Boots', 'Hook Swords', 'Wine Gourd'], why: 'Outlast the answer: covered from range, hard to pin, Hook Swords keeping tanks honest while the plague compounds behind your safety.' }
+  "Toxibow · Destruction": {
+    "why": "Destruction is the crowd bow: +[25×level]% ATK true damage on the arrow, splashing 50% onto up to 4 poisoned enemies within 2 tiles. Its damage scales with how packed the enemy line is.",
+    "paths": [
+      {
+        "name": "Plague spreader",
+        "fx": [
+          "Ring of Burning Heart",
+          "Spiked Mace",
+          "Qiankun Saber",
+          "Dual Axe"
+        ],
+        "why": "Splash on splash: Burning Heart and Qiankun push true damage through the poisoned cluster, kills nova the pile, and the rage engine keeps the arrows coming."
+      },
+      {
+        "name": "Poison cannon",
+        "fx": [
+          "Crit Blade",
+          "Darts",
+          "Longyuan Sword",
+          "Time Flag"
+        ],
+        "why": "The single-target read: crit and true-damage the prime target so the 50% splash that follows is worth twice as much — the flag’s ATK route raises the arrow itself."
+      },
+      {
+        "name": "Kill chain",
+        "fx": [
+          "Spiked Mace",
+          "Hourglass",
+          "Crit Blade",
+          "Darts"
+        ],
+        "why": "Nova the kills, double the rounds, spread the plague — Destruction’s splash scales with how packed the line stays."
+      }
     ]
   },
-  'Hunter\'s Bow': {
-    why: 'Inspire reaches +1 more target \u2014 quiet, team-widening value. This arm is strongest inside a firing line: every ally inspired is damage you did without ever drawing a counterattack.',
-    paths: [
-      { name: 'Cheerleader sniper', fx: ['Helmet of Calmness', 'Jade Pendant', 'Pure Gold Shield', 'Wine Gourd'], why: 'The pure support read: stay alive, shield the three nearest, heal the squad on schedule \u2014 your aura does the killing; you just have to exist.' },
-      { name: 'Hunting party', fx: ['Qiankun Saber', 'Crit Blade', 'Darts', 'Longyuan Sword'], why: 'The contributor\u2019s version: the inspired line softens them, your true-damage crits finish them, and splash covers the crowd your aura widened.' },
-      { name: 'Lone hunter', fx: ['Crit Blade', 'Hook Swords', 'Rattan Shield', 'Dodge Boots'], why: 'The independent archer: cover, evasion and % max HP hooks mean you never need the formation to carry you.' }
+  "Hunter's Bow": {
+    "why": "Inspire reaches +1 more target — quiet, team-widening value. This arm is strongest inside a firing line: every ally inspired is damage you did without ever drawing a counterattack.",
+    "paths": [
+      {
+        "name": "Hunting party",
+        "fx": [
+          "Qiankun Saber",
+          "Crit Blade",
+          "Darts",
+          "Longyuan Sword"
+        ],
+        "why": "The inspired line softens them, your true-damage crits finish them, and Qiankun’s splash covers the crowd your aura widened."
+      },
+      {
+        "name": "Aura marksman",
+        "fx": [
+          "Time Flag",
+          "Crit Blade",
+          "Flying Guillotine",
+          "Darts"
+        ],
+        "why": "Inspire reaches +1 more target — you pick off what the aura softened: execute the wounded, crit-true-damage the rest, and the flag’s ATK route raises every shot you still take."
+      },
+      {
+        "name": "Cadence caller",
+        "fx": [
+          "Dual Axe",
+          "Bloodrage Belt",
+          "Crit Blade",
+          "Darts"
+        ],
+        "why": "The tempo read: faster cycles mean Inspire lands on more targets per battle — team damage multiplied by your own fire rate."
+      }
     ]
   },
-  'Improved Crossbow': {
-    why: 'Anchor knocks the target back a tile at max range \u2014 spacing as a weapon. It denies melee tempo, resets charges and shoves attackers out of their own reach, all from safety.',
-    paths: [
-      { name: 'Puppeteer', fx: ['Blinding Pendant', 'Iron Shield', 'Hook Swords', 'Rattan Shield'], why: 'Control stacking: knock them back, stun the ones who chip through, blunt the melee \u2014 enemies spend whole turns walking back to square one.' },
-      { name: 'Burst marksman', fx: ['Crit Blade', 'Darts', 'Flying Guillotine', 'Longyuan Sword'], why: 'While they walk, you shoot: crit true-damage bolts and an execute for anyone the knocks already softened \u2014 spacing becomes kill pressure.' },
-      { name: 'Fortress', fx: ['Lamellar Cuirass', 'Rattan Shield', 'Helmet of Calmness', 'Wine Gourd'], why: 'The immovable gun: covered from both damage types and healed on schedule \u2014 plant it on a choke and let the anchor do the rest.' }
+  "Improved Crossbow": {
+    "why": "Anchor knocks the target back a tile at max range — spacing as a weapon. It denies melee tempo, resets charges and shoves attackers out of their own reach, all from safety.",
+    "paths": [
+      {
+        "name": "Pure bolt",
+        "fx": [
+          "Time Flag",
+          "Crit Blade",
+          "Darts",
+          "Longyuan Sword"
+        ],
+        "why": "The raw-damage kit, exactly as the arm intends: permanent ATK from the flag (ATK route), crit multipliers on every bolt, true damage nothing can reduce, and Longyuan’s uncapped ramp — while Anchor’s knockback keeps the duel at your range, not theirs."
+      },
+      {
+        "name": "Splash volley",
+        "fx": [
+          "Time Flag",
+          "Darts",
+          "Spiked Mace",
+          "Qiankun Saber"
+        ],
+        "why": "The AoE kit for packed advances: true-damage bolts, splash onto the huddled escorts, and kill-novas — Anchor’s knockback literally re-piles them for the next volley."
+      },
+      {
+        "name": "Burst marksman",
+        "fx": [
+          "Crit Blade",
+          "Darts",
+          "Flying Guillotine",
+          "Longyuan Sword"
+        ],
+        "why": "While they walk back, you shoot: crit true-damage bolts and an execute for anyone the knocks already softened — spacing becomes kill pressure."
+      }
     ]
   },
-  'Bow of Fire': {
-    why: 'Prairie Fire chains your flame to every adjacent ally\u2019s \u2014 an arm that multiplies with formation density. A lone fire archer is a spark; a line of them is a wildfire.',
-    paths: [
-      { name: 'Fire brigade', fx: ['Ring of Burning Heart', 'Qiankun Saber', 'Crit Blade', 'Dual Axe'], why: 'Burn the whole rank: Burning Heart rides the skill hit for splash true damage, Qiankun spreads it wider, and the rage engine keeps the flames rolling.' },
-      { name: 'Pyre camper', fx: ['Sunfire Armor', 'Rattan Shield', 'Helmet of Calmness', 'Wine Gourd'], why: 'The defensive pyre: scorched neighbours every round, cover from arrows, squad healing \u2014 stand in your own fire and dare them to enter it.' },
-      { name: 'Wildfire', fx: ['Spiked Mace', 'Crit Blade', 'Darts', 'Longyuan Sword'], why: 'The aggressive spread: every kill novas the burning cluster \u2014 fire that earns fire, crit-boosted and armor-piercing.' }
+  "Bow of Fire": {
+    "why": "Prairie Fire chains your flame to every adjacent ally’s — an arm that multiplies with formation density. A lone fire archer is a spark; a line of them is a wildfire.",
+    "paths": [
+      {
+        "name": "Fire brigade",
+        "fx": [
+          "Ring of Burning Heart",
+          "Qiankun Saber",
+          "Crit Blade",
+          "Dual Axe"
+        ],
+        "why": "Burn the whole rank: Burning Heart rides the skill hit for splash true damage, Qiankun spreads it wider, and the rage engine keeps the flames rolling."
+      },
+      {
+        "name": "Wildfire",
+        "fx": [
+          "Spiked Mace",
+          "Crit Blade",
+          "Darts",
+          "Longyuan Sword"
+        ],
+        "why": "The aggressive spread: every kill novas the burning cluster — fire that earns fire, crit-boosted and armor-piercing."
+      },
+      {
+        "name": "Kindling battery",
+        "fx": [
+          "Time Flag",
+          "Darts",
+          "Hourglass",
+          "Crit Blade"
+        ],
+        "why": "The flag’s ATK route and double rounds keep the prairie burning — more arrows, more chains, more true damage per round."
+      }
     ]
   },
-  'Great Sword': {
-    why: 'Leap Slash kills grant an 85% chance of another slash \u2014 the only cavalry signature that snowballs off its own kills. It wants a target it can certainly kill first; momentum does the rest.',
-    paths: [
-      { name: 'Blender charge', fx: ['Spiked Mace', 'Flying Guillotine', 'Crit Blade', 'Battle Axe'], why: 'Guarantee the first kill: Guillotine executes, the Mace novas that kill\u2019s neighbours, Battle Axe surges the half-HP moment \u2014 every death feeds another Leap.' },
-      { name: 'Charge survivor', fx: ['Leech Sword', 'Iron Shield', 'Obsidian Armor', 'Dual Axe'], why: 'The safe charger: early DR covers the dive, leech drinks the brawl, and the rage engine brings Leap Slash back around sooner.' },
-      { name: 'Shock duelist', fx: ['Hook Swords', 'Crit Blade', 'Lamellar Cuirass', 'Wine Gourd'], why: 'The single-target read: % max HP hooks and crits melt the one target that matters while the Cuirass and Gourd keep the duel one-sided.' }
+  "Great Sword": {
+    "why": "Leap Slash kills grant an 85% chance of another slash — the only cavalry signature that snowballs off its own kills. It wants a target it can certainly kill first; momentum does the rest.",
+    "paths": [
+      {
+        "name": "Blender charge",
+        "fx": [
+          "Spiked Mace",
+          "Flying Guillotine",
+          "Crit Blade",
+          "Battle Axe"
+        ],
+        "why": "Guarantee the first kill: Guillotine executes, the Mace novas that kill’s neighbours, Battle Axe surges the half-HP moment — every death feeds another Leap Slash."
+      },
+      {
+        "name": "Momentum blade",
+        "fx": [
+          "Time Flag",
+          "Longyuan Sword",
+          "Crit Blade",
+          "Darts"
+        ],
+        "why": "The first kill feeds the 85% chain — the flag’s ATK route and the uncapped ramp make every subsequent leap land heavier than the last."
+      },
+      {
+        "name": "Shock duelist",
+        "fx": [
+          "Hook Swords",
+          "Mace",
+          "Crit Blade",
+          "Darts"
+        ],
+        "why": "The single-target read: % max-HP hooks and current-HP bites melt the one target that matters, crit-true-damage finishes it."
+      }
     ]
   },
-  'Halberd': {
-    why: 'Sweep leeches 20% of a multi-target hit \u2014 cavalry that refills mid-charge instead of after it. Its value scales per target engaged, not per kill: ride through crowds, not around them.',
-    paths: [
-      { name: 'Vampiric cavalry', fx: ['Leech Sword', 'Battle Axe', 'Circle Blade', 'Wine Gourd'], why: 'Stack every leech in the book: Sweep\u2019s own 20%, the sword\u2019s [10-50]%, Circle\u2019s ramping pool and Battle Axe\u2019s half-HP surge \u2014 a rider that finishes battles fuller than it started.' },
-      { name: 'Shock trooper', fx: ['Crit Blade', 'Darts', 'Longyuan Sword', 'Iron Shield'], why: 'The damage-first read: crits and true damage ride the sweep, ATK% compounds behind it \u2014 with just enough guard to survive the counter-charge.' },
-      { name: 'Rally rider', fx: ['Dual Axe', 'Helmet of Calmness', 'Chainmail', 'Pure Gold Shield'], why: 'The line-support rider: feed your own cycle, heal the squad, stack thorns and shields \u2014 cavalry that makes the whole column harder to stop.' }
+  "Halberd": {
+    "why": "Sweep leeches 20% of a multi-target hit — cavalry that refills mid-charge instead of after it. Its value scales per target engaged, not per kill: ride through crowds, not around them.",
+    "paths": [
+      {
+        "name": "Vampiric charge",
+        "fx": [
+          "Leech Sword",
+          "Time Flag",
+          "Crit Blade",
+          "Darts"
+        ],
+        "why": "Sweep already leeches 20% of a multi-target hit — the sword’s [10-50]% stacks on top, so the charge pays its own upkeep; the flag’s ATK route and crit-true-damage make every sweep count twice."
+      },
+      {
+        "name": "Shock trooper",
+        "fx": [
+          "Crit Blade",
+          "Darts",
+          "Longyuan Sword",
+          "Battle Axe"
+        ],
+        "why": "Damage-first: crits and true damage ride the sweep, ATK% compounds behind it, and Battle Axe surges the mid-charge slump."
+      },
+      {
+        "name": "Rally rider",
+        "fx": [
+          "Dual Axe",
+          "Spiked Mace",
+          "Qiankun Saber",
+          "Crit Blade"
+        ],
+        "why": "The tempo read: feed your own cycle, nova the kills, splash the line — cavalry that clears the column it rides through."
+      }
     ]
   },
-  'Guandao': {
-    why: 'Tied for the biggest ATK roll on the rack [4-15], and Chop keeps 50% of its stacked damage when you switch targets \u2014 momentum that never resets. This is the snowball cavalry.',
-    paths: [
-      { name: 'Momentum engine', fx: ['Longyuan Sword', 'Crit Blade', 'Darts', 'Leech Sword'], why: 'Feed the stack: Longyuan\u2019s uncapped ATK% and true-damage crits grow every round, and Chop\u2019s 50% carryover means switching targets costs you almost nothing.' },
-      { name: 'Line cleaver', fx: ['Qiankun Saber', 'Spiked Mace', 'Battle Axe', 'Dual Axe'], why: 'The crowd version: splash true damage, kill novas to spread it, a half-HP surge and a rage engine \u2014 ride down the line and leave nothing stacked behind you.' },
-      { name: 'Duel rider', fx: ['Hook Swords', 'Crit Blade', 'Iron Shield', 'Wine Gourd'], why: 'The versatile read: % max HP hooks for tanks, crits for squishies, guard and a gourd for the long trade \u2014 no matchup where the Guandao feels useless.' }
+  "Guandao": {
+    "why": "Tied for the biggest ATK roll on the rack [4-15], and Chop keeps 50% of its stacked damage when you switch targets — momentum that never resets. This is the snowball cavalry.",
+    "paths": [
+      {
+        "name": "Momentum engine",
+        "fx": [
+          "Longyuan Sword",
+          "Crit Blade",
+          "Darts",
+          "Time Flag"
+        ],
+        "why": "Feed the stack: Longyuan’s uncapped ATK% and true-damage crits grow every round, and Chop’s 50% carryover means switching targets costs you almost nothing — the flag’s ATK route raises the rack’s biggest rolls [4-15]."
+      },
+      {
+        "name": "Line cleaver",
+        "fx": [
+          "Qiankun Saber",
+          "Spiked Mace",
+          "Battle Axe",
+          "Dual Axe"
+        ],
+        "why": "The crowd version: splash true damage, kill novas to spread it, a half-HP surge and a rage engine — ride down the line and leave nothing stacked behind you."
+      },
+      {
+        "name": "Duel rider",
+        "fx": [
+          "Hook Swords",
+          "Crit Blade",
+          "Mace",
+          "Darts"
+        ],
+        "why": "The versatile read: % max-HP hooks for tanks, current-HP bites for the healers’ escorts, crit-true-damage for everything else."
+      }
     ]
   },
-  'Sledge Hammer': {
-    why: 'Collider stuns up to 4 knocked-up targets \u2014 crowd control delivered at cavalry speed. It does not need to kill what it hits; it needs the line behind it to arrive on time.',
-    paths: [
-      { name: 'Stun squad', fx: ['Blinding Pendant', 'Spiked Mace', 'Qiankun Saber', 'Crit Blade'], why: 'Lock the pile, then break it: stun the chippers, nova the stunned, splash the rest \u2014 a charge that ends with four enemies doing nothing at all.' },
-      { name: 'Heavy lancer', fx: ['Lamellar Cuirass', 'Iron Shield', 'Battle Axe', 'Leech Sword'], why: 'The brute version: capped hits and halved melee keep you standing in the pile \u2014 Battle Axe and Leech then cash the brawl into a second wind.' },
-      { name: 'Crowd crusher', fx: ['Mirror Armor', 'DMG Reflection Armor', 'Mace', 'Helmet of Calmness'], why: 'For the times you get mobbed instead: Mirror stacks DR per attacker, thorns answer every swing, and Mace bites the biggest body in the pile.' }
+  "Sledge Hammer": {
+    "why": "Collider stuns up to 4 knocked-up targets — crowd control delivered at cavalry speed. It does not need to kill what it hits; it needs the line behind it to arrive on time.",
+    "paths": [
+      {
+        "name": "Stun squad",
+        "fx": [
+          "Spiked Mace",
+          "Qiankun Saber",
+          "Dual Axe",
+          "Crit Blade"
+        ],
+        "why": "Lock the pile, then break it: nova the stunned, splash the rest — a charge that ends with four enemies doing nothing at all while the pile dies."
+      },
+      {
+        "name": "Knock-up crusher",
+        "fx": [
+          "Time Flag",
+          "Longyuan Sword",
+          "Crit Blade",
+          "Darts"
+        ],
+        "why": "Stunned piles eat full swings: the flag’s ATK route, uncapped ramp and crit-true-damage turn Collider’s window into a wipe."
+      },
+      {
+        "name": "Mob breaker",
+        "fx": [
+          "Mace",
+          "Hook Swords",
+          "Battle Axe",
+          "Darts"
+        ],
+        "why": "For the times you get mobbed instead: % current-HP bites and max-HP hooks make the pile pay rent, and Battle Axe surges when the brawl dips you."
+      }
     ]
   },
-  'Recurve Bow': {
-    why: 'Guerrilla adds +20% ATK against melee targets \u2014 an anti-chaser weapon. Its whole game is being the archer that melee cavalry regrets charging.',
-    paths: [
-      { name: 'Melee punisher', fx: ['Meteor Hammer', 'Crit Blade', 'Hook Swords', 'Rattan Shield'], why: '+1 range to start punishing earlier, crits to multiply the +20% bonus, hooks for whoever still closes \u2014 and Rattan for the arrows that answer your insolence.' },
-      { name: 'Kite storm', fx: ['Dodge Boots', 'Rattan Shield', 'Darts', 'Wine Gourd'], why: 'Untouchable by design: dodge what closes, cover what shoots, convert everything into true damage and out-last the chase.' },
-      { name: 'Duel archer', fx: ['Crit Blade', 'Flying Guillotine', 'Iron Shield', 'Longyuan Sword'], why: 'The front-line archer: execute the wounded who reach you, guard the melee you cannot avoid, and compound ATK for the long duel.' }
+  "Recurve Bow": {
+    "why": "Guerrilla adds +20% ATK against melee targets — an anti-chaser weapon. Its whole game is being the archer that melee cavalry regrets charging.",
+    "paths": [
+      {
+        "name": "Melee punisher",
+        "fx": [
+          "Meteor Hammer",
+          "Crit Blade",
+          "Hook Swords",
+          "Time Flag"
+        ],
+        "why": "+1 range to start punishing earlier, crits to multiply the +20% Guerrilla bonus, hooks for whoever still closes — and the flag’s ATK route under every shot."
+      },
+      {
+        "name": "Kite storm",
+        "fx": [
+          "Darts",
+          "Longyuan Sword",
+          "Crit Blade",
+          "Hourglass"
+        ],
+        "why": "Untouchable by design: Guerrilla’s +20% rides every shot the chasers eat, double rounds stretch the chase, and everything flies unreduceable while it ramps."
+      },
+      {
+        "name": "Duel archer",
+        "fx": [
+          "Crit Blade",
+          "Flying Guillotine",
+          "Longyuan Sword",
+          "Darts"
+        ],
+        "why": "The front-line archer: execute the wounded who reach you, compound ATK for the long duel, and let true damage do the talking."
+      }
     ]
   },
-  'Mountain Splitting Axe': {
-    why: 'Cleave either pays 6 shield per target hit or deals +30% damage \u2014 an arm with a fork built into it, rewarding whoever reads the battle and commits to one side.',
-    paths: [
-      { name: 'Avalanche', fx: ['Crit Blade', 'Darts', 'Longyuan Sword', 'Leech Sword'], why: 'Commit to damage: +30% cleaves become crit-fueled true-damage walls, Longyuan compounds the snowball, and Leech drinks what the mountain breaks.' },
-      { name: 'Juggernaut', fx: ['Battle Axe', 'Iron Shield', 'Pure Gold Shield', 'Wine Gourd'], why: 'Commit to staying: shields per target hit, halved melee, amplified shield stacking and a second wind \u2014 the rider that simply does not come off.' },
-      { name: 'Crowd splitter', fx: ['Qiankun Saber', 'Spiked Mace', 'Dual Axe', 'Crit Blade'], why: 'The melee-density read: splash the cluster Cleave hits, nova the kills, cycle faster with the rage engine \u2014 crowd cavalry for packed fields.' }
+  "Mountain Splitting Axe": {
+    "why": "Cleave either pays 6 shield per target hit or deals +30% damage — an arm with a fork built into it, rewarding whoever reads the battle and commits to one side.",
+    "paths": [
+      {
+        "name": "Avalanche",
+        "fx": [
+          "Crit Blade",
+          "Darts",
+          "Longyuan Sword",
+          "Time Flag"
+        ],
+        "why": "Commit to damage: +30% cleaves become crit-fueled true-damage walls, Longyuan compounds the snowball, and the flag’s ATK route raises every Cleave."
+      },
+      {
+        "name": "Crowd splitter",
+        "fx": [
+          "Qiankun Saber",
+          "Spiked Mace",
+          "Dual Axe",
+          "Crit Blade"
+        ],
+        "why": "The melee-density read: splash the cluster Cleave hits, nova the kills, cycle faster with the rage engine — crowd cavalry for packed fields."
+      },
+      {
+        "name": "Shieldfall",
+        "fx": [
+          "Golden Axe",
+          "Battle Axe",
+          "Crit Blade",
+          "Darts"
+        ],
+        "why": "Take the shield fork and spend it: every target hit banks 6 shield, Golden Axe strikes with them [50-80]% of the time, and the counters cash through crit-true-damage."
+      }
     ]
   }
 };
