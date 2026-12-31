@@ -33,8 +33,8 @@ const COMMON_META = {
   'Leech Sword': { a: { he: 2.8, dm: .4 }, t: ['sustain'], r: 'Leeches [10-50]% of damage dealt; overflow above your limit becomes shield.' },
   'Circle Blade': { a: { he: 2.2, dm: 1 }, t: ['sustain'], r: 'Leech ramps as you take hits, and the +30% hit when it peaks rewards trading.' },
   'Obsidian Armor': { a: { d1: 2.6, dN: 2.6 }, t: ['tempo armor'], q: true, r: '[40-80]% damage reduction for the first 5 rounds, then +50% taken for the rest \u2014 win fast.' },
-  'Radiant Plate Armor': { a: { d1: .4 }, t: ['needs recasts'], q: true, r: 'Empty as forged: each smithy recast adds +1% max HP or +1% damage reduction, up to 50.' },
-  'Thousand Tempered Blade': { a: { dm: .4 }, t: ['needs recasts'], q: true, r: 'Empty as forged: each recast adds +1% ATK or +1% Leech, up to 50 \u2014 a long-term project.' },
+  'Radiant Plate Armor': { a: { d1: 3, dN: 2.6 }, t: ['needs 50 recasts'], q: true, r: 'Empty as forged \u2014 but 50 smithy recasts become up to +50% Max HP or +50% DMG Reduction. Graded at full potential; a fresh plate earns nothing until the smithy is paid.' },
+  'Thousand Tempered Blade': { a: { dm: 2.8, he: 1.2 }, t: ['needs 50 recasts'], q: true, r: 'Empty as forged \u2014 50 recasts become up to +50% ATK or +50% Leech. Graded at full potential on the ATK path; a fresh blade starts at zero.' },
 
   'Darts': { a: { dm: 2.8, bu: 1 }, t: ['true dmg'], r: '[20-50]% of your damage becomes true damage \u2014 cuts straight through armor and shields.' },
   'Rattan Shield': { a: { d1: 3.2, dN: 1.4 }, t: ['cover', 'ranged only'], r: 'Ranged damage \u2212[30-60]%, halved below half HP \u2014 melee still stings you.' },
@@ -59,7 +59,7 @@ const COMMON_META = {
 
   'Dodge Boots': { a: { d1: 3.4, dN: 2.8 }, t: ['dodge'], r: 'A [10-35]% chance to dodge everything \u2014 unreliable, but it rolls every single hit.' },
   'Flying Guillotine': { a: { bu: 3, dm: 1.4, ao: .4 }, t: ['executioner'], r: 'Slays targets under [5-20]% HP and stacks ATK forever \u2014 snowballs through weak lines.' },
-  'Time Flag': { a: { dm: .8 }, t: ['seasonal'], q: true, r: 'Season-by-season farming: +(3+level)\u00d710 HP or +(3+level) ATK \u2014 strategic-map value, not battle value.' },
+  'Time Flag': { a: {}, t: ['seasonal'], q: true, r: 'Randomly grants one of two routes \u2014 +(3+level)\u00d710 HP or +(3+level) ATK per season, compounding across all four seasons. Worthless inside a single battle; enormous across a whole campaign.' },
   'Hourglass': { a: { ut: 2.8, bu: .8, dm: .6 }, t: ['tempo'], r: 'A [5-25]% chance to act 2 rounds \u2014 an extra action multiplies every other effect on this bench.' },
   'Blinding Pendant': { a: { d1: 1.4, dN: 1.4, ut: .8 }, t: ['control'], r: 'True damage taken may stun the attacker for a round \u2014 chip and true-damage meta hates you.' },
   'Darksteel Staff': { a: { dm: 1.8, bu: 1.4, he: 1 }, t: ['skirmish'], r: 'First hit on each new target: +([10-25]% max HP) true damage and a shield worth 40% of it.' }
@@ -521,7 +521,8 @@ function tipsOf(s) {
   if (names.filter((n) => (COMMON_META[n] || {}).a && (COMMON_META[n].a.he || 0) >= 1.5).length >= 3 && disp.dm + disp.bu < 8) {
     push(4, false, 'Three healing sources \u2014 you will out-last nearly anything, but the offense is thin for it.');
   }
-  if ((has('Radiant Plate Armor') || has('Thousand Tempered Blade'))) push(5, false, 'A recast effect is nearly empty as forged \u2014 budget up to 50 smithy recasts before judging it.');
+  if ((has('Radiant Plate Armor') || has('Thousand Tempered Blade'))) push(5, false, 'Recast pieces are graded at their full 50-recast potential \u2014 a fresh Radiant or Tempered starts near empty and must be paid for all campaign long.');
+  if (has('Time Flag')) push(5, false, 'The Time Flag does nothing inside a battle \u2014 its +(3+level)\u00d710 HP or +(3+level) ATK per season only lands across the four seasons. Grade it by the campaign, not the fight.');
   if (has('Army Flag')) push(5, false, 'The Flag only plants when you die \u2014 it strengthens the army, not this unit.');
   if (has('Time Flag')) push(6, false, 'Time Flag pays out season by season on the strategic map, not inside battles.');
   if (has('Hourglass')) push(5, false, 'Every extra round from the Hourglass multiplies your damage, your actives and your healing alike.');

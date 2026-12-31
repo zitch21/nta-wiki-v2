@@ -29,7 +29,7 @@ Then open http://localhost:3001 (set `PORT` to use another port, e.g. `3000` to 
 | `#/` | Cover with the game logo plate, the spear line at a glance, pinned troops and the desks. |
 | `#/troops` | Roster cards (Lv.1 / Lv.6 toggle, Pin to muster) and a sortable stat ledger. |
 | `#/troops/:id` | Troop dossier with level toggle and an interactive 11×11 **Tactics board**: test Move reach, Attack range, Active Skill footprints, facing and dash destinations. |
-| `#/equipment/common` | Common armory: 42 effects by Smithy tier, type filters, text filter, grid or full list, inspector with the forge hand-off. |
+| `#/equipment/common` | Common armory: 42 effects by Smithy tier, type filters, text filter, grid or full list, inspector with the forge hand-off. Investment items (Radiant Plate Armor, Thousand Tempered Blade, Time Flag) get a **potential calculator** in the inspector \u2014 dial the 50 recasts or the four seasons and see exactly what they become. |
 | `#/equipment/exclusive` | Exclusive armory: 26 signature arms grouped by line, with crafting/smelting rules and a "Forge this arm" link. |
 | `#/forge` | **Forge Bench**: pick an Exclusive arm, roll 8 random Common effects (or browse all 42), assign 2 innate + 2 smelted effects, save loadouts in this browser and copy a share link. The **Quartermaster** advisor card rates the build live as you pick, and **Best builds** loads curated presets — the arm's three roads plus ten situational standards. |
 | `#/compare` | **Versus table**: compare 2–3 troops side by side (try `#/compare?a=lancer&b=twin-spearman`), highlight the highest HP/ATK, shuffle matchups. |
@@ -80,7 +80,7 @@ The Forge Bench's side card is a built-in advisor — not a cloud AI. `public/js
 - **Why this works:** once your bench overlaps a road by 2+ effects, the card explains the build in the road's own terms and names the missing pieces.
 - **Four axes, graded S–F:** maximum damage, burst vs a single enemy, survivability against one enemy and survivability against a crowd. Contributions can be negative — Crescent Blade raises damage and tanks your survival grades.
 - **A verdict archetype:** Executioner, Duelist, Glass blade, Sustain bruiser, The anvil, Line breaker, Tempo engine, Line sergeant, Skirmisher or Shield line, with a line on how the kit wants to be played.
-- **Per-pick grades and reads:** every chosen effect gets a letter and a one-line quartermaster's note; the signature arm gets its read under Step 1.
+- **Per-pick grades and reads:** every chosen effect gets a letter and a one-line quartermaster's note; the signature arm gets its read under Step 1. Investment items are graded at full potential with the assumption spelled out \u2014 Radiant Plate Armor and Thousand Tempered Blade at 50 smithy recasts, and the Time Flag not at all in battle (it pays out across the four seasons of the campaign instead).
 - **Warnings and tips:** dangers first (glass-cannon builds, Obsidian Armor's round-5 cliff, Iron Shield's ranged blind spot, recast-only items), then synergies — including the troop's real Rage cost when the arm maps to one of the six spearmen (e.g. "Unbridled Dance costs 5/8 Rage").
 - **Next recruits:** with open slots it names the best three effects from the current pool (the rolled 8, if you rolled) aimed at the build's weakest axis — click a chip to slot one in.
 

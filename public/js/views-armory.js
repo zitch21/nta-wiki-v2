@@ -19,6 +19,100 @@ function effectHtml(it) {
 
 const subline = (it) => (it.cls ? `For ${it.cls}` : `${it.group} \u00b7 ${it.kind === 'hybrid' ? 'Hybrid' : it.kind === 'weapon' ? 'Weapon' : 'Armor'}`);
 
+/* ---------- investment items: recast & season potential ----------
+   Radiant Plate Armor and Thousand Tempered Blade are empty as forged
+   and grow by +1% per smithy recast (max 50); Time Flag compounds every
+   season. The codex text shows the rule — this calculator shows the
+   ceiling the rule is buying. */
+const POTENTIAL = {
+  'Radiant Plate Armor': {
+    parts: [
+      { key: 'hp', label: 'Max HP', unit: '%' },
+      { key: 'dr', label: 'DMG Reduction', unit: '%' }
+    ],
+    cap: 50,
+    note: 'Each recast adds +1% to one of the two, up to 50 \u2014 split freely. The smithy, not the battle, decides what this piece becomes.'
+  },
+  'Thousand Tempered Blade': {
+    parts: [
+      { key: 'atk', label: 'ATK', unit: '%' },
+      { key: 'leech', label: 'Leech', unit: '%' }
+    ],
+    cap: 50,
+    note: 'Each recast adds +1% to one of the two, up to 50 \u2014 a fresh blade starts at zero and grows all campaign long.'
+  },
+  'Time Flag': {
+    seasonal: true,
+    note: 'One of the two routes is granted at random when the flag is crafted \u2014 the flag decides, not you. It then compounds across the four seasons of the campaign, and does nothing inside a single battle.'
+  }
+};
+const POT_BOUNDS = { level: [1, 6], seasons: [1, 4] };
+const potState = {
+  'Radiant Plate Armor': { hp: 50, dr: 0 },
+  'Thousand Tempered Blade': { atk: 50, leech: 0 },
+  'Time Flag': { level: 6, seasons: 4 }
+};
+
+function bumpPot(name, key, delta) {
+  const st = potState[name];
+  const def = POTENTIAL[name];
+  if (!st || !def) return;
+  const bounds = POT_BOUNDS[key] || [0, def.cap || 50];
+  st[key] = Math.max(bounds[0], Math.min(bounds[1], (st[key] || 0) + delta));
+  /* recast splits share one budget of 50 */
+  if (def.parts) {
+    const sum = def.parts.reduce((s, p) => s + (st[p.key] || 0), 0);
+    if (sum > def.cap) st[key] -= sum - def.cap;
+  }
+}
+
+function potentialHtml(name) {
+  const def = POTENTIAL[name];
+  const st = potState[name];
+  if (!def || !st) return '';
+  const stepper = (key, label, text, delta) => `
+    <span class="pot-ctrl">
+      <button type="button" class="pot-btn" data-pot="${esc(name)}:${key}:${delta}" aria-label="${delta < 0 ? 'Reduce' : 'Add'} ${esc(label)}">\u2212</button>
+      <output>${text}</output>
+      <button type="button" class="pot-btn" data-pot="${esc(name)}:${key}:1" aria-label="Add ${esc(label)}">+</button>
+    </span>`;
+
+  if (def.seasonal) {
+    const hpPer = (3 + st.level) * 10;
+    const atkPer = 3 + st.level;
+    return `<div class="potential" data-potbox="${esc(name)}">
+        <span class="kicker">Full potential \u00b7 the four seasons</span>
+        <div class="pot-row"><b>Unit level</b>${stepper('level', 'unit level', 'Lv.' + st.level, -1)}</div>
+        <div class="pot-row"><b>Seasons passed</b>${stepper('seasons', 'seasons', st.seasons + ' / 4', -1)}</div>
+        <div class="pot-out">
+          <div><b>HP route</b><span>+${hpPer * st.seasons} HP total</span></div>
+          <div><b>ATK route</b><span>+${atkPer * st.seasons} ATK total</span></div>
+        </div>
+        <p class="pot-note">${esc(def.note)} At level ${st.level} that is <b>${hpPer} HP</b> or <b>${atkPer} ATK</b> per season, paid out all four.</p>
+      </div>`;
+  }
+
+  const rows = def.parts.map((p) =>
+    `<div class="pot-row"><b>${esc(p.label)}</b>${stepper(p.key, p.label, '+' + (st[p.key] || 0) + p.unit, -1)}</div>`).join('');
+  const used = def.parts.reduce((s, p) => s + (st[p.key] || 0), 0);
+  return `<div class="potential" data-potbox="${esc(name)}">
+      <span class="kicker">Full potential \u00b7 smithy recasts</span>
+      ${rows}
+      <p class="pot-total"><b>${used}/${def.cap} recasts</b> ${used === def.cap ? '\u00b7 full potential' : '\u00b7 ' + (def.cap - used) + ' left'} \u00b7 fresh piece: +0%</p>
+      <div class="pot-actions">
+        <button type="button" class="chip" data-poteven="${esc(name)}">Even split</button>
+        <button type="button" class="chip" data-potmax="${esc(name)}:${def.parts[0].key}">All ${esc(def.parts[0].label)}</button>
+        <button type="button" class="chip" data-potmax="${esc(name)}:${def.parts[1].key}">All ${esc(def.parts[1].label)}</button>
+      </div>
+      <p class="pot-note">${esc(def.note)}</p>
+    </div>`;
+}
+
+function repaintPotential(page, name) {
+  const box = page.querySelector(`[data-potbox="${name}"]`);
+  if (box) box.outerHTML = potentialHtml(name);
+}
+
 export function filtered(kind) {
   const q = state.filter.trim().toLowerCase();
   let items = kind === 'exclusive' ? allExclusive() : allCommon();
@@ -52,6 +146,7 @@ export function inspectorHtml(it, kind) {
     <p class="inspector__sub">${esc(subline(it))}</p>
     ${statsHtml(it)}
     <div class="fx">${effectHtml(it)}</div>
+    ${kind === 'common' && POTENTIAL[it.name] ? potentialHtml(it.name) : ''}
     <div class="inspector__actions">${actions.join('')}</div>`;
 }
 
@@ -163,11 +258,23 @@ export function initArmory(root) {
   paintEquipment(page);
 
   page.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-level],[data-type],[data-line],[data-item],[data-view],[data-close]');
+    const t = e.target.closest('[data-level],[data-type],[data-line],[data-item],[data-view],[data-close],[data-pot],[data-poteven],[data-potmax]');
     if (!t) return;
     const d = t.dataset;
     const kind = currentKind(page);
-    if (d.level !== undefined) {
+    if (d.pot !== undefined) {
+      const [name, key, delta] = d.pot.split(':');
+      bumpPot(name, key, Number(delta));
+      repaintPotential(page, name);
+    } else if (d.poteven !== undefined) {
+      const def = POTENTIAL[d.poteven];
+      def.parts.forEach((p) => { potState[d.poteven][p.key] = Math.round(def.cap / def.parts.length); });
+      repaintPotential(page, d.poteven);
+    } else if (d.potmax !== undefined) {
+      const [name, key] = d.potmax.split(':');
+      POTENTIAL[name].parts.forEach((p) => { potState[name][p.key] = p.key === key ? POTENTIAL[name].cap : 0; });
+      repaintPotential(page, name);
+    } else if (d.level !== undefined) {
       state.commonLevel = d.level;
       t.parentElement.querySelectorAll('.chip').forEach((c) => c.setAttribute('aria-pressed', String(c === t)));
       paintEquipment(page);
