@@ -2,8 +2,8 @@
 import {
   db, state, esc, pad2, pixelIcon, allCommon, allExclusive, maxAt, statRow, pips, troopCard,
   troopPic, itemPic, skillText, skillCol, levelKeys
-} from './core.js?v=3.0.1';
-import { tacticsHtml, activeSkill } from './tactics.js?v=3.0.1';
+} from './core.js?v=3.0.2';
+import { tacticsHtml, activeSkill } from './tactics.js?v=3.0.2';
 
 /* ============================================================
    HOME
@@ -59,10 +59,10 @@ export function viewHome() {
       </div>
       <div class="desks">
         ${[
-          ['Spearman', 'troop', '\u5175', 'Six spears from the cheap Lancer to the 610-HP Long Swordsman \u2014 all sharing Counter Cavalry.'],
-          ['Bowman', 'weapon', '\u5f13', 'Six archers, reach 3\u20135 tiles \u2014 from the poison-needle Toxibowman to the hard-hitting Improved Crossbowman.'],
-          ['Shieldman', 'armor', '\u76fe', 'Six walls, up to 895 HP \u2014 the screen that bowmen hide behind and cavalry crashes into.'],
-          ['Cavalry', 'versus', '\u9a0e', 'Six riders, 4-tile charges \u2014 from the 53-ATK Broadsword to the colliding Heavy Cavalry.']
+          ['Spearman', 'spear', '\u5175', 'Six spears from the cheap Lancer to the 610-HP Long Swordsman \u2014 all sharing Counter Cavalry.'],
+          ['Bowman', 'bow', '\u5f13', 'Six archers, reach 3\u20135 tiles \u2014 from the poison-needle Toxibowman to the hard-hitting Improved Crossbowman.'],
+          ['Shieldman', 'shield', '\u76fe', 'Six walls, up to 895 HP \u2014 the screen that bowmen hide behind and cavalry crashes into.'],
+          ['Cavalry', 'cavalry', '\u9a0e', 'Six riders, 4-tile charges \u2014 from the 53-ATK Broadsword to the colliding Heavy Cavalry.']
         ].map(([cls, icon, seal, blurb]) => `
           <article class="desk panel">
             <div class="desk__top"><span class="desk__ico">${pixelIcon(icon)}</span><span class="seal seal--sm" aria-hidden="true">${seal}</span></div>
