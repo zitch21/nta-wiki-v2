@@ -5,8 +5,8 @@
    maximum damage, 1v1 burst, solo survivability and crowd survivability —
    then writes a verdict, per-effect reads, warnings and next-pick advice. */
 
-import { db, esc, bar, allCommon, findExclusive } from './core.js?v=2.8.0';
-import { POTENTIAL, potState, potUsed, seasonTotals } from './potential.js?v=2.8.0';
+import { db, esc, bar, allCommon, findExclusive } from './core.js?v=2.9.0';
+import { POTENTIAL, potState, potUsed, seasonTotals } from './potential.js?v=2.9.0';
 
 /* ------------------------------------------------------------
    The rulebook.
@@ -19,7 +19,7 @@ import { POTENTIAL, potState, potUsed, seasonTotals } from './potential.js?v=2.8
 const COMMON_META = {
   'Cureblade': { a: { he: 2.2, d1: .8 }, t: ['sustain'], r: 'Heals a little on every effective hit and sometimes patches the weakest ally nearby \u2014 long fights favour you.' },
   'Crit Blade': { a: { bu: 3.2, dm: 1.2 }, t: ['crit'], r: 'A [20-40]% chance of a [150-180]% crit \u2014 the cheapest burst in the smithy.' },
-  'Meteor Hammer': { a: { dm: .8, bu: .8, ut: .8 }, t: ['reach'], r: '+1 ATK Range and [30-70]% Dodge piercing \u2014 pokes from safety and catches evasive duelists.' },
+  'Meteor Hammer': { a: { dm: 1.2, bu: .8, ut: 1, d1: .6 }, t: ['reach'], r: 'ATK Range +1 and [30-70]% Dodge piercing. Behind a tank screen the extra tile is offense and defense at once \u2014 you hit, they cannot answer.' },
   'Dual Axe': { a: { ut: 3, bu: 1.2 }, t: ['rage'], r: 'Every attack banks 1 extra Rage, and skills may refund 50% more \u2014 the active fires sooner.' },
   'Crescent Blade': { a: { dm: 3.8, bu: 1.8, d1: -3, dN: -3 }, t: ['glass'], q: true, r: 'Deals [20-50]% more damage but takes 100% more \u2014 a true glass blade.' },
   'Longyuan Sword': { a: { dm: 2.8, bu: .6 }, t: ['ramp'], r: 'ATK +[10-20]% up front, then +1% after the first attack each round with no stack cap.' },
@@ -413,6 +413,38 @@ const AXES = [
 ];
 const KEYS = ['dm', 'bu', 'ao', 'd1', 'dN', 'he', 'ut'];
 
+/* Meteor Hammer is graded in the arm's context: behind a tank screen,
+   +1 range converts a mid-reach unit into a protected backline damage
+   dealer — but crowd arms that dive into the pile never spend it. */
+const METEOR_CONTEXT = {
+  'Dagger-axe': { mult: 2.2, why: 'reach 2\u21923 turns the scalpel into a backline sniper \u2014 behind the tanks it trades punches with bowmen and wins them.', tip: [3, false, 'Meteor Hammer on a Dagger-axe is the pro play: reach 3 from behind the tank screen snipes like a bowman, and the Dodge pierce deletes evasive duelists.'] },
+  'Modao Saber': { mult: 1.7, why: 'the rack\u2019s biggest swings gain a tile of safety \u2014 force-maxed opening pokes from behind the tanks, out of basic-answer range.' },
+  'Spear': { mult: 1.7, why: 'Stab starts a tile deeper and pokes from behind the line \u2014 the pierce opens dodge-stackers for the whole formation.' },
+  'Lance': { mult: 1.6, why: 'basic pokes gain a tile of safety behind the tanks while Project already owns the far field.' },
+  'Sword&Shield': { mult: 1.5, why: 'reach 1\u21922 lets the counter-guard poke from behind allies instead of standing inside the mess.' },
+  'Long Spear': { mult: 1.5, why: 'the Charge tank pokes at 2 tiles \u2014 bruiser damage while staying out of basic-answer range.' },
+  'Axe&Shield': { mult: 1.4, why: 'the stun blender reaches a tile deeper and drags fewer counterattacks home.' },
+  'Recurve Bow': { mult: .8, why: 'the kiting archer stretches chases by one more tile; the pierce answers dodge builds.' },
+  'Longbow': { mult: .7, why: 'the bow already outranges the field \u2014 the Dodge pierce is the real cargo here.' },
+  'Crossbow': { mult: .7, why: 'the bow already outranges the field \u2014 the Dodge pierce is the real cargo here.' },
+  'Toxibow \u00b7 Torment': { mult: .7, why: 'poison already flies far \u2014 the pierce is what this slot is really buying.' },
+  'Toxibow \u00b7 Agony': { mult: .7, why: 'poison already flies far \u2014 the pierce is what this slot is really buying.' },
+  'Toxibow \u00b7 Destruction': { mult: .7, why: 'poison already flies far \u2014 the pierce is what this slot is really buying.' },
+  'Hunter\'s Bow': { mult: .7, why: 'the bow already outranges the field \u2014 the pierce is the real cargo here.' },
+  'Improved Crossbow': { mult: .7, why: 'the bow already outranges the field \u2014 the pierce is the real cargo here.' },
+  'Bow of Fire': { mult: .7, why: 'the bow already outranges the field \u2014 the pierce is the real cargo here.' },
+  'Wood Shield': { mult: .9, why: 'guards do not need reach, but the pierce still lands on whatever tests the line.' },
+  'Iron Hammer': { mult: .9, why: 'the banner lives mid-line; the pierce still helps its escorting pokes.' },
+  'Two-handed Sword': { mult: .4, why: 'Whirlwind is a self-AoE \u2014 it wants bodies around it, not distance from them. Spend the slot on crowds or sustain.', tip: [3, true, 'Meteor Hammer is wasted here: Whirlwind shines inside the crowd, not at range from it. A crowd or sustain effect earns this slot better.'] },
+  'Double Halberds': { mult: .4, why: 'the dance dashes into the thickest pile \u2014 reach never matters to it.', tip: [3, true, 'Meteor Hammer is wasted here \u2014 the dance closes its own distance. Spend the slot on the pile it lands in.'] },
+  'Great Sword': { mult: .5, why: 'Leap Slash closes the distance itself \u2014 the extra tile is gone before it matters.' },
+  'Halberd': { mult: .5, why: 'the sweep rides the charge in; reach does not follow it.' },
+  'Guandao': { mult: .5, why: 'Chop happens inside the melee pile \u2014 reach is not its currency.' },
+  'Sledge Hammer': { mult: .5, why: 'Collider works on knocked-up neighbours \u2014 it must be inside the pile to matter.' },
+  'Mountain Splitting Axe': { mult: .5, why: 'Cleave wants adjacent crowds, not distance from them.' },
+  'Heavy Shield': { mult: .8, why: 'its stance wants enemies adjacent \u2014 reach is nearly wasted, the pierce is not.' }
+};
+
 /* investment items are graded from the stats you set on their forge slot /
    the armory calculator (potential.js), not from a fixed assumption */
 function effectMeta(name, w) {
@@ -420,6 +452,13 @@ function effectMeta(name, w) {
   if (!meta) return { a: {}, r: 'No notes on file for this effect.', t: [], q: false };
   const def = POTENTIAL[name];
   const st = def ? potState[name] : null;
+  if (name === 'Meteor Hammer' && w && METEOR_CONTEXT[w.name]) {
+    /* reach is worth what the arm does with it: backline sniper or crowd diver */
+    const ctx = METEOR_CONTEXT[w.name];
+    const a = {};
+    KEYS.forEach((k) => { a[k] = (meta.a[k] || 0) * ctx.mult; });
+    return { ...meta, a, r: `${meta.r} On the ${w.name}: ${ctx.why}` };
+  }
   if (!def || !st) return meta;
   if (def.seasonal) {
     /* the flag pays out as permanent stats: grade the banked totals against
@@ -553,6 +592,10 @@ function tipsOf(s) {
   const has = (n) => names.includes(n);
   const push = (pr, danger, text) => tips.push({ pr, danger, text });
 
+  if (has('Meteor Hammer') && w && METEOR_CONTEXT[w.name] && METEOR_CONTEXT[w.name].tip) {
+    const [pr, danger, text] = METEOR_CONTEXT[w.name].tip;
+    push(pr, danger, text);
+  }
   if (has('Crescent Blade') && disp.t1 < 4) push(1, true, 'Crescent Blade doubles the damage you take, and this bench barely mitigates \u2014 one bad trade ends you.');
   if (disp.dm + disp.bu >= 12 && disp.t1 + disp.tN <= 5) push(2, true, 'Full glass cannon: the first mistake ends the duel. One slot of guard (Iron Shield, Dodge Boots) buys insurance.');
   if (has('Obsidian Armor')) push(3, true, 'Obsidian Armor\u2019s protection stops after round 5, then turns against you \u2014 this build wants short fights.');

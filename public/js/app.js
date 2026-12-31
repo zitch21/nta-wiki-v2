@@ -1,13 +1,13 @@
 /* app.js · router, global events, search, boot */
 import {
   db, state, loadData, esc, pixelIcon, findTroop, allCommon, allExclusive, persistFavorites, toast
-} from './core.js?v=2.8.0';
-import { viewHome, viewTroops, viewTroop, troopTable, viewMissing } from './views-troops.js?v=2.8.0';
-import { viewEquipment, initArmory } from './views-armory.js?v=2.8.0';
-import { viewForge, initForge, applyForgeParams } from './views-forge.js?v=2.8.0';
-import { viewCompare, initCompare, applyCompareParams } from './views-compare.js?v=2.8.0';
-import { initTactics } from './tactics.js?v=2.8.0';
-import { initSettings } from './settings.js?v=2.8.0';
+} from './core.js?v=2.9.0';
+import { viewHome, viewTroops, viewTroop, troopTable, viewMissing } from './views-troops.js?v=2.9.0';
+import { viewEquipment, initArmory } from './views-armory.js?v=2.9.0';
+import { viewForge, initForge, applyForgeParams } from './views-forge.js?v=2.9.0';
+import { viewCompare, initCompare, applyCompareParams } from './views-compare.js?v=2.9.0';
+import { initTactics } from './tactics.js?v=2.9.0';
+import { initSettings } from './settings.js?v=2.9.0';
 
 const app = document.getElementById('app');
 const searchInput = document.getElementById('q');
