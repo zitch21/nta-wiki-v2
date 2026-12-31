@@ -39,7 +39,36 @@ Global extras:
 - **Search** across troops, both armories, skills and desks with grouped results. Press `/` to focus, `↑`/`↓` to move through results, `Enter` to open, `Esc` to close.
 - **Pin to muster**: star troops on any roster card; pinned cards collect on the home page. Stored in `localStorage` (`nta2:favorites`).
 - **Saved forge loadouts** (`nta2:loadouts`), **shareable forge links** (`#/forge?w=Spear&i=Iron%20Shield,Crit%20Blade&s=Cureblade,Bloodrage%20Belt`), and a persistent **Versus pick** (`nta2:compare`).
+- **Customize settings** (the button at the top right): switch the whole site between six background themes and six typeface pairings; see below.
 - Hover/focus-visible states, keyboard usable controls and a narrow-screen layout (horizontal scroll inside tables and the Versus grid instead of the page).
+
+## Customize settings
+
+Click **Customize settings** in the top bar (visible as *Customize* on narrow screens) to open the appearance dialog. Changes apply instantly, and are remembered on the device in `localStorage` under `nta2:settings` (`{ "theme": "...", "fonts": "..." }`). The choice is applied before first paint by a tiny inline script in `index.html`, so reloads don't flash the default look, and a `storage` listener keeps every open tab in sync live — switch the theme in one tab and the others follow.
+
+Themes (palette only, same layout):
+
+| id | Name | Look |
+| --- | --- | --- |
+| `codex` | Field Codex | default: ink wood, parchment, gold leaf |
+| `ivory` | Ivory Ledger | light parchment, ink text, honey-gold accents |
+| `slate` | Iron Slate | dark blue-steel with warm gold |
+| `jade` | Jade Dispatch | deep forest green with brass |
+| `plum` | Midnight Plum | violet dusk with amber |
+| `mist` | Sea Fog | light mist with teal accents |
+
+Type pairings (display font + body font, loaded lazily from Google Fonts when chosen; the dialog loads all six for its previews):
+
+| id | Name | Fonts |
+| --- | --- | --- |
+| `codex` | Field Codex | Pixelify Sans · Spectral |
+| `editorial` | Editorial | Playfair Display · Lora |
+| `humanist` | Field Manual | Oswald · Inter |
+| `terminal` | Dispatch Terminal | Courier Prime |
+| `classic` | Classic Book | Cinzel · EB Garamond |
+| `rounded` | Modern Rounded | Fredoka · Nunito Sans |
+
+**Restore defaults** in the dialog resets both to `codex`. To add a theme, define its palette under `:root[data-theme="id"]` in `public/css/themes.css` (semantic tokens only — the defaults live in `base.css :root`), add an entry to `THEMES` in `public/js/settings.js` (name, subtitle, swatch preview colours, browser chrome colour). The early script in `index.html` copies whatever id is stored, so it needs no edit; `settings.js` validates ids against the registry. New type pairings follow the same pattern with `:root[data-fonts="id"]` and `FONTS` (also add a Google Fonts request URL to the `FONTS` entry, or leave it out for a system stack).
 
 ## Edit the content
 
@@ -56,10 +85,13 @@ Refresh the browser after saving a file.
 ```
 server.js               zero-dependency static server (no-cache headers)
 public/index.html       header, nav, search, #app, footer
-public/css/base.css     tokens, reset, topbar, search, typography
+public/css/base.css     semantic tokens (default Field Codex palette), reset, topbar, search, typography
 public/css/components.css  buttons, panels, cards, tables, armory, inspector, forge, versus
 public/css/pages.css    cover, roster, dossier, tactics, responsive rules
+public/css/themes.css   theme palettes ([data-theme]) and font pairings ([data-fonts])
+public/css/settings.css Customize button + appearance dialog
 public/js/core.js       state + localStorage, data loading, formatting, shared markup
+public/js/settings.js   themes/fonts registry, persistence, cross-tab sync, dialog logic
 public/js/tactics.js    11×11 tactics board renderer + interaction
 public/js/views-troops.js  home, roster, dossier
 public/js/views-armory.js  common/exclusive armory + inspector

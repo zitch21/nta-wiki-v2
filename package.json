@@ -1,7 +1,7 @@
 {
   "name": "nta-wiki-v2",
-  "version": "2.0.0",
-  "description": "NTA Wiki v2 Field Codex: troops, equipment, tactics board, forge bench and versus table for Ninety Thousand Acres.",
+  "version": "2.1.0",
+  "description": "NTA Wiki v2 Field Codex: troops, equipment, tactics board, forge bench, versus table and appearance customization for Ninety Thousand Acres.",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"

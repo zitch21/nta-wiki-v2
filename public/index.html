@@ -7,12 +7,26 @@
   <meta name="description" content="Field codex for Ninety Thousand Acres: Spearman troop dossiers with an 11x11 tactics grid, Common and Exclusive equipment, a five-effect weapon forge, and side-by-side troop comparison.">
   <meta name="theme-color" content="#17100b">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%2317100b'/%3E%3Cpath d='M7 1h2v2h1v2h1v2H9v1H8v6H6V8H5V6H4V4h1V2h1V1h1z' fill='%23f6b71d'/%3E%3Crect x='2' y='14' width='12' height='1' fill='%23c9432a'/%3E%3C/svg%3E">
+  <script>
+    /* Apply saved appearance before first paint so themes/fonts never flash.
+       Keys and values mirror public/js/settings.js (nta2:settings). */
+    (function () {
+      try {
+        var s = JSON.parse(localStorage.getItem('nta2:settings') || '{}') || {};
+        var d = document.documentElement;
+        if (s.theme) d.setAttribute('data-theme', String(s.theme));
+        if (s.fonts) d.setAttribute('data-fonts', String(s.fonts));
+      } catch (e) { /* storage blocked: defaults apply */ }
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;500;600;700&family=Spectral:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/components.css">
   <link rel="stylesheet" href="css/pages.css">
+  <link rel="stylesheet" href="css/themes.css">
+  <link rel="stylesheet" href="css/settings.css">
 </head>
 <body>
   <a class="skip" href="#app">Skip to content</a>
@@ -41,6 +55,13 @@
         <kbd class="search__kbd" aria-hidden="true">/</kbd>
         <div id="results" class="search__results" role="listbox" hidden></div>
       </div>
+
+      <button type="button" class="btn btn--dark btn--sm settings-btn" id="settings-open" aria-label="Customize settings" aria-haspopup="dialog" aria-controls="settings-dialog" title="Customize settings: theme and fonts">
+        <span class="settings-btn__ico" aria-hidden="true">
+          <svg viewBox="0 0 16 16" shape-rendering="crispEdges" fill="currentColor" focusable="false"><rect x="1" y="2" width="14" height="2"/><rect x="4" y="1" width="2" height="4"/><rect x="1" y="7" width="14" height="2"/><rect x="10" y="6" width="2" height="4"/><rect x="1" y="12" width="14" height="2"/><rect x="6" y="11" width="2" height="4"/></svg>
+        </span>
+        <span>Customize<span class="settings-btn__more"> settings</span></span>
+      </button>
     </div>
   </header>
 
@@ -60,10 +81,38 @@
       <dl class="footer__keys">
         <div><dt><kbd>/</kbd></dt><dd>Search</dd></div>
         <div><dt><kbd>Esc</kbd></dt><dd>Close</dd></div>
-        <div><dt>v2.0</dt><dd>Redesign</dd></div>
+        <div><dt>v2.1</dt><dd>Customize</dd></div>
       </dl>
     </div>
   </footer>
+
+  <dialog id="settings-dialog" class="settings" aria-labelledby="settings-title">
+    <div class="settings__head">
+      <div>
+        <span class="kicker">Appearance</span>
+        <h2 id="settings-title">Customize the Codex</h2>
+      </div>
+      <button type="button" class="settings__close" data-settings-close aria-label="Close settings">&#x2715;</button>
+    </div>
+    <div class="settings__body">
+      <p class="settings__lead">Pick a palette and a type pairing. Everything changes instantly and is remembered on this device &mdash; in every tab and on your next visit.</p>
+      <div class="settings__group">
+        <h3 class="kicker settings__label" id="settings-theme-label">Theme</h3>
+        <div class="theme-grid" id="theme-grid" role="radiogroup" aria-labelledby="settings-theme-label"></div>
+      </div>
+      <div class="settings__group">
+        <h3 class="kicker settings__label" id="settings-fonts-label">Typeface</h3>
+        <div class="font-grid" id="font-grid" role="radiogroup" aria-labelledby="settings-fonts-label"></div>
+      </div>
+    </div>
+    <div class="settings__foot">
+      <p class="settings__status" id="settings-status" aria-live="polite"></p>
+      <div class="row-gap settings__actions">
+        <button type="button" class="btn btn--dark btn--sm" id="settings-reset">Restore defaults</button>
+        <button type="button" class="btn btn--sm" data-settings-close>Done</button>
+      </div>
+    </div>
+  </dialog>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 

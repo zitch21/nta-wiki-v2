@@ -7,6 +7,7 @@ import { viewEquipment, initArmory } from './views-armory.js';
 import { viewForge, initForge, applyForgeParams } from './views-forge.js';
 import { viewCompare, initCompare, applyCompareParams } from './views-compare.js';
 import { initTactics } from './tactics.js';
+import { initSettings } from './settings.js';
 
 const app = document.getElementById('app');
 const searchInput = document.getElementById('q');
@@ -207,6 +208,9 @@ document.addEventListener('keydown', (e) => {
 /* ---------- boot ---------- */
 const brandMark = document.getElementById('brand-mark');
 if (brandMark) brandMark.innerHTML = pixelIcon('gate');
+
+/* appearance (theme + fonts): applies before data loads, so no theme flash */
+initSettings();
 
 window.addEventListener('hashchange', () => { closeResults(); route(); });
 

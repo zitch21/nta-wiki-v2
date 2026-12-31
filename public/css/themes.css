@@ -1,0 +1,423 @@
+/* ============================================================
+   themes.css · preset palettes ([data-theme]) and type pairings
+   ([data-fonts]). Defaults live in base.css :root (Field Codex).
+   Each theme overrides the semantic tokens only, so every page,
+   dialog and widget re-skins together.
+   ============================================================ */
+
+/* ------------------------------------------------------------
+   Ivory Ledger · light parchment, ink text, honey-gold accents
+   ------------------------------------------------------------ */
+:root[data-theme="ivory"] {
+  color-scheme: light;
+  --ink: #eadcbe;
+  --ink-2: #f3e9d3;
+  --wood: #fdf8ec;
+  --wood-2: #f3e8d0;
+  --wood-3: #e2d1ad;
+  --line: #b79c66;
+  --line-soft: #d3bf94;
+  --cream: #2a1e14;
+  --muted: #6c583e;
+  --gold: #9a6410;
+  --gold-rgb: 154 100 16;
+  --straw: #7d3f08;
+  --accent-hover: #aa6e0d;
+  --ember: #c2410c;
+  --red: #b3361f;
+  --red-2: #8a2616;
+  --jade: #2f7a5c;
+  --jade-2: #2c6b52;
+  --jade-ink: #e3f5ea;
+  --sky: #2f7890;
+  --on-accent: #fff8e8;
+  --on-accent-soft: #f1e2c4;
+  --on-red: #fff8e8;
+  --shadow: rgba(74, 50, 20, .30);
+  --bevel: #d8c6a0;
+  --bg-1: #f8f0de;
+  --bg-2: #efe2c4;
+  --bg-3: #f5ecd6;
+  --bg-dot: rgba(120, 85, 35, .16);
+  --bg-vignette: rgba(110, 80, 40, .14);
+  --bar-1: #fdf8ec;
+  --bar-2: #f2e5c8;
+  --bar-shadow: rgba(74, 50, 20, .22);
+  --footer-bg: rgba(120, 90, 45, .06);
+  --toast-bg: #2a1e14;
+  --toast-text: #fff8e8;
+  --paper: #fbf4e2;
+  --paper-line: #c2a671;
+  --art-bg: #e6d5b2;
+  --art-bg-2: #efe1c4;
+  --art-well: #e9dab8;
+  --art-muted: #a08858;
+  --faint: #8a7656;
+  --text-soft: #3d2f22;
+  --slot-on: #f0dfb8;
+  --pool-hover: #f6ecd6;
+  --innate-bg: #f7e7c2;
+  --smelt-bg: #dcefe4;
+  --smelt-ink: #f1faf5;
+  --fslot-gold-bg: #fbf0d5;
+  --fslot-gold-line: #c9962a;
+  --fslot-jade-bg: #e6f2ea;
+  --fslot-jade-line: #5fa88a;
+  --cell-shade: rgba(60, 40, 20, .05);
+  --tile: #f4ead2;
+  --tile-alt: #eee0c4;
+  --tile-line: #cdb88c;
+  --tile-ghost: #f3e5c2;
+  --tile-edge: rgb(154 100 16 / .55);
+  --tile-move: rgba(47, 106, 85, .28);
+  --tile-move-hover: rgba(47, 106, 85, .55);
+  --tile-move-line: #3d8a6e;
+  --tile-atk: rgba(190, 55, 35, .26);
+  --tile-atk-hover: rgba(190, 55, 35, .5);
+  --tile-atk-line: #b0533a;
+  --tile-skill: rgba(200, 130, 15, .3);
+  --tile-skill-hover: rgba(200, 130, 15, .55);
+  --tile-skill-line: #b8871f;
+  --tile-path: rgba(200, 130, 15, .14);
+  --tile-path-line: #b08a3c;
+  --tile-mark: #fff8e8;
+}
+
+/* ------------------------------------------------------------
+   Iron Slate · cool blue-steel dark with keep-wood warmth
+   ------------------------------------------------------------ */
+:root[data-theme="slate"] {
+  --ink: #0e151d;
+  --ink-2: #131c26;
+  --wood: #1c2836;
+  --wood-2: #263548;
+  --wood-3: #34475e;
+  --line: #4a6078;
+  --line-soft: #2e3f52;
+  --cream: #eef3f8;
+  --muted: #9db0c4;
+  --gold: #e9b04c;
+  --gold-rgb: 233 176 76;
+  --straw: #ffd98a;
+  --accent-hover: #ffd98a;
+  --ember: #e8703a;
+  --red: #d24a3a;
+  --red-2: #8f2a21;
+  --jade: #62b39a;
+  --jade-2: #2a6353;
+  --jade-ink: #d9f3e6;
+  --sky: #8fc7d8;
+  --on-accent: #0d1218;
+  --on-accent-soft: #22303f;
+  --on-red: #eef3f8;
+  --shadow: #05080c;
+  --bevel: #0b1219;
+  --bg-1: #121b25;
+  --bg-2: #0a1017;
+  --bg-3: #0f1720;
+  --bg-dot: rgba(147, 197, 253, .08);
+  --bg-vignette: rgba(0, 0, 0, .5);
+  --bar-1: #1a2532;
+  --bar-2: #121b25;
+  --bar-shadow: rgba(0, 0, 0, .5);
+  --footer-bg: rgba(5, 8, 12, .55);
+  --toast-bg: #0e151d;
+  --toast-text: #eef3f8;
+  --art-bg: #0f1720;
+  --art-bg-2: #17222f;
+  --art-well: #101923;
+  --art-muted: #5f7891;
+  --faint: #6f8399;
+  --text-soft: #dbe5ef;
+  --slot-on: #2a3a4d;
+  --pool-hover: #2f4257;
+  --innate-bg: #38341f;
+  --smelt-bg: #173229;
+  --smelt-ink: #0a1a14;
+  --fslot-gold-bg: #1e1b12;
+  --fslot-gold-line: #b08a2e;
+  --fslot-jade-bg: #10201a;
+  --fslot-jade-line: #3c7f6a;
+  --cell-shade: rgba(5, 8, 12, .35);
+  --tile: #101923;
+  --tile-alt: #131e2a;
+  --tile-line: #26374a;
+  --tile-ghost: #1b2836;
+  --tile-edge: rgba(255, 217, 138, .5);
+  --tile-move: rgba(42, 120, 105, .5);
+  --tile-move-hover: rgba(98, 179, 154, .75);
+  --tile-move-line: #3c7f6a;
+  --tile-atk: rgba(210, 74, 58, .42);
+  --tile-atk-hover: rgba(232, 112, 58, .7);
+  --tile-atk-line: #8f3a30;
+  --tile-skill: rgba(233, 176, 76, .3);
+  --tile-skill-hover: rgba(233, 176, 76, .62);
+  --tile-skill-line: #8a6f2e;
+  --tile-path: rgba(233, 176, 76, .1);
+  --tile-path-line: #75643a;
+}
+
+/* ------------------------------------------------------------
+   Jade Dispatch · deep forest green with brass accents
+   ------------------------------------------------------------ */
+:root[data-theme="jade"] {
+  --ink: #0b1511;
+  --ink-2: #0f1c17;
+  --wood: #172a22;
+  --wood-2: #1f3a2e;
+  --wood-3: #2b4d3e;
+  --line: #3f6b57;
+  --line-soft: #274437;
+  --cream: #eef6ef;
+  --muted: #9ab8a8;
+  --gold: #e3b955;
+  --gold-rgb: 227 185 85;
+  --straw: #ffe08a;
+  --accent-hover: #ffe08a;
+  --ember: #e2733d;
+  --red: #d0563f;
+  --red-2: #8a2f20;
+  --jade: #7cc4a3;
+  --jade-2: #2c6b55;
+  --jade-ink: #d9f3e6;
+  --sky: #99d1cf;
+  --on-accent: #0b1511;
+  --on-accent-soft: #1c2b22;
+  --on-red: #f4fbf6;
+  --shadow: #040a07;
+  --bevel: #08110d;
+  --bg-1: #102019;
+  --bg-2: #09110e;
+  --bg-3: #0d1814;
+  --bg-dot: rgba(111, 179, 146, .09);
+  --bg-vignette: rgba(0, 0, 0, .45);
+  --bar-1: #16261f;
+  --bar-2: #101d17;
+  --bar-shadow: rgba(0, 0, 0, .45);
+  --footer-bg: rgba(6, 12, 9, .55);
+  --toast-bg: #0b1511;
+  --toast-text: #eef6ef;
+  --art-bg: #0d1a15;
+  --art-bg-2: #12241c;
+  --art-well: #0e1a15;
+  --art-muted: #5d8474;
+  --faint: #6d8f80;
+  --text-soft: #d8eadf;
+  --slot-on: #24443a;
+  --pool-hover: #2a4c3e;
+  --innate-bg: #33371f;
+  --smelt-bg: #1b3a2f;
+  --smelt-ink: #0a1a14;
+  --fslot-gold-bg: #1c2118;
+  --fslot-gold-line: #a68a34;
+  --fslot-jade-bg: #10231b;
+  --fslot-jade-line: #3f8a6e;
+  --cell-shade: rgba(4, 10, 7, .35);
+  --tile: #0e1a15;
+  --tile-alt: #11201a;
+  --tile-line: #22392f;
+  --tile-ghost: #1a2e25;
+  --tile-edge: rgba(255, 224, 138, .5);
+  --tile-move: rgba(58, 138, 108, .5);
+  --tile-move-hover: rgba(124, 196, 163, .75);
+  --tile-move-line: #3f8a6e;
+  --tile-atk: rgba(208, 86, 63, .42);
+  --tile-atk-hover: rgba(226, 115, 61, .7);
+  --tile-atk-line: #8a3a2c;
+  --tile-skill: rgba(227, 185, 85, .3);
+  --tile-skill-hover: rgba(227, 185, 85, .62);
+  --tile-skill-line: #8a7030;
+  --tile-path: rgba(227, 185, 85, .1);
+  --tile-path-line: #74653a;
+}
+
+/* ------------------------------------------------------------
+   Midnight Plum · violet dusk with warm amber accents
+   ------------------------------------------------------------ */
+:root[data-theme="plum"] {
+  --ink: #120e18;
+  --ink-2: #191320;
+  --wood: #251c30;
+  --wood-2: #32263f;
+  --wood-3: #433354;
+  --line: #66517a;
+  --line-soft: #3c2e4b;
+  --cream: #f4edf8;
+  --muted: #b3a0c2;
+  --gold: #f2b95e;
+  --gold-rgb: 242 185 94;
+  --straw: #ffd996;
+  --accent-hover: #ffd996;
+  --ember: #e8724a;
+  --red: #d64b5c;
+  --red-2: #8f2638;
+  --jade: #6fb3a0;
+  --jade-2: #2f6a5d;
+  --jade-ink: #d9f3ea;
+  --sky: #9db9e8;
+  --on-accent: #140f1a;
+  --on-accent-soft: #2c2136;
+  --on-red: #fdf2f4;
+  --shadow: #07050a;
+  --bevel: #0b0810;
+  --bg-1: #191320;
+  --bg-2: #0f0b14;
+  --bg-3: #15101b;
+  --bg-dot: rgba(242, 185, 94, .07);
+  --bg-vignette: rgba(0, 0, 0, .5);
+  --bar-1: #241a2e;
+  --bar-2: #1b1324;
+  --bar-shadow: rgba(0, 0, 0, .5);
+  --footer-bg: rgba(8, 5, 11, .55);
+  --toast-bg: #120e18;
+  --toast-text: #f4edf8;
+  --art-bg: #18121f;
+  --art-bg-2: #1f1729;
+  --art-well: #191320;
+  --art-muted: #7d6a8f;
+  --faint: #8a7799;
+  --text-soft: #e6daec;
+  --slot-on: #3a2c4b;
+  --pool-hover: #3d2e4e;
+  --innate-bg: #3a2c24;
+  --smelt-bg: #1e3330;
+  --smelt-ink: #0b1b18;
+  --fslot-gold-bg: #221a22;
+  --fslot-gold-line: #a98a45;
+  --fslot-jade-bg: #162422;
+  --fslot-jade-line: #478a7c;
+  --cell-shade: rgba(7, 5, 10, .35);
+  --tile: #130f19;
+  --tile-alt: #17121f;
+  --tile-line: #2c2238;
+  --tile-ghost: #211a2b;
+  --tile-edge: rgba(255, 217, 150, .5);
+  --tile-move: rgba(47, 106, 93, .5);
+  --tile-move-hover: rgba(111, 179, 160, .75);
+  --tile-move-line: #478a7c;
+  --tile-atk: rgba(214, 75, 92, .42);
+  --tile-atk-hover: rgba(232, 114, 74, .7);
+  --tile-atk-line: #8f3a4a;
+  --tile-skill: rgba(242, 185, 94, .3);
+  --tile-skill-hover: rgba(242, 185, 94, .6);
+  --tile-skill-line: #8f6f3a;
+  --tile-path: rgba(242, 185, 94, .1);
+  --tile-path-line: #7a6340;
+}
+
+/* ------------------------------------------------------------
+   Sea Fog · light mist with teal accents
+   ------------------------------------------------------------ */
+:root[data-theme="mist"] {
+  color-scheme: light;
+  --ink: #dfe9ed;
+  --ink-2: #eaf1f3;
+  --wood: #ffffff;
+  --wood-2: #eef3f5;
+  --wood-3: #d8e2e7;
+  --line: #9db2bd;
+  --line-soft: #c5d4db;
+  --cream: #1e2a30;
+  --muted: #53686f;
+  --gold: #0f6f7a;
+  --gold-rgb: 15 111 122;
+  --straw: #0b5a63;
+  --accent-hover: #0d7b87;
+  --ember: #c2542a;
+  --red: #b83a33;
+  --red-2: #82261f;
+  --jade: #2f7a5f;
+  --jade-2: #236b54;
+  --jade-ink: #e3f5ea;
+  --sky: #2f7d99;
+  --on-accent: #f4fbfb;
+  --on-accent-soft: #d5eef0;
+  --on-red: #f6fbfc;
+  --shadow: rgba(30, 50, 60, .26);
+  --bevel: #c9d7dd;
+  --bg-1: #eef2f4;
+  --bg-2: #e3eaee;
+  --bg-3: #edf1f3;
+  --bg-dot: rgba(40, 75, 95, .14);
+  --bg-vignette: rgba(40, 60, 75, .12);
+  --bar-1: #fbfdfd;
+  --bar-2: #e9f0f2;
+  --bar-shadow: rgba(30, 50, 60, .2);
+  --footer-bg: rgba(30, 60, 75, .06);
+  --toast-bg: #1e2a30;
+  --toast-text: #f4fbfb;
+  --paper: #fbf5e6;
+  --paper-line: #c2a671;
+  --art-bg: #d3e0e6;
+  --art-bg-2: #dfe8ec;
+  --art-well: #dde7eb;
+  --art-muted: #8aa1ab;
+  --faint: #7b9199;
+  --text-soft: #2c3b42;
+  --slot-on: #d5e6ea;
+  --pool-hover: #e6eff2;
+  --innate-bg: #f6ecd2;
+  --smelt-bg: #d9efe6;
+  --smelt-ink: #f1faf6;
+  --fslot-gold-bg: #f7f1df;
+  --fslot-gold-line: #c59a3a;
+  --fslot-jade-bg: #e3f2ec;
+  --fslot-jade-line: #6fb39c;
+  --cell-shade: rgba(30, 50, 60, .05);
+  --tile: #f2f7f8;
+  --tile-alt: #e9f1f4;
+  --tile-line: #c2d2d9;
+  --tile-ghost: #eef6f7;
+  --tile-edge: rgb(15 111 122 / .5);
+  --tile-move: rgba(31, 110, 90, .26);
+  --tile-move-hover: rgba(31, 110, 90, .5);
+  --tile-move-line: #3f8f7b;
+  --tile-atk: rgba(180, 55, 45, .24);
+  --tile-atk-hover: rgba(180, 55, 45, .5);
+  --tile-atk-line: #b05a50;
+  --tile-skill: rgba(190, 135, 30, .3);
+  --tile-skill-hover: rgba(190, 135, 30, .55);
+  --tile-skill-line: #b08a35;
+  --tile-path: rgba(190, 135, 30, .14);
+  --tile-path-line: #b89a56;
+  --tile-mark: #ffffff;
+}
+
+/* Light themes: soften the big cover drop-shadow and the paper sheet edge */
+:root[data-theme="ivory"] .cover__title em,
+:root[data-theme="mist"] .cover__title em { text-shadow: 4px 4px 0 rgb(var(--red-rgb, 179 54 31) / .55); }
+:root[data-theme="ivory"] { --red-rgb: 179 54 31; }
+:root[data-theme="mist"] { --red-rgb: 184 58 51; }
+
+/* ------------------------------------------------------------
+   Type pairings. Stacks mirror FONTS in js/settings.js.
+   ------------------------------------------------------------ */
+:root[data-fonts="editorial"] {
+  --display: "Playfair Display", Georgia, "Times New Roman", serif;
+  --body: "Lora", Georgia, "Times New Roman", serif;
+}
+:root[data-fonts="humanist"] {
+  --display: "Oswald", "Arial Narrow", "Segoe UI", sans-serif;
+  --body: "Inter", "Segoe UI", system-ui, sans-serif;
+}
+:root[data-fonts="terminal"] {
+  --display: "Courier Prime", ui-monospace, Consolas, monospace;
+  --body: "Courier Prime", ui-monospace, Consolas, monospace;
+  --mono: "Courier Prime", ui-monospace, Consolas, monospace;
+}
+:root[data-fonts="classic"] {
+  --display: "Cinzel", Georgia, "Times New Roman", serif;
+  --body: "EB Garamond", Georgia, "Times New Roman", serif;
+}
+:root[data-fonts="rounded"] {
+  --display: "Fredoka", "Trebuchet MS", system-ui, sans-serif;
+  --body: "Nunito Sans", "Segoe UI", system-ui, sans-serif;
+}
+
+/* A few pairings need slightly calmer letterforms in the smallest labels */
+:root[data-fonts="humanist"] .brand__name,
+:root[data-fonts="humanist"] .cover__title,
+:root[data-fonts="humanist"] .page-head h1 { letter-spacing: .01em; }
+:root[data-fonts="classic"] .brand__sub,
+:root[data-fonts="classic"] .nav a i { letter-spacing: .1em; }
+:root[data-fonts="terminal"] .cover__title { letter-spacing: -.01em; }
