@@ -1,13 +1,14 @@
 /* app.js · router, global events, search, boot */
 import {
   db, state, loadData, esc, pixelIcon, findTroop, allCommon, allExclusive, persistFavorites, toast
-} from './core.js?v=3.0.9';
-import { viewHome, viewTroops, viewTroop, troopTable, viewMissing } from './views-troops.js?v=3.0.9';
-import { viewEquipment, initArmory } from './views-armory.js?v=3.0.9';
-import { viewForge, initForge, applyForgeParams } from './views-forge.js?v=3.0.9';
-import { viewCompare, initCompare, applyCompareParams } from './views-compare.js?v=3.0.9';
-import { initTactics } from './tactics.js?v=3.0.9';
-import { initSettings } from './settings.js?v=3.0.9';
+} from './core.js?v=3.0.10';
+import { viewHome, viewTroops, viewTroop, troopTable, viewMissing } from './views-troops.js?v=3.0.10';
+import { viewEquipment, initArmory } from './views-armory.js?v=3.0.10';
+import { viewForge, initForge, applyForgeParams } from './views-forge.js?v=3.0.10';
+import { viewCompare, initCompare, applyCompareParams } from './views-compare.js?v=3.0.10';
+import { viewArena, initArena } from './views-arena.js?v=3.0.10';
+import { initTactics } from './tactics.js?v=3.0.10';
+import { initSettings } from './settings.js?v=3.0.10';
 
 const app = document.getElementById('app');
 const searchInput = document.getElementById('q');
@@ -54,6 +55,10 @@ function route() {
     applyCompareParams(params);
     html = viewCompare();
     init = () => initCompare(app);
+  } else if (section === 'arena') {
+    nav = 'compare';
+    html = viewArena();
+    init = () => initArena(app);
   } else {
     html = viewMissing('That page does not exist in the codex.', '#/', 'Back to the cover');
   }
@@ -151,6 +156,7 @@ function buildIndex() {
   const desks = [
     { group: 'Desks', title: 'Forge Bench', sub: 'Build a five-effect Exclusive loadout', href: '#/forge', hay: 'forge roll smelt loadout exclusive weapon build craft' },
     { group: 'Desks', title: 'Versus table', sub: 'Compare two or three troops', href: '#/compare', hay: 'compare versus side by side matchup' },
+    { group: 'Desks', title: 'Battle Arena', sub: 'Fight it out on the 11\u00d711 field', href: '#/arena', hay: 'arena battle simulate fight field deadlock flag simulation' },
     { group: 'Desks', title: 'The muster', sub: 'All 24 troop dossiers', href: '#/troops', hay: 'troops roster spearman bowman shieldman cavalry list' }
   ];
   return [...desks, ...troops, ...common, ...exclusive];

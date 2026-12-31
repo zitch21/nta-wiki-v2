@@ -5,8 +5,8 @@
    maximum damage, 1v1 burst, solo survivability and crowd survivability —
    then writes a verdict, per-effect reads, warnings and next-pick advice. */
 
-import { db, esc, bar, allCommon, findExclusive } from './core.js?v=3.0.9';
-import { POTENTIAL, potState, potUsed, seasonTotals } from './potential.js?v=3.0.9';
+import { db, esc, bar, allCommon, findExclusive } from './core.js?v=3.0.10';
+import { POTENTIAL, potState, potUsed, seasonTotals } from './potential.js?v=3.0.10';
 
 /* ------------------------------------------------------------
    The rulebook.

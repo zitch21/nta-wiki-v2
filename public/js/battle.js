@@ -5,8 +5,9 @@
    single target, ally effects sit idle, and engagement distance is the
    attacker's reach. */
 
-import { db, findTroop, findExclusive, allCommon } from './core.js?v=3.0.9';
-import { potState, seasonTotals } from './potential.js?v=3.0.9';
+import { db, state, esc, findTroop, findExclusive, allCommon } from './core.js?v=3.0.10';
+import { potState, seasonTotals } from './potential.js?v=3.0.10';
+import { effectCategory } from './advisor.js?v=3.0.10';
 
 /* ---------- helpers ---------- */
 const rng = Math.random;
@@ -640,4 +641,97 @@ export function simulateBattle(setupA, setupB) {
     : `${w.name} wins after ${round} rounds — ${R(w.hp)}/${R(w.hpMax)} HP (${R(w.hp / w.hpMax * 100)}%) left. Total damage: ${a.name} ${R(a.dmgDealt)} · ${b.name} ${R(b.dmgDealt)}.`);
 
   return { a: vis(a), b: vis(b), setupA: a, setupB: b, events: ev, winner, rounds: round, dmgA: R(a.dmgDealt), dmgB: R(b.dmgDealt) };
+}
+
+/* ------------------------------------------------------------
+   Shared setup UI — used by the Versus quick-sim dialog and
+   the full Arena view, so both stay in sync.
+   ------------------------------------------------------------ */
+export function battleDefaults() {
+  return {
+    a: { troop: state.compare[0] || (db.troops.troops[0] && db.troops.troops[0].id), exclusive: '', effects: ['', '', '', ''], stacks: 0 },
+    b: { troop: state.compare[1] || (db.troops.troops[1] && db.troops.troops[1].id), exclusive: '', effects: ['', '', '', ''], stacks: 0 }
+  };
+}
+
+export function battleTroopOptions(sel) {
+  const groups = [...new Set(db.troops.troops.map((t) => t.cls))];
+  return groups.map((cls) => `<optgroup label="${esc(cls)}">${db.troops.troops.filter((t) => t.cls === cls).map((t) =>
+    `<option value="${t.id}"${sel === t.id ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</optgroup>`).join('');
+}
+
+export function battleExclusiveOptions(side) {
+  const t = findTroop(side.troop);
+  const arms = db.equip.exclusive.flatMap((g) => g.items).filter((x) => t && x.cls === t.name);
+  return `<option value="">\u2014 No Exclusive \u2014</option>` + arms.map((x) =>
+    `<option value="${esc(x.name)}"${side.exclusive === x.name ? ' selected' : ''}>${esc(x.name)} \u00b7 ${esc(x.fxName)}</option>`).join('');
+}
+
+export function battleEffectOptions(side, slot) {
+  const taken = side.effects.filter((_, i) => i !== slot);
+  const list = allCommon();
+  const groups = [['dmg', 'For damage'], ['sur', 'For survival']].map(([cat, label]) =>
+    `<optgroup label="${label}">${list.filter((it) => effectCategory(it.name) === cat).map((it) =>
+      `<option value="${esc(it.name)}"${side.effects[slot] === it.name ? ' selected' : ''}${taken.includes(it.name) ? ' disabled' : ''}>${esc(it.name)} \u00b7 Lv.${it.lv}</option>`).join('')}</optgroup>`).join('');
+  return `<option value="">\u2014 Empty \u2014</option>${groups}`;
+}
+
+export function battleSideHtml(key, bt) {
+  const side = bt[key];
+  const t = findTroop(side.troop);
+  const f = buildFighter({ ...side, side: key });
+  const labels = side.exclusive ? ['Innate 1', 'Innate 2', 'Smelted 1', 'Smelted 2'] : ['Common 1', 'Common 2', 'Common 3', 'Common 4'];
+  const stacksRow = t && t.name === 'Sword&Shield Soldier' ? `
+      <label class="bt__stacks"><span>Trainee Warrior stacks</span>
+        <input type="number" min="0" max="100" step="10" value="${side.stacks || 0}" data-bt="${key}:stacks">
+        <small>+0.5 ATK / +5 HP each</small>
+      </label>` : '';
+  const idle = side.effects.filter((n) => n && IDLE_1V1[n]);
+  return `<section class="bt__side bt__side--${key}">
+      <label class="sr-only" for="bt-troop-${key}">Fighter ${key === 'a' ? 'A' : 'B'} troop</label>
+      <select class="select" id="bt-troop-${key}" data-bt="${key}:troop">${battleTroopOptions(side.troop)}</select>
+      <label class="sr-only" for="bt-ex-${key}">Exclusive arm</label>
+      <select class="select" id="bt-ex-${key}" data-bt="${key}:exclusive">${battleExclusiveOptions(side)}</select>
+      <div class="bt__fx">
+        ${labels.map((lb, i) => `
+          <label><span>${lb}</span>
+            <select class="select" data-bt="${key}:fx:${i}">${battleEffectOptions(side, i)}</select>
+          </label>`).join('')}
+      </div>
+      ${stacksRow}
+      <p class="bt__stats">${f ? `<b>${esc(f.name)}</b> \u00b7 HP <b>${R(f.hpMax)}</b> \u00b7 ATK <b>${R(f.atkCur)}</b>${f.atkRoll ? ` (rolls ${f.atkRoll[0]}\u2013${f.atkRoll[1]})` : ''} \u00b7 Rage <b>${f.rageMax ? f.rageStart + '/' + f.rageMax : 'none'}</b> \u00b7 reach <b>${f.reach}</b>${f.exclusive ? ` \u00b7 <span class="tag tag--ghost">${esc(f.exclusive.fxName)}</span>` : ''}` : 'Pick a troop.'}</p>
+      ${idle.length ? `<p class="bt__idle">Idle in 1v1: ${idle.map(esc).join(', ')}</p>` : ''}
+    </section>`;
+}
+
+export function battleSetupHtml(bt) {
+  return `<div class="bt__grid">
+      ${battleSideHtml('a', bt)}
+      <div class="bt__vs" aria-hidden="true">VS</div>
+      ${battleSideHtml('b', bt)}
+    </div>
+    <div class="bt__runrow">
+      <button type="button" class="btn" data-bt-run>\u2694 Simulate battle</button>
+      <span class="muted small">Lv.6 stats, rage bars and actives \u00b7 investment items read your armory calculator settings</span>
+    </div>`;
+}
+
+/* applies a setup change from a [data-bt] element; mutates bt */
+export function applyBattleChange(bt, el) {
+  const [key, prop, idx] = el.dataset.bt.split(':');
+  const side = bt[key];
+  if (!side) return;
+  if (prop === 'troop') {
+    side.troop = el.value;
+    const t = findTroop(side.troop);
+    const arms = db.equip.exclusive.flatMap((g) => g.items).filter((x) => t && x.cls === t.name);
+    if (!arms.some((x) => x.name === side.exclusive)) side.exclusive = '';
+    side.stacks = 0;
+  } else if (prop === 'exclusive') {
+    side.exclusive = el.value;
+  } else if (prop === 'fx') {
+    side.effects[Number(idx)] = el.value;
+  } else if (prop === 'stacks') {
+    side.stacks = Math.max(0, Math.min(100, Number(el.value) || 0));
+  }
 }

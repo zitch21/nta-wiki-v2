@@ -443,7 +443,62 @@ body.builds-open { overflow: hidden; }
   .build__head small { flex-basis: 100%; margin-left: 0; }
 }
 
-/* ---------- battle simulation ---------- */
+/* ---------- battle arena view ---------- */
+.arena__stage { display: grid; grid-template-columns: auto minmax(240px, 1fr); gap: 20px; align-items: start; }
+.arena__boardwrap { position: relative; background: var(--ink); border: 2px solid var(--line); padding: 10px; box-shadow: var(--hard-sm, 4px 4px 0 var(--shadow)); max-width: 100%; overflow-x: auto; }
+.arena__board { display: grid; grid-template-columns: repeat(11, 44px); grid-template-rows: repeat(11, 44px); gap: 2px; }
+.arena__board .tile { padding: 0; }
+.arena__board .tile.ar-flag { color: var(--red); font: 700 1.15rem/1 var(--cjk, serif); display: grid; place-items: center; box-shadow: inset 0 0 0 2px var(--red); z-index: 1; }
+.arena__fx { position: absolute; left: 10px; top: 10px; width: 504px; height: 504px; pointer-events: none; }
+.tok { position: absolute; width: 44px; height: 44px; z-index: 4; transition: transform .32s ease; }
+.tok .pic { display: block; width: 44px; height: 44px; position: relative; }
+.tok .pic .pic__ph { position: absolute; inset: 6px; }
+.tok .pic img { position: absolute; inset: 3px; width: 38px; height: 38px; object-fit: contain; image-rendering: pixelated; }
+.tok--a .pic img { filter: drop-shadow(1px 1px 0 var(--red-2)); }
+.tok--b .pic img { filter: drop-shadow(1px 1px 0 var(--jade-2)); }
+.tok__hp { position: absolute; left: 2px; right: 2px; bottom: 0; height: 5px; background: var(--ink); border: 1px solid var(--shadow); }
+.tok__hp i { display: block; height: 100%; background: var(--straw); transition: width .35s; }
+.tok--b .tok__hp i { background: var(--jade); }
+.tok__rage { position: absolute; left: 2px; right: 2px; bottom: 7px; height: 3px; background: var(--ink); }
+.tok__rage i { display: block; height: 100%; background: var(--gold); transition: width .35s; }
+/* floating statuses */
+.tok__st { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); display: flex; gap: 3px; margin-bottom: 3px; white-space: nowrap; z-index: 6; }
+.tok__st .tag { font-size: .5rem; padding: 2px 4px 1px; animation: tokfloat 2.6s ease-in-out infinite; }
+.tok__st .tag:nth-child(2) { animation-delay: .35s; }
+.tok__st .tag:nth-child(3) { animation-delay: .7s; }
+.tok__st .tag:nth-child(4) { animation-delay: 1.05s; }
+.tok__st .tag:nth-child(5) { animation-delay: 1.4s; }
+@keyframes tokfloat { 50% { transform: translateY(-3px); } }
+/* strike lines + impact flashes */
+.strike { position: absolute; height: 3px; margin-top: -1.5px; background: var(--straw); transform-origin: 0 50%; z-index: 5; animation: strikefade .5s steps(4) forwards; }
+.strike--skill { background: var(--gold); height: 4px; margin-top: -2px; box-shadow: 2px 2px 0 var(--red-2); }
+@keyframes strikefade { to { opacity: 0; } }
+.arena__board .tile.tile--impact { animation: arimpact .55s steps(2) 1; }
+@keyframes arimpact { 0% { background: var(--red); box-shadow: inset 0 0 0 3px var(--red-2); } }
+.arena__board .tile.tile--cast { animation: arcast .55s 1; }
+@keyframes arcast { 0% { box-shadow: inset 0 0 0 3px var(--gold); } }
+/* side column */
+.arena__side { display: grid; gap: 12px; min-width: 0; align-content: start; }
+.arena__round { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.arena__round b { font: 700 2rem var(--display); color: var(--gold); text-shadow: 2px 2px 0 var(--red-2); }
+.arena__round small { font: 600 .58rem var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.ar-card { padding: 10px 12px; background: var(--ink-2); border: 2px solid var(--line); display: grid; gap: 5px; }
+.ar-card--a { border-color: var(--red-2); box-shadow: inset 3px 0 0 var(--red); }
+.ar-card--b { border-color: var(--jade-2); box-shadow: inset -3px 0 0 var(--jade); }
+.ar-card b { font: 700 1rem var(--display); color: var(--cream); }
+.ar-card--a b { color: var(--ember); }
+.ar-card--b b { color: var(--jade); }
+.ar-card small { font: 600 .62rem var(--mono); color: var(--muted); }
+.ar-card__bar { height: 9px; background: var(--ink); border: 1px solid var(--line); }
+.ar-card__bar i { display: block; height: 100%; background: repeating-linear-gradient(90deg, var(--straw) 0 6px, transparent 6px 8px); transition: width .35s steps(4); }
+.ar-card--b .ar-card__bar i { background: repeating-linear-gradient(90deg, var(--jade) 0 6px, transparent 6px 8px); }
+.ar-card__bar--rage { height: 5px; }
+.ar-card__bar--rage i { background: var(--gold); }
+#arena-page .bt-log { margin-top: 16px; max-height: 360px; }
+
+@media (max-width: 900px) {
+  .arena__stage { grid-template-columns: 1fr; }
+}
 .battle {
   width: min(920px, calc(100vw - 24px));
   max-height: min(90vh, 940px);
