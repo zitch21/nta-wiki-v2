@@ -5,7 +5,8 @@
    maximum damage, 1v1 burst, solo survivability and crowd survivability —
    then writes a verdict, per-effect reads, warnings and next-pick advice. */
 
-import { db, esc, bar, allCommon, findExclusive } from './core.js?v=2.5.0';
+import { db, esc, bar, allCommon, findExclusive } from './core.js?v=2.6.0';
+import { POTENTIAL, potState, potUsed, seasonTotals } from './potential.js?v=2.6.0';
 
 /* ------------------------------------------------------------
    The rulebook.
@@ -33,8 +34,8 @@ const COMMON_META = {
   'Leech Sword': { a: { he: 2.8, dm: .4 }, t: ['sustain'], r: 'Leeches [10-50]% of damage dealt; overflow above your limit becomes shield.' },
   'Circle Blade': { a: { he: 2.2, dm: 1 }, t: ['sustain'], r: 'Leech ramps as you take hits, and the +30% hit when it peaks rewards trading.' },
   'Obsidian Armor': { a: { d1: 2.6, dN: 2.6 }, t: ['tempo armor'], q: true, r: '[40-80]% damage reduction for the first 5 rounds, then +50% taken for the rest \u2014 win fast.' },
-  'Radiant Plate Armor': { a: { d1: 3, dN: 2.6 }, t: ['needs 50 recasts'], q: true, r: 'Empty as forged \u2014 but 50 smithy recasts become up to +50% Max HP or +50% DMG Reduction. Graded at full potential; a fresh plate earns nothing until the smithy is paid.' },
-  'Thousand Tempered Blade': { a: { dm: 2.8, he: 1.2 }, t: ['needs 50 recasts'], q: true, r: 'Empty as forged \u2014 50 recasts become up to +50% ATK or +50% Leech. Graded at full potential on the ATK path; a fresh blade starts at zero.' },
+  'Radiant Plate Armor': { a: {}, t: ['needs 50 recasts'], q: true, r: 'Empty as forged \u2014 each smithy recast adds +1% to Max HP or DMG Reduction, up to 50. The smithy, not the battle, decides what this plate becomes.' },
+  'Thousand Tempered Blade': { a: {}, t: ['needs 50 recasts'], q: true, r: 'Empty as forged \u2014 each recast adds +1% to ATK or Leech, up to 50. A long-term project that grows all campaign long.' },
 
   'Darts': { a: { dm: 2.8, bu: 1 }, t: ['true dmg'], r: '[20-50]% of your damage becomes true damage \u2014 cuts straight through armor and shields.' },
   'Rattan Shield': { a: { d1: 3.2, dN: 1.4 }, t: ['cover', 'ranged only'], r: 'Ranged damage \u2212[30-60]%, halved below half HP \u2014 melee still stings you.' },
@@ -59,7 +60,7 @@ const COMMON_META = {
 
   'Dodge Boots': { a: { d1: 3.4, dN: 2.8 }, t: ['dodge'], r: 'A [10-35]% chance to dodge everything \u2014 unreliable, but it rolls every single hit.' },
   'Flying Guillotine': { a: { bu: 3, dm: 1.4, ao: .4 }, t: ['executioner'], r: 'Slays targets under [5-20]% HP and stacks ATK forever \u2014 snowballs through weak lines.' },
-  'Time Flag': { a: {}, t: ['seasonal'], q: true, r: 'Randomly grants one of two routes \u2014 +(3+level)\u00d710 HP or +(3+level) ATK per season, compounding across all four seasons. Worthless inside a single battle; enormous across a whole campaign.' },
+  'Time Flag': { a: {}, t: ['seasonal'], q: true, r: 'One of two routes is granted at random when the flag is crafted \u2014 +(3+level)\u00d710 HP or +(3+level) ATK per season, across the four seasons. Worthless inside a single battle; enormous across a campaign.' },
   'Hourglass': { a: { ut: 2.8, bu: .8, dm: .6 }, t: ['tempo'], r: 'A [5-25]% chance to act 2 rounds \u2014 an extra action multiplies every other effect on this bench.' },
   'Blinding Pendant': { a: { d1: 1.4, dN: 1.4, ut: .8 }, t: ['control'], r: 'True damage taken may stun the attacker for a round \u2014 chip and true-damage meta hates you.' },
   'Darksteel Staff': { a: { dm: 1.8, bu: 1.4, he: 1 }, t: ['skirmish'], r: 'First hit on each new target: +([10-25]% max HP) true damage and a shield worth 40% of it.' }
@@ -412,6 +413,29 @@ const AXES = [
 ];
 const KEYS = ['dm', 'bu', 'ao', 'd1', 'dN', 'he', 'ut'];
 
+/* investment items are graded from the stats you set on their forge slot /
+   the armory calculator (potential.js), not from a fixed assumption */
+function effectMeta(name) {
+  const meta = COMMON_META[name];
+  if (!meta) return { a: {}, r: 'No notes on file for this effect.', t: [], q: false };
+  const def = POTENTIAL[name];
+  const st = def ? potState[name] : null;
+  if (!def || !st) return meta;
+  if (def.seasonal) {
+    const s = seasonTotals(name);
+    return { ...meta, a: {}, r: `${meta.r} Your flag: Lv.${s.level} after ${s.seasons} season${s.seasons === 1 ? '' : 's'} \u2014 +${s.hp} HP or +${s.atk} ATK so far.` };
+  }
+  const a = {};
+  def.parts.forEach((p) => {
+    const per = def.axes[p.key] || {};
+    KEYS.forEach((k) => { a[k] = (a[k] || 0) + (st[p.key] || 0) * (per[k] || 0); });
+  });
+  const used = potUsed(name);
+  const detail = def.parts.map((p) => `+${st[p.key] || 0}% ${p.label}`).join(' \u00b7 ');
+  const status = used >= def.cap ? 'full potential' : used === 0 ? 'empty as forged' : `${used}/${def.cap} recasts paid`;
+  return { ...meta, a, r: `${meta.r} Your piece: ${detail} \u2014 ${status}.` };
+}
+
 function gradeOf(n) {
   if (n >= 8) return ['S', 's'];
   if (n >= 6) return ['A', 'a'];
@@ -442,7 +466,7 @@ export function scoreBuild(f) {
   const sum = { dm: 0, bu: 0, ao: 0, d1: 0, dN: 0, he: 0, ut: 0 };
   const add = (meta) => { if (meta) KEYS.forEach((k) => { sum[k] += meta.a[k] || 0; }); };
   add(w ? WEAPON_META[w.name] : null);
-  picks.forEach((p) => add(COMMON_META[p.name]));
+  picks.forEach((p) => add(effectMeta(p.name)));
   return {
     w, picks, sum,
     disp: {
@@ -521,8 +545,14 @@ function tipsOf(s) {
   if (names.filter((n) => (COMMON_META[n] || {}).a && (COMMON_META[n].a.he || 0) >= 1.5).length >= 3 && disp.dm + disp.bu < 8) {
     push(4, false, 'Three healing sources \u2014 you will out-last nearly anything, but the offense is thin for it.');
   }
-  if ((has('Radiant Plate Armor') || has('Thousand Tempered Blade'))) push(5, false, 'Recast pieces are graded at their full 50-recast potential \u2014 a fresh Radiant or Tempered starts near empty and must be paid for all campaign long.');
-  if (has('Time Flag')) push(5, false, 'The Time Flag does nothing inside a battle \u2014 its +(3+level)\u00d710 HP or +(3+level) ATK per season only lands across the four seasons. Grade it by the campaign, not the fight.');
+  for (const n of ['Radiant Plate Armor', 'Thousand Tempered Blade']) {
+    if (!has(n)) continue;
+    const used = potUsed(n);
+    push(5, false, used >= POTENTIAL[n].cap
+      ? `${n} is at full potential \u2014 graded accordingly.`
+      : `${n} has ${used}/${POTENTIAL[n].cap} recasts paid \u2014 graded for what it is now, not its ceiling. Edit its stats right on the slot.`);
+  }
+  if (has('Time Flag')) push(5, false, 'The Time Flag does nothing inside a battle \u2014 its +(3+level)\u00d710 HP or +(3+level) ATK per season only lands across the four seasons. Edit its level and seasons on the slot; grade it by the campaign, not the fight.');
   if (has('Army Flag')) push(5, false, 'The Flag only plants when you die \u2014 it strengthens the army, not this unit.');
   if (has('Time Flag')) push(6, false, 'Time Flag pays out season by season on the strategic map, not inside battles.');
   if (has('Hourglass')) push(5, false, 'Every extra round from the Hourglass multiplies your damage, your actives and your healing alike.');
@@ -560,7 +590,7 @@ function recruitsOf(f, s) {
   const weakest = AXES.reduce((lo, [k]) => (s.disp[k] < s.disp[lo] ? k : lo), 'dm');
   const balanced = AXES.every(([k]) => s.disp[k] >= 6);
   const scored = cands.map((it) => {
-    const meta = COMMON_META[it.name] || { a: {} };
+    const meta = effectMeta(it.name);
     const d = deltas(meta);
     const aim = balanced ? power(meta) : d[weakest] * 2 + power(meta) * 0.3;
     const top = Object.entries(d).sort((x, y) => y[1] - x[1])[0];
@@ -582,7 +612,7 @@ function pickGrade(n) {
 
 function pickGrades(picks) {
   return picks.map((p) => {
-    const d = deltas(COMMON_META[p.name]);
+    const d = deltas(effectMeta(p.name));
     const top = Object.entries(d).sort((x, y) => y[1] - x[1])[0][1];
     const [letter, cls] = pickGrade(Math.max(0, top));
     return { name: p.name, letter, cls };
@@ -649,7 +679,7 @@ export function advisorHtml(f) {
   const reads = s.picks.length ? `
     <ul class="advisor__reads">
       ${grades.map((g) => {
-        const meta = COMMON_META[g.name] || {};
+        const meta = effectMeta(g.name);
         return `<li><b>${esc(g.name)} <span class="axis__grade axis__grade--${g.cls}" title="Contribution grade in this build">${g.letter}</span></b>${esc(meta.r || 'No notes on file for this effect.')}</li>`;
       }).join('')}
     </ul>` : '';

@@ -1,7 +1,8 @@
 /* views-armory.js · Common and Exclusive equipment */
 import {
   db, state, esc, cap, fileSlug, fmt, allCommon, allExclusive, findTroop, itemPic
-} from './core.js?v=2.5.0';
+} from './core.js?v=2.6.0';
+import { POTENTIAL, potState, bumpPot, savePotential } from './potential.js?v=2.6.0';
 
 const currentKind = (page) => (page ? page.dataset.kind : 'common');
 
@@ -20,52 +21,8 @@ function effectHtml(it) {
 const subline = (it) => (it.cls ? `For ${it.cls}` : `${it.group} \u00b7 ${it.kind === 'hybrid' ? 'Hybrid' : it.kind === 'weapon' ? 'Weapon' : 'Armor'}`);
 
 /* ---------- investment items: recast & season potential ----------
-   Radiant Plate Armor and Thousand Tempered Blade are empty as forged
-   and grow by +1% per smithy recast (max 50); Time Flag compounds every
-   season. The codex text shows the rule — this calculator shows the
-   ceiling the rule is buying. */
-const POTENTIAL = {
-  'Radiant Plate Armor': {
-    parts: [
-      { key: 'hp', label: 'Max HP', unit: '%' },
-      { key: 'dr', label: 'DMG Reduction', unit: '%' }
-    ],
-    cap: 50,
-    note: 'Each recast adds +1% to one of the two, up to 50 \u2014 split freely. The smithy, not the battle, decides what this piece becomes.'
-  },
-  'Thousand Tempered Blade': {
-    parts: [
-      { key: 'atk', label: 'ATK', unit: '%' },
-      { key: 'leech', label: 'Leech', unit: '%' }
-    ],
-    cap: 50,
-    note: 'Each recast adds +1% to one of the two, up to 50 \u2014 a fresh blade starts at zero and grows all campaign long.'
-  },
-  'Time Flag': {
-    seasonal: true,
-    note: 'One of the two routes is granted at random when the flag is crafted \u2014 the flag decides, not you. It then compounds across the four seasons of the campaign, and does nothing inside a single battle.'
-  }
-};
-const POT_BOUNDS = { level: [1, 6], seasons: [1, 4] };
-const potState = {
-  'Radiant Plate Armor': { hp: 50, dr: 0 },
-  'Thousand Tempered Blade': { atk: 50, leech: 0 },
-  'Time Flag': { level: 6, seasons: 4 }
-};
-
-function bumpPot(name, key, delta) {
-  const st = potState[name];
-  const def = POTENTIAL[name];
-  if (!st || !def) return;
-  const bounds = POT_BOUNDS[key] || [0, def.cap || 50];
-  st[key] = Math.max(bounds[0], Math.min(bounds[1], (st[key] || 0) + delta));
-  /* recast splits share one budget of 50 */
-  if (def.parts) {
-    const sum = def.parts.reduce((s, p) => s + (st[p.key] || 0), 0);
-    if (sum > def.cap) st[key] -= sum - def.cap;
-  }
-}
-
+   The state lives in potential.js so the armory calculator and the
+   Forge slot editors stay in sync and persist on this device. */
 function potentialHtml(name) {
   const def = POTENTIAL[name];
   const st = potState[name];
@@ -269,10 +226,12 @@ export function initArmory(root) {
     } else if (d.poteven !== undefined) {
       const def = POTENTIAL[d.poteven];
       def.parts.forEach((p) => { potState[d.poteven][p.key] = Math.round(def.cap / def.parts.length); });
+      savePotential();
       repaintPotential(page, d.poteven);
     } else if (d.potmax !== undefined) {
       const [name, key] = d.potmax.split(':');
       POTENTIAL[name].parts.forEach((p) => { potState[name][p.key] = p.key === key ? POTENTIAL[name].cap : 0; });
+      savePotential();
       repaintPotential(page, name);
     } else if (d.level !== undefined) {
       state.commonLevel = d.level;

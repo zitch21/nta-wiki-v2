@@ -2,8 +2,9 @@
 import {
   db, state, esc, cap, fmt, allCommon, allExclusive, findExclusive, itemPic, toast,
   persistLoadouts
-} from './core.js?v=2.5.0';
-import { advisorHtml, effectTagChips, weaponRead, roadFor, buildsHtml, presetFor } from './advisor.js?v=2.5.0';
+} from './core.js?v=2.6.0';
+import { advisorHtml, effectTagChips, weaponRead, roadFor, buildsHtml, presetFor } from './advisor.js?v=2.6.0';
+import { POTENTIAL, potState, bumpPot, potUsed, seasonTotals } from './potential.js?v=2.6.0';
 
 const MAX = 2;
 const byName = (name) => allCommon().find((it) => it.name === name);
@@ -120,6 +121,32 @@ function sigPreview(w) {
     </div>`;
 }
 
+/* inline stat editor for investment items sitting on the bench */
+function forgePotHtml(name) {
+  const def = POTENTIAL[name];
+  const st = potState[name];
+  if (!def || !st) return '';
+  const step = (key, label, text) => `
+    <span class="fpot__part">
+      <button type="button" class="fpot__btn" data-pot="${esc(name)}:${key}:-1" aria-label="Reduce ${esc(label)}">\u2212</button>
+      <b>${text}</b>
+      <button type="button" class="fpot__btn" data-pot="${esc(name)}:${key}:1" aria-label="Add ${esc(label)}">+</button>
+    </span>`;
+  if (def.seasonal) {
+    const s = seasonTotals(name);
+    return `<div class="fpot">
+        ${step('level', 'unit level', 'Lv.' + s.level)}
+        ${step('seasons', 'seasons', s.seasons + '/4')}
+        <span class="fpot__out">+${s.hp} HP or +${s.atk} ATK so far</span>
+      </div>`;
+  }
+  const used = potUsed(name);
+  return `<div class="fpot">
+      ${def.parts.map((p) => step(p.key, p.label, '+' + (st[p.key] || 0) + p.unit)).join('')}
+      <span class="fpot__out">${used}/${def.cap} recasts</span>
+    </div>`;
+}
+
 function slotsHtml(f) {
   const slot = (list, n, kind) => {
     const label = kind === 'gold' ? `Innate ${n + 1}` : `Smelted ${n + 1}`;
@@ -132,6 +159,7 @@ function slotsHtml(f) {
         <span class="fslot__k">${label}</span>
         <strong>${esc(name)}</strong>
         <small>${esc(it ? it.effect : '')}</small>
+        ${POTENTIAL[name] ? forgePotHtml(name) : ''}
         <button type="button" class="fslot__x" data-remove="${kind === 'gold' ? 'innate' : 'smelt'}:${n}" aria-label="Remove ${esc(name)} from ${label}">\u00d7</button>
       </div>`;
   };
@@ -329,7 +357,7 @@ export function initForge(root) {
 
   page.addEventListener('click', async (e) => {
     const f = state.forge;
-    const t = e.target.closest('[data-target],[data-roll],[data-showall],[data-add],[data-remove],[data-save],[data-share],[data-clear],[data-load-id],[data-del-id],[data-road],[data-builds],[data-builds-close],[data-preset]');
+    const t = e.target.closest('[data-target],[data-roll],[data-showall],[data-add],[data-remove],[data-save],[data-share],[data-clear],[data-load-id],[data-del-id],[data-road],[data-builds],[data-builds-close],[data-preset],[data-pot]');
     if (!t) return;
     const d = t.dataset;
 
@@ -404,6 +432,12 @@ export function initForge(root) {
       page.querySelector('#forge-filter').value = '';
       paintForge(page);
       toast(`Forged the ${path.name} road for ${f.weapon}`);
+    } else if (d.pot !== undefined) {
+      /* investment item stats edited on the slot: re-paint slots + verdict only */
+      const [name, key, delta] = d.pot.split(':');
+      bumpPot(name, key, Number(delta));
+      page.querySelector('#forge-slots').innerHTML = slotsHtml(f);
+      page.querySelector('#forge-advisor').innerHTML = advisorHtml(f);
     } else if (d.builds !== undefined) {
       openBuilds();
     } else if (d.buildsClose !== undefined) {

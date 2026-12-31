@@ -144,7 +144,7 @@ export const itemPic = (it) => pic('equipment', it.name, itemIcon(it), '');
 /* ---------- data helpers ---------- */
 export async function loadData() {
   const get = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(u); return r.json(); });
-  const [t, e] = await Promise.all([get('data/troops.json?v=2.5.0'), get('data/equipment.json?v=2.5.0')]);
+  const [t, e] = await Promise.all([get('data/troops.json?v=2.6.0'), get('data/equipment.json?v=2.6.0')]);
   db.troops = t; db.equip = e;
 }
 
