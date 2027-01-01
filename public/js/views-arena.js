@@ -3,8 +3,8 @@
    Supports 1v1 and 2v2 team battles (ally effects live).
    Phase 1 extras: pause/resume, keyboard controls, win-rate series,
    share links, damage-source breakdown, copy summary. */
-import { db, state, esc, toast, troopPic, findTroop, findExclusive, allCommon } from './core.js?v=3.0.23';
-import { simulateTeamBattle, simulateTeamSeries, battleSideHtml, battleSetupHtml, applyBattleChange, battleDefaults } from './battle.js?v=3.0.23';
+import { db, state, esc, toast, troopPic, findTroop, findExclusive, allCommon } from './core.js?v=3.0.24';
+import { simulateTeamBattle, simulateTeamSeries, battleSideHtml, battleSetupHtml, applyBattleChange, battleDefaults } from './battle.js?v=3.0.24';
 
 /* must match the CSS: .arena__board cells (fluid — positions come from tile offsets) */
 const R = (n) => Math.max(0, Math.round(n));
@@ -292,12 +292,14 @@ export function initArena(root) {
     const unitKeys = Object.keys(res.units);
     let i = 0, speed = 1, paused = false, ended = false;
 
-    /* ---- board helpers: responsive — read positions straight off the tiles ---- */
+    /* ---- board helpers: responsive — read positions straight off the tiles, relative to the token layer ---- */
     const tileAt = (p) => board.querySelector(`[data-r="${p.r}"][data-c="${p.c}"]`);
     const xy = (p) => {
       const t = tileAt(p);
       if (!t) return null;
-      return { x: t.offsetLeft, y: t.offsetTop, w: t.offsetWidth, h: t.offsetHeight };
+      const r = t.getBoundingClientRect();
+      const f = fx.getBoundingClientRect();
+      return { x: r.left - f.left, y: r.top - f.top, w: r.width, h: r.height };
     };
     const tileXY = (p) => {
       const o = xy(p);
