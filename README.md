@@ -1,72 +1,100 @@
-# NTA Wiki v2 · Field Codex
+# NTA Wiki · Field Codex
 
-Fan wiki for Ninety Thousand Acres, redesigned as a pixel military field codex: ink-and-wood panels, parchment notes, gold highlights, red seal stamps and a Sun Tzu motto on the cover plate.
-Node.js static server with plain HTML, CSS and ES modules. No dependencies, no build step.
+[![Live site](https://img.shields.io/badge/Live-zitch21.github.io%2Fnta-wiki--v2-2ea44f?logo=githubpages&logoColor=white)](https://zitch21.github.io/nta-wiki-v2/)
+[![Version](https://img.shields.io/badge/version-3.0.26-blue)](https://github.com/zitch21/nta-wiki-v2/releases)
+[![Node](https://img.shields.io/badge/node-%3E%3D16-339933?logo=nodedotjs&logoColor=white)](package.json)
+[![Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)](package.json)
+[![Vanilla JS](https://img.shields.io/badge/vanilla-JS-f7df1e?logo=javascript&logoColor=black)](public/js)
 
-This is the v2 working copy cloned from `../nta-wiki` (v1). The original is left untouched.
+A fan-made **field codex for Ninety Thousand Acres** — all 24 troops, the full armory, a build advisor, a Versus table and a 1v1 / 2v2 battle arena fought on the 11×11 board.
 
-## Live site
+Plain HTML, CSS and ES modules. No build step, no framework, no dependencies.
 
-Published with GitHub Pages from the `public/` folder by `.github/workflows/pages.yml`:
+**▶ Live site: https://zitch21.github.io/nta-wiki-v2/**
 
-**https://zitch21.github.io/nta-wiki-v2/**
+---
 
-Repo: https://github.com/zitch21/nta-wiki-v2 (branch `v2-field-codex`). Any push to that branch redeploys the site; the workflow can also be run by hand from the Actions tab.
+## Table of contents
 
-GitHub Pages caches files for about ten minutes, so every asset link in the project carries a `?v=` tag (`index.html` links, the `import` lines in `public/js/`, and the two data fetches in `core.js`). **When you release an update, bump the tag everywhere** (search for `?v=` in `public/`) — a fresh tag makes every visitor's browser pull the new files immediately instead of serving the stale ones for the rest of the cache window.
+- [Features](#features)
+- [Routes](#routes)
+- [The Battle Arena](#the-battle-arena)
+- [The Quartermaster](#the-quartermaster)
+- [Customize settings](#customize-settings)
+- [Run it locally](#run-it-locally)
+- [Editing the content](#editing-the-content)
+- [Project structure](#project-structure)
+- [Deployment](#deployment)
+- [Credits & license](#credits--license)
 
-## Run it
+---
 
-```
-cd "C:\Users\emman\OneDrive\Desktop\NTA wiki\nta-wiki-v2"
-npm start
-```
+## Features
 
-Then open http://localhost:3001 (set `PORT` to use another port, e.g. `3000` to match v1).
+- **24 troops across 4 lines** — Spearman · Bowman · Shieldman · Cavalry, with Lv.1 / Lv.6 stats, skills, rage bars, costs and the counter cycle cheat-sheet (Spearman → Cavalry → Shieldman → Bowman → Spearman).
+- **Interactive 11×11 tactics board** on every troop dossier — test Move reach, Attack range and each Active skill's footprint.
+- **Skill damage calculator + training ledger** on every dossier — target DR / HP inputs and per-skill output; recruit & Lv.6 step costs for any quantity.
+- **Armory** — 42 Common effects by Smithy tier and 26 Exclusive arms by line, with potential calculators for Radiant Plate Armor, Thousand Tempered Blade and the Time Flag, plus an effect-compare table.
+- **Forge Bench** — build a five-effect Exclusive loadout (2 innate + 2 smelted), roll the 8-effect pool, and let the **Quartermaster** advisor grade the build live. Export via share link or save locally.
+- **Battle Arena** — 1v1 or 2v2 on the 11×11 board with the deadlock flag, marching tokens, actives, statuses, a win-rate series, shareable matchup links and a damage-source breakdown.
+- **Versus table** — compare 2–3 troops side by side with live bars, or jump straight into a quick battle.
+- **Customize** — six themes and six type pairings, remembered per device.
+- **Works everywhere** — keyboard-friendly, responsive down to phones, fully static.
 
-## What is in v2
+## Routes
 
-| Route | What it does |
+| Route | Page |
 | --- | --- |
-| `#/` | Cover with the game logo plate, the four class lines at a glance, pinned troops and the desks. |
-| `#/troops` | The muster: **24 troops across four lines** (Spearman, Bowman, Shieldman, Cavalry) with class filters, Lv.1 / Lv.6 toggle, Pin to muster and a sortable stat ledger. Plus the **counter cheat-sheet**: the 4×4 who-eats-whom matrix (Spearman → Cavalry → Shieldman → Bowman → Spearman) and a 24-troop quick reference (rage, reach, move, upkeep, coefficient, counter passive). |
-| `#/troops/:id` | Troop dossier with level toggle and an interactive 11×11 **Tactics board**: test Move reach, Attack range and Active Skill footprints (`line`, `range`, `self-aoe`, `target-aoe` or `dash-aoe` grids). Every arm's troop links back from the armory. Every dossier also carries a **skill damage calculator** (target DR / max HP / current HP inputs → per-skill damage at codex Lv.6 values) and a **training ledger** (recruit + Lv.6 step crops/scrolls/time for any quantity, plus upkeep). |
-| `#/equipment/common` | Common armory: 42 effects by Smithy tier, type filters, text filter, grid or full list, inspector with the forge hand-off. Investment items (Radiant Plate Armor, Thousand Tempered Blade, Time Flag) get a **potential calculator** in the inspector \u2014 dial the 50 recasts or the four seasons and see exactly what they become. Plus **Compare effects**: pick 2–3 effects side by side (stats, filing, damage/survival pays, the quartermaster's read). |
-| `#/equipment/exclusive` | Exclusive armory: 26 signature arms grouped by line, with crafting/smelting rules and a "Forge this arm" link \u2014 plus a "Troop dossier" link now that all four lines are documented. |
-| `#/forge` | **Forge Bench**: pick an Exclusive arm, roll 8 random Common effects (or browse all 42), assign 2 innate + 2 smelted effects, save loadouts in this browser and copy a share link. The **Quartermaster** advisor card rates the build live as you pick, the pool is filed under **Damage / Survival** while you pick, and **Best builds** loads the arm's three roads. |
-| `#/compare` | **Versus table**: compare 2\u20133 troops from any line side by side (try `#/compare?a=longbowman&b=heavy-shield-soldier&c=sword-cavalry`) \u2014 class-grouped pickers, bars scaled to the strongest fighter on the table, highlighted peaks and shuffle matchups. Plus the **Battle simulation** quick dialog: equip both fighters and run a Lv.6 card battle with live HP/rage, statuses and a battle log. |
-| `#/arena` | **Battle Arena**: the full field view \u2014 the 11\u00d711 board with the deadlock flag holding the centre tile, fighters placed on opposite edges and marching per tile (the west side always acts first). **1v1 duels or 2v2 team battles** with ally effects live (Army Flag auras, Jade Pendant escort guards, Inspire, escort shields, splash/nova/scorch crowds, formation-scaled Project). Watch the troop tokens glide, flank the flag and trade blows with attack strike lines, impact flashes, live HP/rage bars on the tokens, **floating status chips**, fighter cards, the full round-by-round log \u2014 plus **pause/resume** (Space), keyboard controls (R re-run, S skip, \u2190/\u2192 speed), a **win-rate series** (\u00d720/50/100 runs with fresh rolls), a post-battle **damage-source breakdown**, one-click **copy summary**, and **shareable matchup links** that restore all kits and auto-run. |
+| `#/` | Cover — the game logo, the four lines at a glance, pinned troops and the desks |
+| `#/troops` | The muster — 24 troop cards, class filters, level toggle, sortable ledger, counter cheat-sheet |
+| `#/troops/:id` | Troop dossier — stats, skills, tactics board, skill calculator, training ledger |
+| `#/equipment/common` | Common armory — 42 effects by Smithy tier, inspector, potential calculators, compare effects |
+| `#/equipment/exclusive` | Exclusive armory — 26 signature arms grouped by line |
+| `#/forge` | Forge Bench — loadout builder, Quartermaster advisor, Best builds, saved loadouts |
+| `#/compare` | Versus table — compare troops + quick battle dialog |
+| `#/arena` | Battle Arena — the full 11×11 field, 1v1 or 2v2 |
 
-Global extras:
+**Global extras:** `/` focuses search, `↑` `↓` navigate results, `Esc` closes · pin favourite troops · save forge loadouts (`nta2:loadouts`) · share both forge and arena links · footer version opens the **What's new** changelog.
 
-- **What's new** (footer version button): release notes for every shipped version, newest first — the full feature history of the codex in one dialog (`public/js/changelog.js`).
-- **Search** across troops, both armories, skills and desks with grouped results. Press `/` to focus, `↑`/`↓` to move through results, `Enter` to open, `Esc` to close.
-- **Pin to muster**: star troops on any roster card; pinned cards collect on the home page. Stored in `localStorage` (`nta2:favorites`).
-- **Saved forge loadouts** (`nta2:loadouts`), **shareable forge links** (`#/forge?w=Spear&i=Iron%20Shield,Crit%20Blade&s=Cureblade,Bloodrage%20Belt`), and a persistent **Versus pick** (`nta2:compare`).
-- **Customize settings** (the button at the top right): switch the whole site between six background themes and six typeface pairings; see below.
-- **Forge fit-check grades:** pick an Exclusive arm in the Forge and every pool card shows the Quartermaster's letter grade (S–D) for that effect **on that arm** — before you spend the slot.
-- **The Quartermaster** (Forge Bench): an offline advisor that rates your weapon build on four axes, flags danger picks and suggests the next effect to recruit; see below.
-- **Battle simulation** (`public/js/battle.js` + `views-arena.js`): two flavours off one engine \u2014 the quick-sim dialog on the Versus page, and the full **Battle Arena view** (`#/arena`) with the big 11\u00d711 board, the deadlock flag on the centre tile, marching tokens wearing their troop artwork, attack strike lines, impact flashes, live token HP/rage bars and floating status chips (shield, poison, burn, bleed, stun, silence). The engine fights on the field: fighters are placed on opposite edges (10 tiles apart), the **west fighter (left) always acts first** each round, then the east fighter (right); each marches by its **Movement tiles** (4-directional steps, Manhattan distance exactly like the tactics board) keeping its lane and routing around the deadlock flag until the enemy is inside its attack range or its active\u2019s strike range. Both fighters are built at Lv.6 from the codex \u2014 troop stats, rage bars from `troops.json`, actives at their Lv.6 `vals` **with their real strike ranges from the tactics grids** (Stab's 2-tile line, Fire Arrow's 7-tile reach, Charge/Leap Slash from 5, Collide's 2-tile plough), equipment stat rolls (roll midpoints) and a hand-authored rules table for ~35 Common effects. Positioning feeds the mechanics: Anchor pays per live tile of distance (+100% at 5 tiles), the Improved Crossbow's exclusive knocks melee chasers back a tile at max range, Equestrian Archery drifts while firing (kiting), Dexterity thins 10% per tile, Sunfire needs adjacency, Iron/Rattan Shield split melee vs ranged attackers, and Charge/Leap Slash/Dance close the gap as part of the skill. Investment items read your armory calculator settings; the Sword&Shield Soldier's Trainee stacks are settable 0\u2013100. Honest simplifications, stated in the dialog: multi-target/AoE collapses to the single target, ally effects sit idle.
-- Hover/focus-visible states, keyboard usable controls and a narrow-screen layout (horizontal scroll inside tables and the Versus grid instead of the page).
+## The Battle Arena
+
+The arena simulates the game's combat from the same data the wiki documents — Lv.6 stats, rage bars, actives at their Lv.6 values and the real strike ranges from the tactics grids.
+
+- **The board** — an 11×11 field with the **deadlock flag on the centre tile** (nobody steps on it). Fighters start on opposite edges 10 tiles apart.
+- **Turn order** — the **west side always acts first**, slot by slot, then the east side.
+- **Movement** — each unit marches its **Movement tiles** (4-directional steps, Manhattan distance exactly like the tactics board), keeping to its lane and routing around the flag until the enemy is inside its attack range or its active's strike range. Tokens walk tile-by-tile in N/E/S/W steps.
+- **1v1 or 2v2** — ally effects are live in 2v2: Army Flag auras, Jade Pendant guards, Inspire, escort shields, Cureblade / Helmet ally heals, formation-scaled Project. Crowd effects (Qiankun splash, Cleave, Spiked Mace kill-novas, Sunfire scorch) hit real packs with focus-fire targeting.
+- **~35 Common effects modelled** — crit, true damage (Darts), leech, shields, poison, burn, bleed, execute, stun, silence, dodge, thorns, hit caps, statuses; investment items read your armory calculator (Time Flag route, Radiant Plate / Thousand Tempered recasts; check the Sword&Shield Soldier's Trainee stacks 0–100).
+- **Watching it** — speed ×1 / ×2 / ×4, pause/resume (`Space`), skip (`S`), re-run (`R`), `←` `→` speed, strike lines and impact flashes, live HP/rage bars, **floating status chips**, round counter and live distance, full battle log.
+- **After the battle** — winner banner with survivors, **damage-source breakdown**, **win-rate series** (×20 / ×50 / ×100 runs with fresh rolls), **copy summary**, and a **share link** that restores all loadouts and auto-runs.
+- **Honest simplifications** (stated in the dialog): multi-target skills striking one target where no other enemies exist, and ally-only effects sitting idle in 1v1.
+
+## The Quartermaster
+
+The Forge Bench's side panel is a built-in advisor — not a cloud AI. `public/js/advisor.js` is a hand-authored rulebook covering every Common effect and Exclusive signature, written from the real effect text.
+
+- **Doctrine & three roads** — every Exclusive arm gets a strategic identity plus three authored build paths that follow the arm's job: damage arms get pure damage/tempo kits, support arms keep their guard/banner roads. Each road shows a live n/4 match badge and a **Forge this road** button.
+- **Best builds** — the arm's own three roads, one click each. The pool itself is filed under **For damage** / **For survival**.
+- **Fit-check grades** — once an arm is selected, every pool card shows the Quartermaster's letter grade (S–D) for that effect *on that arm*.
+- **Four axes, graded S–F** — max damage, 1v1 burst, solo survival, crowd survival — plus a verdict archetype, per-pick reads, danger warnings and next-pick suggestions.
+- **Investment-aware** — Radiant Plate, Thousand Tempered Blade and the Time Flag are graded from the actual state you set on the slot (recasts paid / flag route + level + seasons), shared with the armory calculators.
+
+Tuning the rulebook means editing `COMMON_META` / `WEAPON_META`, `WEAPON_ROADS` and `CAT_OVERRIDE` / `effectCategory` in `advisor.js`.
 
 ## Customize settings
 
-Click **Customize settings** in the top bar (visible as *Customize* on narrow screens) to open the appearance dialog. Changes apply instantly, and are remembered on the device in `localStorage` under `nta2:settings` (`{ "theme": "...", "fonts": "..." }`). The choice is applied before first paint by a tiny inline script in `index.html`, so reloads don't flash the default look, and a `storage` listener keeps every open tab in sync live — switch the theme in one tab and the others follow.
+Click **Customize** in the top bar. Changes apply instantly and are remembered per device (`localStorage: nta2:settings`), synced live across open tabs.
 
-Themes (palette only, same layout):
-
-| id | Name | Look |
+| Theme id | Name | Look |
 | --- | --- | --- |
-| `codex` | Field Codex | default: ink wood, parchment, gold leaf |
+| `codex` | Field Codex | default — ink wood, parchment, gold leaf |
 | `ivory` | Ivory Ledger | light parchment, ink text, honey-gold accents |
 | `slate` | Iron Slate | dark blue-steel with warm gold |
 | `jade` | Jade Dispatch | deep forest green with brass |
 | `plum` | Midnight Plum | violet dusk with amber |
 | `mist` | Sea Fog | light mist with teal accents |
 
-Type pairings (display font + body font, loaded lazily from Google Fonts when chosen; the dialog loads all six for its previews):
-
-| id | Name | Fonts |
+| Font id | Name | Pairing |
 | --- | --- | --- |
 | `codex` | Field Codex | Pixelify Sans · Spectral |
 | `editorial` | Editorial | Playfair Display · Lora |
@@ -75,57 +103,73 @@ Type pairings (display font + body font, loaded lazily from Google Fonts when ch
 | `classic` | Classic Book | Cinzel · EB Garamond |
 | `rounded` | Modern Rounded | Fredoka · Nunito Sans |
 
-**Restore defaults** in the dialog resets both to `codex`. To add a theme, define its palette under `:root[data-theme="id"]` in `public/css/themes.css` (semantic tokens only — the defaults live in `base.css :root`), add an entry to `THEMES` in `public/js/settings.js` (name, subtitle, swatch preview colours, browser chrome colour). The early script in `index.html` copies whatever id is stored, so it needs no edit; `settings.js` validates ids against the registry. New type pairings follow the same pattern with `:root[data-fonts="id"]` and `FONTS` (also add a Google Fonts request URL to the `FONTS` entry, or leave it out for a system stack).
+To add a theme: define its palette under `:root[data-theme="id"]` in `public/css/themes.css`, then add an entry to `THEMES` in `public/js/settings.js`. Font pairings follow the same pattern with `:root[data-fonts="id"]` and `FONTS`.
 
-## The Quartermaster
+## Run it locally
 
-The Forge Bench's side card is a built-in advisor — not a cloud AI. `public/js/advisor.js` is a hand-authored rulebook covering all 42 Common effects and all 26 Exclusive signatures, written from the real effect text (rolls, HP/ATK, class data). As you pick, it re-rates the bench instantly:
+Requires [Node.js](https://nodejs.org/) 16 or newer.
 
-- **Doctrine & three roads:** every Exclusive arm gets a strategic identity ("why it works", from its real stats and signature) plus three authored build paths that follow the arm's job — damage arms get pure damage/tempo kits (raw bolt, AoE splash, execution or anti-tank), support arms keep their guard/banner roads. Each road explains its own reasoning, shows a live n/4 match badge against your bench, and has a **Forge this road** button that loads the whole 2+2 loadout in one click.
-- **Best builds book:** the **Best builds** button next to the forge roll opens the Quartermaster's book — the arm's own three roads only, one per playstyle. Each loads the full 2+2 loadout in one click. The Common-effect pool itself is filed under **For damage** and **For survival** (red / jade accents) so the right kind of effect is easy to find while picking.
-- **Why this works:** once your bench overlaps a road by 2+ effects, the card explains the build in the road's own terms and names the missing pieces.
-- **Four axes, graded S–F:** maximum damage, burst vs a single enemy, survivability against one enemy and survivability against a crowd. Contributions can be negative — Crescent Blade raises damage and tanks your survival grades.
-- **A verdict archetype:** Executioner, Duelist, Glass blade, Sustain bruiser, The anvil, Line breaker, Tempo engine, Line sergeant, Skirmisher or Shield line, with a line on how the kit wants to be played.
-- **Per-pick grades and reads:** every chosen effect gets a letter and a one-line quartermaster's note; the signature arm gets its read under Step 1. Investment items are honest about their state \u2014 when Radiant Plate Armor, Thousand Tempered Blade or the Time Flag sit on your bench, a small stat editor appears right on the slot: set the recasts paid, or the flag's granted type (rerolls make it a choice), level and seasons passed, and the grades, reads and verdict re-rate for what the piece actually is. The Time Flag is graded as the permanent stats it banks \u2014 a maxed flag (+36 ATK or +360 HP at Lv.6) is measured against the arm's own Lv.6 troop, so on a Modao Saber it reads as roughly +100% of the swing and grades like the late-game monster it is. The same numbers drive the armory's potential calculator and persist on the device.
-- **Warnings and tips:** dangers first (glass-cannon builds, Obsidian Armor's round-5 cliff, Iron Shield's ranged blind spot, recast-only items), then synergies — including the troop's real Rage cost when the arm maps to one of the six spearmen (e.g. "Unbridled Dance costs 5/8 Rage").
-- **Next recruits:** with open slots it names the best three effects from the current pool (the rolled 8, if you rolled) aimed at the build's weakest axis — click a chip to slot one in.
-
-Tuning the rulebook means editing the numbers in `COMMON_META` / `WEAPON_META`, the strategy in `WEAPON_ROADS` and the Damage/Survival filing in `CAT_OVERRIDE` / `effectCategory` — the axis letters, verdict archetypes, tips, doctrine, roads, the Best builds book and the pool grouping all derive from those.
-
-- **Context-aware ratings:** some effects are graded against the arm holding them. Meteor Hammer is the flagship \u2014 on a Dagger-axe it reads as reach 2\u21923 and grades like the backline sniper it becomes behind a tank screen, and its reach pays into survivability too ("distance is armor": solo protection at full value, crowd protection at 40%, flankers being the catch), while on crowd arms like the Two-handed Sword it is flagged as a wasted slot because Whirlwind wants bodies around it, not distance from them.
-
-## Edit the content
-
-All wiki content is in `public/data/`:
-
-- `troops.json`: all 24 troops across the four lines. Troop stats, costs and skills. Skill text uses `{0}`, `{1}` placeholders; `vals` holds the `[Lv.1, Lv.6]` value for each one. Active skills also carry a `grid` object describing how the Tactics board draws them (`line`, `range`, `self-aoe`, `target-aoe` or `dash-aoe`). Each class shares one passive \u2014 new-class shared passives carry their `text` inline on the skill; Spearman entries fall back to the top-level `sharedPassive`.
-- `equipment.json`: Common equipment grouped by Smithy level, Exclusive equipment grouped by line, and the crafting rules.
-  Roll ranges are written like `[20-50]` and display as a highlighted `20–50`.
-
-Refresh the browser after saving a file.
-
-## Project shape
-
-```
-server.js               zero-dependency static server (no-cache headers)
-public/index.html       header, nav, search, #app, footer
-public/css/base.css     semantic tokens (default Field Codex palette), reset, topbar, search, typography
-public/css/components.css  buttons, panels, cards, tables, armory, inspector, forge, versus
-public/css/pages.css    cover, roster, dossier, tactics, responsive rules
-public/css/themes.css   theme palettes ([data-theme]) and font pairings ([data-fonts])
-public/css/settings.css Customize button + appearance dialog
-public/js/core.js       state + localStorage, data loading, formatting, shared markup
-public/js/settings.js   themes/fonts registry, persistence, cross-tab sync, dialog logic
-public/js/advisor.js    the Quartermaster: rulebook, axis scoring, verdicts, tips, recruits
-public/js/tactics.js    11×11 tactics board renderer + interaction
-public/js/views-troops.js  home, roster, dossier
-public/js/views-armory.js  common/exclusive armory + inspector
-public/js/views-forge.js   forge bench, saved loadouts, share links
-public/js/views-compare.js versus table
-public/js/app.js        hash router, global events, search, boot
-.github/workflows/pages.yml   deploys public/ to GitHub Pages on push
+```bash
+npm start
 ```
 
-## Add a new troop
+Then open **http://localhost:3001** (set `PORT` to use another port, e.g. `3000`).
 
-Copy one entry in `troops.json`, change the `id` (used in the URL), and fill in the stats and skill `vals`. It appears in the roster, search, Versus table and Tactics board automatically; add a `grid` object if its Active skill should draw a footprint. Troop and item images are optional — missing images fall back to pixel-style placeholders.
+## Editing the content
+
+All wiki content lives in `public/data/`. Refresh the browser after saving a file.
+
+- **`troops.json`** — the 24 troops: stats, costs and skills. Skill text uses `{0}`, `{1}` placeholders; `vals` holds the `[Lv.1, Lv.6]` value for each one. Active skills may carry a `grid` object describing how the Tactics board draws them (`line`, `range`, `self-aoe`, `target-aoe`, `dash-aoe`).
+- **`equipment.json`** — Common equipment grouped by Smithy level, Exclusive equipment grouped by line, and the crafting rules. Roll ranges are written like `[20-50]` and display as a highlighted `20–50`.
+
+**Add a new troop:** copy an entry in `troops.json`, change the `id` (used in the URL), and fill in stats and skill `vals`. It appears in the roster, search, Versus table and tactics board automatically. Troop and item images are optional — missing images fall back to pixel-style placeholders.
+
+**Add artwork:** save square PNG/JPG/WebP files into `public/img/troops/<slug>.png` or `public/img/equipment/<slug>.png`. The expected filenames are listed in `public/img/IMAGE-NAMES.txt`; the slug is the lowercase item name with apostrophes removed and non-alphanumerics turned into `-`.
+
+## Project structure
+
+```
+server.js                   zero-dependency static server (no-cache headers)
+public/
+  index.html                header, nav, search, #app, footer, changelog dialog
+  css/
+    base.css                design tokens, reset, topbar, typography
+    components.css          buttons, panels, cards, tables, armory, forge, arena, dialogs
+    pages.css               cover, roster, dossier, tactics, responsive rules
+    themes.css              theme palettes ([data-theme]) and font pairings ([data-fonts])
+    settings.css            Customize button + appearance dialog
+  js/
+    core.js                 state + localStorage, data loading, formatting, shared markup
+    settings.js             themes/fonts registry, persistence, cross-tab sync, dialog
+    advisor.js              the Quartermaster: rulebook, scoring, verdicts, ratings
+    tactics.js              11×11 tactics board renderer + interaction
+    battle.js               battle engine: 11×11 field, 1v1 + 2v2, effects, series
+    changelog.js            release notes ("What's new" dialog)
+    views-troops.js         home, roster, dossier (+ calculator + training ledger)
+    views-armory.js         common / exclusive armory + inspector
+    views-forge.js          forge bench, saved loadouts, share links
+    views-compare.js        versus table + quick battle dialog
+    views-arena.js          battle arena view
+    app.js                  hash router, global events, search, boot
+  data/
+    troops.json             all 24 troops
+    equipment.json          all 68 equipment effects + rules
+  img/
+    troops/ · equipment/    artwork (optional, placeholders fall back)
+.github/workflows/pages.yml deploys public/ to GitHub Pages on push
+```
+
+## Deployment
+
+The site is published with GitHub Pages from the `public/` folder by `.github/workflows/pages.yml`:
+
+- **Live:** https://zitch21.github.io/nta-wiki-v2/
+- **Branch:** `v2-field-codex` — every push redeploys automatically.
+- Static files are cached by GitHub Pages for ~10 minutes, so every asset link carries a `?v=` tag (the `css`/`js` links in `index.html`, the `import` lines in `public/js/`, the data fetches in `core.js` and image URLs via `IMG_V`). **On each release, bump `?v=` everywhere** so visitors get the new files right away.
+- If the Pages deploy step fails with "Deployment failed, try again later" (GitHub's transient hiccup), push an empty commit to start a fresh run.
+
+## Credits & license
+
+- **Ninety Thousand Acres** and all game names, art and numbers belong to their respective owners. This is an unofficial fan reference; numbers come from in-game screens and may change with updates.
+- Built with plain JavaScript, HTML and CSS — no dependencies.
+- License: [MIT](package.json) (code only).
