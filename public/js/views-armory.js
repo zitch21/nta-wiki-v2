@@ -1,8 +1,9 @@
 /* views-armory.js · Common and Exclusive equipment */
 import {
   db, state, esc, cap, fileSlug, fmt, allCommon, allExclusive, findTroop, itemPic
-} from './core.js?v=3.0.21';
-import { POTENTIAL, potState, bumpPot, savePotential, seasonTotals, setPotRoute } from './potential.js?v=3.0.21';
+} from './core.js?v=3.0.22';
+import { POTENTIAL, potState, bumpPot, savePotential, seasonTotals, setPotRoute } from './potential.js?v=3.0.22';
+import { effectCategory, effectInfo } from './advisor.js?v=3.0.22';
 
 const currentKind = (page) => (page ? page.dataset.kind : 'common');
 
@@ -163,12 +164,25 @@ export function viewEquipment(kind, preselect) {
         <label class="sr-only" for="eq-filter">Filter this list</label>
         <input id="eq-filter" class="field" type="search" placeholder="Filter by name, class or effect text" value="${esc(state.filter)}" autocomplete="off" spellcheck="false">
         <button type="button" class="chip" data-view>${state.view === 'grid' ? 'Show full list' : 'Show grid'}</button>
+        ${kind === 'common' ? '<button type="button" class="btn btn--dark btn--sm" data-effcmp>Compare effects</button>' : ''}
         <span class="muted" id="eq-count" aria-live="polite"></span>
       </div>
       <div class="armory${state.view === 'grid' ? '' : ' armory--list'}" id="armory">
         <div id="eq-list"></div>
         <aside class="inspector" id="inspector" aria-live="polite"></aside>
       </div>
+
+      <dialog id="effcmp-dialog" class="builds" aria-labelledby="effcmp-title">
+        <div class="builds__head">
+          <div>
+            <span class="kicker">The quartermaster\u2019s scale</span>
+            <h2 id="effcmp-title">Compare effects</h2>
+          </div>
+          <button type="button" class="settings__close" data-effcmp-close aria-label="Close effect compare">\u2715</button>
+        </div>
+        <p class="builds__lead">Pick two or three Common effects and weigh them side by side: stats, category, the roll text, the quartermaster\u2019s read and what each pays into \u2014 damage or survival.</p>
+        <div class="builds__body" id="effcmp-body"></div>
+      </dialog>
     </div>`;
 }
 
@@ -215,6 +229,68 @@ export function initArmory(root) {
   const page = root.querySelector('#armory-page');
   if (!page) return;
   paintEquipment(page);
+
+  /* ---------- effect compare (B1) ---------- */
+  const cmpDlg = page.querySelector('#effcmp-dialog');
+  const cmpBody = page.querySelector('#effcmp-body');
+  const cmpBtn = page.querySelector('[data-effcmp]');
+  const cmpSel = ['', '', ''];
+  const effOptions = (slot) => {
+    const taken = cmpSel.filter((v, i) => i !== slot && v);
+    const list = allCommon();
+    const groups = [['dmg', 'For damage'], ['sur', 'For survival']].map(([cat, label]) =>
+      `<optgroup label="${label}">${list.filter((it) => effectCategory(it.name) === cat).map((it) =>
+        `<option value="${esc(it.name)}"${cmpSel[slot] === it.name ? ' selected' : ''}${taken.includes(it.name) ? ' disabled' : ''}>${esc(it.name)} \u00b7 Lv.${it.lv}</option>`).join('')}</optgroup>`).join('');
+    return `<option value="">\u2014 Empty \u2014</option>${groups}`;
+  };
+  const cmpRow = (label, cells) => `<div class="cmp__row"><span>${label}</span>${cells.map((c) => `<div>${c || '\u2014'}</div>`).join('')}</div>`;
+  const cmpRender = () => {
+    const picks = cmpSel.map((n) => allCommon().find((i) => i.name === n)).filter(Boolean);
+    const head = cmpRow('', picks.map((it) => `<b>${esc(it.name)}</b>`));
+    const rows = picks.length ? [
+      cmpRow('Smithy tier', picks.map((it) => `Lv.${it.lv}`)),
+      cmpRow('Kind', picks.map((it) => it.kind === 'hybrid' ? 'Hybrid' : cap(it.kind))),
+      cmpRow('Filing', picks.map((it) => `<span class="tag ${effectCategory(it.name) === 'dmg' ? 'tag--red' : 'tag--jade'}">${effectCategory(it.name) === 'dmg' ? 'Damage' : 'Survival'}</span>`)),
+      cmpRow('Stat rolls', picks.map((it) => `${it.hp ? `HP ${fmt(it.hp)} ` : ''}${it.atk ? `ATK ${fmt(it.atk)}` : ''}`.trim() || '\u2014')),
+      cmpRow('Damage pays', picks.map((it) => {
+        const s = effectInfo(it.name);
+        return `<div class="cmp__bar"><i style="width:${Math.min(100, s.dmgScore / 5.6 * 100)}%"></i></div><small>${s.dmgScore}</small>`;
+      })),
+      cmpRow('Survival pays', picks.map((it) => {
+        const s = effectInfo(it.name);
+        return `<div class="cmp__bar cmp__bar--sur"><i style="width:${Math.min(100, s.surScore / 7.2 * 100)}%"></i></div><small>${s.surScore}</small>`;
+      })),
+      cmpRow('Quartermaster\u2019s read', picks.map((it) => {
+        const s = effectInfo(it.name);
+        return `<p class="cmp__read">${s.danger ? '<span class="tag tag--red">danger</span> ' : ''}${esc(s.read)}</p>`;
+      })),
+      cmpRow('Effect text', picks.map((it) => `<p class="cmp__fx">${fmt(it.effect)}</p>`))
+    ].join('') : '<p class="muted" style="margin:6px 0 0">Pick at least two effects below.</p>';
+    cmpBody.innerHTML = `<div class="cmp__grid cmp__grid--${Math.max(2, picks.length)}">
+        ${head}${rows}
+      </div>
+      <div class="cmp__picks">
+        ${[0, 1, 2].map((slot) => `<label><span>${slot === 0 ? 'Effect A' : slot === 1 ? 'Effect B' : 'Effect C (optional)'}</span>
+          <select class="select" data-effcmp-sel="${slot}">${effOptions(slot)}</select></label>`).join('')}
+      </div>
+      <p class="muted small">Damage/Survival bars are the axis points each effect pays into (max \u2248 5.6 / 7.2 in the codex) \u2014 read them as tendency, not verdict. Per-arm letter grades live in the Forge pool.</p>`;
+  };
+  if (cmpBtn && cmpDlg) {
+    cmpBtn.addEventListener('click', () => {
+      cmpRender();
+      if (typeof cmpDlg.showModal === 'function') { if (!cmpDlg.open) cmpDlg.showModal(); }
+      else cmpDlg.setAttribute('open', '');
+    });
+    cmpDlg.addEventListener('click', (e) => { if (e.target === cmpDlg) cmpDlg.close(); });
+    cmpDlg.addEventListener('close', () => { });
+    cmpDlg.querySelector('[data-effcmp-close]').addEventListener('click', () => cmpDlg.close());
+    cmpDlg.addEventListener('change', (e) => {
+      const sel = e.target.closest('[data-effcmp-sel]');
+      if (!sel) return;
+      cmpSel[Number(sel.dataset.effcmpSel)] = sel.value;
+      cmpRender();
+    });
+  }
 
   page.addEventListener('click', (e) => {
     const t = e.target.closest('[data-level],[data-type],[data-line],[data-item],[data-view],[data-close],[data-pot],[data-poteven],[data-potmax],[data-potroute]');

@@ -2,8 +2,8 @@
 import {
   db, state, esc, pad2, pixelIcon, allCommon, allExclusive, maxAt, statRow, pips, troopCard,
   troopPic, itemPic, skillText, skillCol, levelKeys
-} from './core.js?v=3.0.21';
-import { tacticsHtml, activeSkill } from './tactics.js?v=3.0.21';
+} from './core.js?v=3.0.22';
+import { tacticsHtml, activeSkill } from './tactics.js?v=3.0.22';
 
 /* ============================================================
    HOME
@@ -199,7 +199,151 @@ export function viewTroops(params) {
         <p>Pick a column heading to sort \u2014 the ledger lists every line together. Cost is the Cost Coefficient \u2014 lower means cheaper recruits, training and crops.</p>
       </div>
       <div id="troop-table">${troopTable()}</div>
+    </section>
+
+    <section class="section" aria-labelledby="counter-title">
+      <div class="section__head">
+        <div><span class="kicker">Cheat-sheet</span><h2 id="counter-title">Who eats whom</h2></div>
+        <p>Each line carries a Counter passive: attacking the countered line grants <b>ATK +40%</b> and ignores <b>20% DMG Reduction</b>; being attacked BY your countered line cuts the attacker\u2019s ATK <b>\u221240%</b>. The cycle: Spearman \u2192 Cavalry \u2192 Shieldman \u2192 Bowman \u2192 Spearman.</p>
+      </div>
+      <div class="table-wrap"><table class="ctr-matrix">
+        <thead><tr><th scope="col">Attacker \u2193 / Defender \u2192</th>${CLASSES().map((c) => `<th scope="col">${esc(c)}</th>`).join('')}</tr></thead>
+        <tbody>${CLASSES().map((att) => `<tr><th scope="row">${esc(att)}</th>${CLASSES().map((def) => {
+          if (COUNTER_OF[att] === def) return '<td class="ctr ctr--win">+40% \u00b7 pierce 20%</td>';
+          if (COUNTER_OF[def] === att) return '<td class="ctr ctr--lose">\u221240% guarded</td>';
+          return '<td class="ctr">\u2014</td>';
+        }).join('')}</tr>`).join('')}</tbody>
+      </table></div>
+      <div class="table-wrap"><table>
+        <thead><tr><th scope="col">Troop</th><th scope="col">Line</th><th scope="col" class="num">Rage</th><th scope="col" class="num">Reach</th><th scope="col" class="num">Move</th><th scope="col" class="num">Upkeep</th><th scope="col" class="num">Cost coef.</th><th scope="col">Counter passive</th></tr></thead>
+        <tbody>${all.map((u) => `<tr>
+          <td><a href="#/troops/${u.id}">${esc(u.name)}</a></td><td>${esc(u.cls)}</td>
+          <td class="num">${u.rage[1] ? u.rage[0] + '/' + u.rage[1] : '\u2014'}</td>
+          <td class="num">${u.atkRange}</td><td class="num">${u.moveRange}</td>
+          <td class="num">${u.crop}/h</td><td class="num">${u.coef}%</td>
+          <td>${esc((u.skills.find((s) => /^Counter /.test(s.name)) || {}).name || '\u2014')}</td>
+        </tr>`).join('')}</tbody>
+      </table></div>
+      <p class="muted small">Modao Soldier\u2019s Cavalry Suffer adds bonus damage to cavalry on top of the line passive; Hunter\u2019s Hunting adds +30% ATK against beasts.</p>
     </section>`;
+}
+
+/* class counter cycle: each line counters exactly one other */
+const COUNTER_OF = { Spearman: 'Cavalry', Bowman: 'Spearman', Shieldman: 'Bowman', Cavalry: 'Shieldman' };
+
+/* ============================================================
+   DOSSIER TOOLS · skill damage calculator (C3) + training ledger (B3)
+   ============================================================ */
+const pctOf = (s) => { const m = String(s || '').match(/(\d+)%/); return m ? +m[1] / 100 : 0; };
+const numIn = (id, label, val) => `<label class="tc__field"><span>${label}</span><input type="number" id="${id}" value="${val}" min="0" step="1"></label>`;
+
+function skillCalcHtml(t, lv) {
+  const cur = t.levels[lv] || t.levels['6'];
+  return `
+    <p class="muted small">Bare troop at Lv.${lv} \u2014 no equipment multipliers (those live in the Arena). Skill values are the codex\u2019s Lv.${lv} numbers; DR is the target\u2019s damage reduction.</p>
+    <div class="tc__fields">
+      ${numIn('tc-dr', 'Target DMG Reduction %', 0)}
+      ${numIn('tc-maxhp', 'Target max HP', 500)}
+      ${numIn('tc-curhp', 'Target current HP', 500)}
+    </div>
+    <div id="tc-out" class="tc__out"></div>`;
+}
+
+function tcCompute(t, lv) {
+  const cur = t.levels[lv] || t.levels['6'];
+  const dr = Math.max(0, Math.min(85, Number((document.getElementById('tc-dr') || {}).value) || 0) / 100);
+  const maxHp = Math.max(1, Number((document.getElementById('tc-maxhp') || {}).value) || 1);
+  const curHp = Math.max(0, Number((document.getElementById('tc-curhp') || {}).value) || 0);
+  const atkTxt = String(cur.atk).includes('-') ? `${cur.atk} (avg ${cur.atkAvg})` : `${cur.atkAvg}`;
+  const atk = cur.atkAvg;
+  const basic = Math.round(atk * (1 - dr));
+  const out = [`<div class="tc__row"><span>Basic attack (after DR)</span><b>${basic} dmg</b><small>ATK ${atkTxt} \u00b7 target DR ${Math.round(dr * 100)}%</small></div>`];
+  const sk = t.skills.find((s) => s.type === 'active');
+  if (!sk) {
+    out.push(`<div class="tc__row"><span>Active skill</span><b>none</b><small>Passive-only unit \u2014 the basic attack is the whole output.</small></div>`);
+  } else {
+    const vals = (sk.vals || []).map((v) => v[lv === '1' ? 0 : 1]);
+    const strike = (mult, note) => Math.round(atk * mult * (1 - dr)) + (note || '');
+    let lines = [];
+    switch (sk.name) {
+      case 'Stab': lines = [[strike(pctOf(vals[0]) || 1.5), 'one hit, up to 4 targets in the line; heals 30% of lost HP']]; break;
+      case 'Project': lines = [[strike(pctOf(vals[0]) || 1.2), 'farthest target within 5 tiles (+6 per nearby ally with the Lance)']]; break;
+      case 'Disarm': lines = [[strike(pctOf(vals[0]) || 1.25), 'also guts the target\u2019s ATK ' + (vals[1] || '80%') + ' for 3 rounds']]; break;
+      case 'Whirlwind': lines = [[strike(pctOf(vals[0]) || 0.7), 'per target, up to 12 within 2 tiles, plus ' + Math.round(atk * (pctOf(vals[1]) || 0.7)) + ' true/round bleed \u00d73 rounds']]; break;
+      case 'Unbridled Dance': lines = [[strike(0.35) + ' + ' + strike(0.35), 'two stages, up to 8 targets within 2 tiles of the landing']]; break;
+      case 'Scatter': lines = [[strike(pctOf(vals[0]) || 1.0), 'per arrow \u2014 ' + (t.id === 'longbowman' ? '5 targets with the Longbow' : '3 targets') + ' within 6 tiles']]; break;
+      case 'Rapid Fire': lines = [[strike(1.0) + ' + ' + strike(pctOf(vals[0]) || 0.7) + ' + ' + strike(pctOf(vals[0]) || 0.7), 'three bolts at one target']]; break;
+      case 'Poison Arrow': lines = [[strike(1.0), 'plus ' + (vals[0] || 6) + ' poison layers \u2014 1 true dmg/layer/round, halving each round']]; break;
+      case 'Inspire': lines = [[0, 'grants a level-' + (vals[0] || 6) + ' adaptive buff to itself and the lowest-buff ally for 3 turns']]; break;
+      case 'Fire Arrow': lines = [[strike(pctOf(vals[0]) || 0.8), 'plus burning ground \u2014 ' + Math.round(atk * (pctOf(vals[0]) || 0.8)) + ' true/round at Intensity \u00d71, climbing to \u00d73']]; break;
+      case 'Shield': lines = [[0, 'shields itself and the lowest-HP ally within 5 tiles (' + (vals[0] || 80) + ' points, +5% max HP with the Wood Shield)']]; break;
+      case 'Shield Stance': lines = [[0, '\u2212' + (vals[0] || '55%') + ' damage taken for 3 rounds, but cannot act or gain rage']]; break;
+      case 'Charge': lines = [[strike(pctOf(vals[0]) || 1.25), 'also blocks the next incoming attack entirely']]; break;
+      case 'Earthshaker': lines = [[strike(0.7), 'per target, up to 12 within 2 tiles; ' + (vals[0] || 100) + '% chance to silence for 2 rounds']]; break;
+      case 'Guardian Sword': lines = [[strike(pctOf(vals[0]) || 1.25), 'also shields itself for 80% of the damage dealt']]; break;
+      case 'Whirling Axe': case 'Shield Bash': lines = [[strike(pctOf(vals[0]) || 1.0), 'random target within 4 tiles; Shield Bash replaces it at melee with a ' + (vals[1] || '50%') + ' stun chance']]; break;
+      case 'Leap Slash': lines = [[strike(pctOf(vals[0]) || 1.25) + ' + ' + Math.round((maxHp - curHp) * 0.10), 'leaps to the lowest-HP target within 5 tiles; the second number is 10% of its lost HP']]; break;
+      case 'Sweep': lines = [[strike(pctOf(vals[0]) || 0.7), 'per target, up to 20 within 3 tiles (\u00d71.3 inside 1 tile)']]; break;
+      case 'Chop': lines = [[strike(1.0) + ' + ' + Math.round(atk * 0.30) + ' true', 'the true part stacks +30% ATK per Chop on the same target (50% kept with the Guandao)']]; break;
+      case 'Collide': lines = [[strike(pctOf(vals[0]) || 1.0), 'ploughs 2 tiles, knocks up everyone met; breaks shields and Shield Stance']]; break;
+      case 'Equestrian Archery': lines = [[strike(1.0) + ' + ' + strike(pctOf(vals[0]) || 0.8) + '\u00d73', 'four shots while drifting a tile each']]; break;
+      default: lines = [[strike(1.0), 'single-target strike at codex values']]; break;
+    }
+    for (const [dmg, note] of lines) {
+      out.push(`<div class="tc__row"><span>${esc(sk.name)}</span><b>${dmg || '\u2014'}${dmg ? ' dmg' : ''}</b><small>${esc(note)}</small></div>`);
+    }
+  }
+  return out.join('');
+}
+
+/* B3 · training ledger: documented steps only (recruit + Lv.6), honest about Lv.2\u20135 */
+function costCalcHtml(t) {
+  const parseCost = (s) => {
+    const crops = (String(s || '').match(/(\d[\d,]*) Crops/) || [])[1];
+    const scrolls = (String(s || '').match(/(\d+) Exp Scrolls/) || [])[1];
+    const time = (String(s || '').match(/(\d+:\d\d:\d\d)/) || [])[1];
+    return { crops: crops ? Number(crops.replace(/,/g, '')) : 0, scrolls: scrolls ? +scrolls : 0, time };
+  };
+  const mul = (time, n) => {
+    if (!time) return null;
+    const [h, m, s] = time.split(':').map(Number);
+    const total = (h * 3600 + m * 60 + s) * n;
+    const hh = Math.floor(total / 3600), mm = Math.floor((total % 3600) / 60), ss = Math.round(total % 60);
+    return `${hh}:${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
+  };
+  const rec = parseCost((t.levels['1'] || {}).cost);
+  const lv6 = parseCost((t.levels['6'] || {}).cost);
+  const num = (n) => Number(n).toLocaleString('en-US');
+  return `
+    <p class="muted small">The codex records the recruit cost and the Lv.6 step (the game trains per step \u2014 Lv.2\u20135 step costs are shown in-game and scale with the coefficient). Upkeep is hourly per unit.</p>
+    <div class="tc__fields">
+      ${numIn('cc-n', `How many ${esc(t.name)}`, 1)}
+    </div>
+    <div id="cc-out" class="tc__out" data-rec="${rec.crops}|${rec.scrolls}|${rec.time || ''}" data-lv6="${lv6.crops}|${lv6.scrolls}|${lv6.time || ''}" data-crop="${t.crop}"></div>`;
+}
+
+function ccCompute(t) {
+  const out = document.getElementById('cc-out');
+  if (!out) return;
+  const n = Math.max(1, Math.min(999, Number((document.getElementById('cc-n') || {}).value) || 1));
+  const [rc, rs, rt] = out.dataset.rec.split('|');
+  const [lc, ls, lt] = out.dataset.lv6.split('|');
+  const mulT = (time) => {
+    if (!time || time === '0') return '\u2014';
+    const [h, m, s] = time.split(':').map(Number);
+    const total = (h * 3600 + m * 60 + s) * n;
+    const hh = Math.floor(total / 3600), mm = Math.floor((total % 3600) / 60), ss = Math.round(total % 60);
+    return `${hh}h ${String(mm).padStart(2, '0')}m`;
+  };
+  const num = (v) => Number(v).toLocaleString('en-US');
+  const rows = [
+    ['Recruit (Lv.1)', `${num(rc * n)} crops${rs > 0 ? ` \u00b7 ${rs * n} scrolls` : ''} \u00b7 ${mulT(rt)}`],
+    ['Lv.6 training step', `${num(lc * n)} crops \u00b7 ${ls * n} scrolls \u00b7 ${mulT(lt)}`],
+    ['Upkeep', `${t.crop * n} crops/hour \u00b7 ${t.crop * n * 24} per day`],
+    ['Documented total', `${num((+rc + +lc) * n)} crops \u00b7 ${(Number(rs) + Number(ls)) * n} scrolls`]
+  ];
+  out.innerHTML = rows.map(([k, v]) => `<div class="tc__row"><span>${k}</span><b>${v}</b></div>`).join('')
+    + '<p class="muted small" style="margin:8px 0 0">Add the in-game Lv.2\u20135 step costs for the full ladder \u2014 each step is billed separately.</p>';
 }
 
 /* ============================================================
@@ -310,6 +454,16 @@ export function viewTroop(id) {
 
         ${tacticsHtml(t)}
 
+        <details class="panel panel__pad toolcalc" id="skillcalc">
+          <summary>Skill damage calculator \u00b7 bare troop</summary>
+          <div class="toolcalc__body" id="skillcalc-body">${skillCalcHtml(t, lv)}</div>
+        </details>
+
+        <details class="panel panel__pad toolcalc" id="costcalc">
+          <summary>Training ledger \u00b7 recruit &amp; Lv.6 step</summary>
+          <div class="toolcalc__body" id="costcalc-body">${costCalcHtml(t)}</div>
+        </details>
+
         <section aria-labelledby="lv-title">
           <div class="sec-head">
             <div><span class="kicker">Growth</span><h2 id="lv-title">Known levels</h2></div>
@@ -331,8 +485,21 @@ export function viewTroop(id) {
     </nav>`;
 }
 
-export function viewMissing(msg, href, label) {
-  document.title = 'Not found · NTA Wiki Field Codex';
+/* wire the dossier tools (skill calculator + training ledger) */
+export function initDossierTools(root, troop) {
+  const scOut = root.querySelector('#tc-out');
+  if (scOut) {
+    const lv = troop.levels['6'] ? '6' : '1';
+    const rerender = () => { scOut.innerHTML = tcCompute(troop, lv); };
+    root.querySelectorAll('#tc-dr, #tc-maxhp, #tc-curhp').forEach((el) => el.addEventListener('input', rerender));
+    rerender();
+  }
+  if (root.querySelector('#cc-out')) ccCompute(troop);
+  const ccN = root.querySelector('#cc-n');
+  if (ccN) ccN.addEventListener('input', () => ccCompute(troop));
+}
+
+export function viewMissing(msg, href, label) {  document.title = 'Not found · NTA Wiki Field Codex';
   return `
     <header class="page-head">
       <div class="page-head__top"><span class="kicker">Lost scroll</span><span class="seal" aria-hidden="true">無</span></div>

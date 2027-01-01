@@ -5,8 +5,8 @@
    maximum damage, 1v1 burst, solo survivability and crowd survivability —
    then writes a verdict, per-effect reads, warnings and next-pick advice. */
 
-import { db, esc, bar, allCommon, findExclusive } from './core.js?v=3.0.21';
-import { POTENTIAL, potState, potUsed, seasonTotals } from './potential.js?v=3.0.21';
+import { db, esc, bar, allCommon, findExclusive } from './core.js?v=3.0.22';
+import { POTENTIAL, potState, potUsed, seasonTotals } from './potential.js?v=3.0.22';
 
 /* ------------------------------------------------------------
    The rulebook.
@@ -1384,6 +1384,29 @@ function pickGrades(picks, w) {
     const [letter, cls] = pickGrade(Math.max(0, top));
     return { name: p.name, letter, cls };
   });
+}
+
+/* fit-check: the Quartermaster's letter grade for ONE candidate effect on a given arm
+   (used by the Forge pool cards and the effect compare table) */
+export function gradeForArm(name, weaponName) {
+  const w = weaponName ? findExclusive(weaponName) : null;
+  const d = deltas(effectMeta(name, w));
+  const top = Object.entries(d).sort((x, y) => y[1] - x[1])[0];
+  const [letter, cls] = pickGrade(Math.max(0, top[1]));
+  const label = (AXES.find(([id]) => id === top[0]) || [, top[0]])[1];
+  return { letter, cls, axis: label, score: Math.round(Math.max(0, top[1]) * 10) / 10 };
+}
+
+/* effect dossier card: tags, danger flag, quartermaster's read, axis scores */
+export function effectInfo(name) {
+  const meta = COMMON_META[name];
+  if (!meta) return null;
+  const a = meta.a || {};
+  return {
+    tags: meta.t || [], danger: !!meta.q, read: meta.r,
+    dmgScore: Math.round(((a.dm || 0) + (a.bu || 0) + (a.ao || 0)) * 10) / 10,
+    surScore: Math.round(((a.d1 || 0) + (a.dN || 0) + (a.he || 0)) * 10) / 10
+  };
 }
 
 /* ---------- markup helpers ---------- */

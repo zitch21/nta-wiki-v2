@@ -2,9 +2,9 @@
 import {
   db, state, esc, cap, fmt, allCommon, allExclusive, findExclusive, itemPic, toast,
   persistLoadouts
-} from './core.js?v=3.0.21';
-import { advisorHtml, effectTagChips, effectCategory, weaponRead, roadFor, buildsHtml, presetFor } from './advisor.js?v=3.0.21';
-import { POTENTIAL, potState, bumpPot, potUsed, seasonTotals, setPotRoute } from './potential.js?v=3.0.21';
+} from './core.js?v=3.0.22';
+import { advisorHtml, effectTagChips, effectCategory, gradeForArm, weaponRead, roadFor, buildsHtml, presetFor } from './advisor.js?v=3.0.22';
+import { POTENTIAL, potState, bumpPot, potUsed, seasonTotals, setPotRoute } from './potential.js?v=3.0.22';
 
 const MAX = 2;
 const byName = (name) => allCommon().find((it) => it.name === name);
@@ -183,9 +183,12 @@ function poolHtml(f, rolled) {
     const idx = loc ? (loc === 'innate' ? f.innates : f.smelts).indexOf(it.name) : -1;
     const cls = loc === 'innate' ? ' is-innate' : loc === 'smelt' ? ' is-smelt' : '';
     const stat = it.atk ? `ATK ${it.atk}` : `HP ${it.hp}`;
+    /* fit-check: the Quartermaster's grade for this effect on the selected arm */
+    const fit = f.weapon ? gradeForArm(it.name, f.weapon) : null;
+    const fitChip = fit ? `<span class="pool__grade axis__grade axis__grade--${fit.cls}" title="Fit on ${esc(f.weapon)}: ${fit.letter} \u00b7 ${fit.axis} (${fit.score}/10)">${fit.letter}</span>` : '';
     return `<button type="button" class="pool__item pool__item--${effectCategory(it.name)}${cls}" data-add="${esc(it.name)}" aria-pressed="${loc !== null}">
         ${loc ? `<span class="pool__badge">${loc === 'innate' ? 'INNATE' : 'SMELT'} ${idx + 1}</span>` : ''}
-        <h4>${esc(it.name)} <small>Lv.${it.lv} \u00b7 ${esc(stat)}</small></h4>
+        <h4>${esc(it.name)} ${fitChip}<small>Lv.${it.lv} \u00b7 ${esc(stat)}</small></h4>
         ${effectTagChips(it.name)}
         <span class="pool__fx">${esc(it.effect)}${it.list ? ' ' + esc(it.list.join(' ')) : ''}</span>
       </button>`;
