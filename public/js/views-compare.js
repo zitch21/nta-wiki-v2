@@ -1,6 +1,6 @@
 /* views-compare.js · Versus table: two or three troops side by side + the 1v1 battle arena */
-import { db, state, esc, pad2, findTroop, bar, pips, troopPic, skillText, persistCompare, toast, allCommon } from './core.js?v=3.0.25';
-import { simulateBattle, buildFighter, battleSetupHtml, battleSideHtml, applyBattleChange, battleDefaults, IDLE_1V1 } from './battle.js?v=3.0.25';
+import { db, state, esc, pad2, findTroop, bar, pips, troopPic, skillText, persistCompare, toast, allCommon } from './core.js?v=3.0.26';
+import { simulateBattle, buildFighter, battleSetupHtml, battleSideHtml, applyBattleChange, battleDefaults, IDLE_1V1 } from './battle.js?v=3.0.26';
 
 const validTroop = (id) => !!findTroop(id);
 
@@ -256,8 +256,14 @@ function btStartPlayback(page, res) {
     for (let r = 1; r <= 11; r++) for (let c = 1; c <= 11; c++) {
       const alt = (r + c) % 2 ? ' alt' : '';
       const flag = r === 6 && c === 6;
-      const tok = ev.pa.r === r && ev.pa.c === c ? '<span class="bt-token bt-token--a">A</span>'
-        : ev.pb.r === r && ev.pb.c === c ? '<span class="bt-token bt-token--b">B</span>' : '';
+      const aHere = ev.pa.r === r && ev.pa.c === c, bHere = ev.pb.r === r && ev.pb.c === c;
+      let tok = '';
+      if (aHere && bHere) {
+        /* both tiles coincide (a living unit stepped onto a corpse) — show the living one */
+        if (ev.a.hp <= 0 && ev.b.hp > 0) tok = '<span class="bt-token bt-token--b">B</span>';
+        else tok = '<span class="bt-token bt-token--a">A</span>';
+      } else if (aHere) tok = '<span class="bt-token bt-token--a">A</span>';
+      else if (bHere) tok = '<span class="bt-token bt-token--b">B</span>';
       html += `<i class="${alt.trim()}${flag ? ' flag' : ''}">${flag ? '旗' : ''}${tok}</i>`;
     }
     map.innerHTML = html;
@@ -284,7 +290,7 @@ function btStartPlayback(page, res) {
     paintCard('b', ev.b, ev.side === 'b' && (ev.k === 'skill' || ev.k === 'crit'));
     paintMap(ev);
     if (ev.r > 0) { const rd = page.querySelector('#bt-round'); if (rd) rd.textContent = ev.r; }
-    { const dist = page.querySelector('#bt-dist'); if (dist) dist.textContent = `${ev.d} tile${ev.d === 1 ? '' : 's'} apart`; }
+    { const dist = page.querySelector('#bt-dist'); if (dist) dist.textContent = ev.d == null ? '—' : `${ev.d} tile${ev.d === 1 ? '' : 's'} apart`; }
     line(ev);
     if (ev.k === 'end') { btCancel && btCancel(); showBanner(ev); return; }
     handle.t = setTimeout(step, 900 / speed);
@@ -298,7 +304,7 @@ function btStartPlayback(page, res) {
     paintMap(last);
     showBanner(last);
     const rd = page.querySelector('#bt-round'); if (rd) rd.textContent = res.rounds;
-    const dist = page.querySelector('#bt-dist'); if (dist) dist.textContent = `${last.d} tile${last.d === 1 ? '' : 's'} apart`;
+    const dist = page.querySelector('#bt-dist'); if (dist) dist.textContent = last.d == null ? '—' : `${last.d} tile${last.d === 1 ? '' : 's'} apart`;
   });
   page.querySelectorAll('[data-bt-speed]').forEach((b) => b.addEventListener('click', () => {
     speed = Number(b.dataset.btSpeed);

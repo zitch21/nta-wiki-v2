@@ -554,6 +554,8 @@ body.builds-open { overflow: hidden; }
 .tok--a1 .tok__hp i { background: var(--ember); }
 .tok--b1 .pic img { filter: drop-shadow(1px 1px 0 var(--jade)); }
 .tok--b1 .tok__hp i { background: #9fd9bd; }
+/* fallen units: faded, grayscale, and always beneath the living */
+.tok.is-dead { z-index: 2; opacity: .32; filter: grayscale(.85); }
 .ar-card--a1 { border-color: var(--red-2); box-shadow: inset 3px 0 0 var(--ember); }
 .ar-card--b1 { border-color: var(--jade-2); box-shadow: inset -3px 0 0 #9fd9bd; }
 .ar-card--dead { opacity: .45; filter: grayscale(.8); }

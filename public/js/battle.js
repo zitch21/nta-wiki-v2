@@ -9,9 +9,9 @@
    1v1 simplifications (stated in the UI): multi-target/AoE collapses to the
    single target and ally effects sit idle. */
 
-import { db, state, esc, findTroop, findExclusive, allCommon } from './core.js?v=3.0.25';
-import { potState, seasonTotals } from './potential.js?v=3.0.25';
-import { effectCategory } from './advisor.js?v=3.0.25';
+import { db, state, esc, findTroop, findExclusive, allCommon } from './core.js?v=3.0.26';
+import { potState, seasonTotals } from './potential.js?v=3.0.26';
+import { effectCategory } from './advisor.js?v=3.0.26';
 
 /* ---------- helpers ---------- */
 const rng = Math.random;
@@ -223,7 +223,7 @@ export function simulateTeamBattle(setupsA, setupsB) {
   const gap = () => {
     let m = Infinity;
     for (const x of aliveIn('a')) for (const y of aliveIn('b')) m = Math.min(m, dist(x.pos, y.pos));
-    return m === Infinity ? 0 : m;
+    return m === Infinity ? null : m;
   };
   const log = (f, k, text, extra) => ev.push({
     r: round, side: f ? f.team : null, unit: f ? f.unit : null, k, text,

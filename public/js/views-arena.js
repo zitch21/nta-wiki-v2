@@ -3,8 +3,8 @@
    Supports 1v1 and 2v2 team battles (ally effects live).
    Phase 1 extras: pause/resume, keyboard controls, win-rate series,
    share links, damage-source breakdown, copy summary. */
-import { db, state, esc, toast, troopPic, findTroop, findExclusive, allCommon } from './core.js?v=3.0.25';
-import { simulateTeamBattle, simulateTeamSeries, battleSideHtml, battleSetupHtml, applyBattleChange, battleDefaults } from './battle.js?v=3.0.25';
+import { db, state, esc, toast, troopPic, findTroop, findExclusive, allCommon } from './core.js?v=3.0.26';
+import { simulateTeamBattle, simulateTeamSeries, battleSideHtml, battleSetupHtml, applyBattleChange, battleDefaults } from './battle.js?v=3.0.26';
 
 /* must match the CSS: .arena__board cells (fluid — positions come from tile offsets) */
 const R = (n) => Math.max(0, Math.round(n));
@@ -293,6 +293,7 @@ export function initArena(root) {
     let i = 0, speed = 1, paused = false, ended = false;
 
     /* ---- board helpers: responsive — read positions straight off the tiles, relative to the token layer ---- */
+    const fmtDist = (d) => d == null ? '\u2014' : `${d} tile${d === 1 ? '' : 's'} apart`;
     const tileAt = (p) => board.querySelector(`[data-r="${p.r}"][data-c="${p.c}"]`);
     const xy = (p) => {
       const t = tileAt(p);
@@ -360,10 +361,12 @@ export function initArena(root) {
     const paintTok = (unit, ev) => {
       const snap = ev.units[unit];
       walkTok(unit, ev);
+      const dead = snap.hp <= 0;
       const st = body.querySelector(`#tok-st-${unit}`);
-      if (st) st.innerHTML = statusChips(snap);
+      if (st) st.innerHTML = dead ? '' : statusChips(snap);
       const tok = body.querySelector(`#tok-${unit}`);
       if (tok) {
+        tok.classList.toggle('is-dead', dead);
         const hp = tok.querySelector('.tok__hp i');
         if (hp) hp.style.width = (snap.hpMax ? Math.max(0, snap.hp / snap.hpMax * 100) : 0) + '%';
         const rage = tok.querySelector('.tok__rage i');
@@ -438,7 +441,7 @@ export function initArena(root) {
       const ev = res.events[i++];
       for (const u of unitKeys) paintTok(u, ev);
       { const rd = body.querySelector('#ar-round'); if (rd && ev.r > 0) rd.textContent = ev.r; }
-      { const dist = body.querySelector('#ar-dist'); if (dist) dist.textContent = `${ev.d} tile${ev.d === 1 ? '' : 's'} apart`; }
+      { const dist = body.querySelector('#ar-dist'); if (dist) dist.textContent = fmtDist(ev.d); }
       if (['basic', 'crit', 'skill'].includes(ev.k) && ev.unit) {
         const atk = ev.pos[ev.unit];
         for (const u of unitKeys) {
@@ -471,7 +474,7 @@ export function initArena(root) {
       showBanner();
       showBreakdown();
       const rd = body.querySelector('#ar-round'); if (rd) rd.textContent = res.rounds;
-      const dist = body.querySelector('#ar-dist'); if (dist) dist.textContent = `${last.d} tile${last.d === 1 ? '' : 's'} apart`;
+      const dist = body.querySelector('#ar-dist'); if (dist) dist.textContent = fmtDist(last.d);
       setPauseBtn();
     };
     body.querySelector('[data-ar-skip]').addEventListener('click', doSkip);

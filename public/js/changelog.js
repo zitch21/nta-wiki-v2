@@ -3,6 +3,16 @@
 
 export const RELEASES = [
   {
+    v: '3.0.26', label: 'The polish pass',
+    notes: [
+      'Fixed arena token placement after the responsive board change — tokens sit exactly inside their tiles at any screen size',
+      'Fixed the Cavalry counter — "Counter Shield Soldier" now resolves to Shieldmen (+40% & pierce, or \u221240% guard)',
+      'Fallen units are now faded grayscale bodies beneath the living, so a corpse can never hide a fighter on the same tile',
+      'Distance readout shows \u2014 instead of "0 tiles apart" once a team is wiped; the Versus mini-map always shows the living token',
+      'Responsive 11\u00d711 arena board (no horizontal scroll on phones) and the "What\u2019s new" release-notes dialog (footer version button)'
+    ]
+  },
+  {
     v: '3.0.22', label: 'The armory & data pack',
     notes: [
       'Compare effects — pick 2\u20133 Common effects side by side with damage/survival pays and the quartermaster\u2019s read (Common Armory)',
