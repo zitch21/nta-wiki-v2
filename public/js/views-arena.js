@@ -3,8 +3,8 @@
    Supports 1v1 and 2v2 team battles (ally effects live).
    Phase 1 extras: pause/resume, keyboard controls, win-rate series,
    share links, damage-source breakdown, copy summary. */
-import { db, state, esc, toast, troopPic, findTroop, findExclusive, allCommon } from './core.js?v=3.0.26';
-import { simulateTeamBattle, simulateTeamSeries, battleSideHtml, battleSetupHtml, applyBattleChange, battleDefaults } from './battle.js?v=3.0.26';
+import { db, state, esc, toast, troopPic, findTroop, findExclusive, allCommon } from './core.js?v=3.0.27';
+import { simulateTeamBattle, simulateTeamSeries, battleSideHtml, battleSetupHtml, applyBattleChange, battleDefaults } from './battle.js?v=3.0.27';
 
 /* must match the CSS: .arena__board cells (fluid — positions come from tile offsets) */
 const R = (n) => Math.max(0, Math.round(n));
@@ -129,10 +129,12 @@ function tokenHtml(unit, snap, troop) {
   const hpPct = snap.hpMax ? Math.max(0, snap.hp / snap.hpMax * 100) : 0;
   const ragePct = snap.rageMax ? snap.rage / snap.rageMax * 100 : 0;
   return `<div class="tok tok--${unit}" id="tok-${unit}">
-      ${troopPic(troop, troop.name)}
-      <div class="tok__st" id="tok-st-${unit}"></div>
-      <div class="tok__rage"><i style="width:${ragePct}%"></i></div>
-      <div class="tok__hp"><i style="width:${hpPct}%"></i></div>
+      <div class="tok__body">
+        ${troopPic(troop, troop.name)}
+        <div class="tok__st" id="tok-st-${unit}"></div>
+        <div class="tok__rage"><i style="width:${ragePct}%"></i></div>
+        <div class="tok__hp"><i style="width:${hpPct}%"></i></div>
+      </div>
     </div>`;
 }
 
@@ -396,6 +398,133 @@ export function initArena(root) {
       fx.appendChild(el);
       setTimeout(() => el.remove(), 550);
     };
+
+    /* ---------- action indicators (floating text + token reactions) ---------- */
+    const floatText = (units, text, kind, lift) => {
+      const list = Array.isArray(units) ? units : [units];
+      let n = 0;
+      for (const u of list) {
+        const p = lastPos[u];
+        if (!p) continue;
+        const o = xy(p);
+        if (!o) continue;
+        const el = document.createElement('span');
+        el.className = 'flt flt--' + kind;
+        el.textContent = text;
+        el.style.left = (o.x + o.w / 2 + (list.length > 1 ? (n % 2 ? 1 : -1) * o.w * 0.22 : 0)) + 'px';
+        el.style.top = (o.y + o.h * 0.12 - (lift || 0)) + 'px';
+        if (n) el.style.animationDelay = (n * 60) + 'ms';
+        fx.appendChild(el);
+        const kill = setTimeout(() => el.remove(), 1100 + n * 60);
+        el.addEventListener('animationend', () => { clearTimeout(kill); el.remove(); }, { once: true });
+        n++;
+      }
+    };
+    const tokEl = (u) => body.querySelector('#tok-' + u);
+    const pulse = (u, cls, ms) => {
+      const tok = tokEl(u);
+      if (!tok) return;
+      tok.classList.remove(cls);
+      void tok.offsetWidth; /* restart the animation */
+      tok.classList.add(cls);
+      setTimeout(() => tok.classList.remove(cls), ms);
+    };
+    const lunge = (by, toPos, ev) => {
+      const tok = tokEl(by);
+      if (!tok) return;
+      const from = ev.pos[by];
+      const a = xy(from), b = xy(toPos);
+      if (!a || !b) return;
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const len = Math.hypot(dx, dy);
+      if (len < 1) return;
+      const reach = Math.min(a.w * 0.4, len * 0.55);
+      tok.style.setProperty('--lx', ((dx / len) * reach).toFixed(1) + 'px');
+      tok.style.setProperty('--ly', ((dy / len) * reach).toFixed(1) + 'px');
+      pulse(by, 'is-lunge', 300);
+    };
+    const applyFx = (ev) => {
+      const f = ev.fx;
+      if (!f) return;
+      const by = f.by || null;
+      const onList = Array.isArray(f.on) ? f.on : (f.on ? [f.on] : []);
+      switch (f.type) {
+        case 'hit': {
+          if (by && f.on) { lunge(by, ev.pos[f.on], ev); strike(ev.pos[by], ev.pos[f.on], !!f.skill); }
+          for (const u of onList) {
+            const p = ev.pos[u];
+            if (p) flash(p, 'tile--impact');
+            pulse(u, 'is-struck', 240);
+          }
+          if (f.shout && by) floatText(by, String(f.shout).toUpperCase() + '!', 'skill', 30);
+          if (f.dmg > 0) floatText(f.on, (f.crit ? 'CRIT ' : '') + '\u2212' + f.dmg, f.crit ? 'crit' : (f.skill ? 'skilldmg' : 'dmg'), f.shout ? 6 : 0);
+          if (f.killed) setTimeout(() => floatText(f.on, 'KO', 'ko'), 140);
+          break;
+        }
+        case 'dodge': {
+          if (by && f.on) lunge(by, ev.pos[f.on], ev);
+          pulse(f.on, 'is-dodge', 320);
+          floatText(f.on, 'DODGE!', 'dodge');
+          break;
+        }
+        case 'parry': {
+          if (by && f.on) lunge(by, ev.pos[f.on], ev);
+          pulse(f.on, 'is-dodge', 300);
+          floatText(f.on, 'PARRY!', 'parry');
+          break;
+        }
+        case 'block': {
+          if (by && f.on) lunge(by, ev.pos[f.on], ev);
+          pulse(f.on, 'is-struck', 240);
+          floatText(f.on, 'BLOCK!', 'block');
+          break;
+        }
+        case 'guard': {
+          pulse(f.on, 'is-struck', 240);
+          floatText(f.on, 'GUARDED', 'guard');
+          break;
+        }
+        case 'exec': {
+          if (by && f.on) { lunge(by, ev.pos[f.on], ev); strike(ev.pos[by], ev.pos[f.on], true); }
+          pulse(f.on, 'is-struck', 300);
+          floatText(f.on, 'EXECUTED!', 'ko');
+          break;
+        }
+        case 'heal': {
+          pulse(onList[0], 'is-healed', 400);
+          floatText(f.on, '+' + f.amt, 'heal');
+          break;
+        }
+        case 'dot': {
+          const kind = { POISON: 'dotpoison', BURN: 'dotburn', BLEED: 'dotbleed', SCORCH: 'dotburn', THORNS: 'dotthorn' }[f.label] || 'dot';
+          for (const u of onList) {
+            const p = ev.pos[u];
+            if (p) flash(p, 'tile--impact');
+            pulse(u, 'is-struck', 220);
+          }
+          floatText(f.on, `${f.label} \u2212${f.amt}`, kind);
+          break;
+        }
+        case 'status': {
+          for (const u of onList) pulse(u, 'is-struck', 240);
+          floatText(f.on, f.label, 'status', 4);
+          break;
+        }
+        case 'buff': {
+          for (const u of onList) pulse(u, 'is-buffed', 500);
+          floatText(f.on, f.label, 'buff', 4);
+          break;
+        }
+        case 'shield': {
+          for (const u of onList) pulse(u, 'is-buffed', 500);
+          floatText(f.on, f.amt ? `+${f.amt} SHIELD` : (f.label || 'SHIELD'), 'shield', 4);
+          break;
+        }
+        default: {
+          if (f.label) floatText(f.on || f.by, f.label, 'status', 4);
+        }
+      }
+    };
     const line = (ev) => {
       const li = document.createElement('li');
       li.className = `bt-log__item bt-log__item--${ev.side || 'n'} k-${ev.k}`;
@@ -442,7 +571,10 @@ export function initArena(root) {
       for (const u of unitKeys) paintTok(u, ev);
       { const rd = body.querySelector('#ar-round'); if (rd && ev.r > 0) rd.textContent = ev.r; }
       { const dist = body.querySelector('#ar-dist'); if (dist) dist.textContent = fmtDist(ev.d); }
-      if (['basic', 'crit', 'skill'].includes(ev.k) && ev.unit) {
+      if (ev.fx) {
+        applyFx(ev);
+      } else if (['basic', 'crit', 'skill'].includes(ev.k) && ev.unit) {
+        /* fallback for events without structured fx metadata */
         const atk = ev.pos[ev.unit];
         for (const u of unitKeys) {
           if (u[0] === ev.unit[0] || u === ev.unit) continue;

@@ -3,6 +3,14 @@
 
 export const RELEASES = [
   {
+    v: '3.0.27', label: 'Action indicators',
+    notes: [
+      'Floating battle indicators in the Arena — damage numbers, CRIT, DODGE!, PARRY!, BLOCK!, GUARDED, EXECUTED!, KO, heals and shields, plus status callouts (POISON, BURN, BLEED, STUN, SILENCE, DISARM, INSPIRE, STANCE) and the active skill\u2019s name when it fires',
+      'Attack animations — the attacker lunges toward the target, the struck token recoils, dodgers sidestep, and healers/buffers pulse gold',
+      'The arena\u2019s combat animations now run even when the OS asks for reduced motion (site-wide reduced-motion shrinks animations to .001ms; the arena overrides that so hits and dodges stay visible)'
+    ]
+  },
+  {
     v: '3.0.26', label: 'The polish pass',
     notes: [
       'Fixed arena token placement after the responsive board change — tokens sit exactly inside their tiles at any screen size',

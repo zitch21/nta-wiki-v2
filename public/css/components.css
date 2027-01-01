@@ -511,6 +511,55 @@ body.builds-open { overflow: hidden; }
 .tok--b .tok__hp i { background: var(--jade); }
 .tok__rage { position: absolute; left: 2px; right: 2px; bottom: 16%; height: 7%; background: var(--ink); }
 .tok__rage i { display: block; height: 100%; background: var(--gold); transition: width .35s; }
+/* body wrapper: keeps the tile-position transform on .tok separate from action animations */
+.tok__body { position: absolute; inset: 0; }
+.tok.is-lunge .tok__body { animation: tokLunge .3s ease-out; }
+@keyframes tokLunge { 45% { transform: translate(var(--lx, 0px), var(--ly, 0px)); } }
+.tok.is-struck .tok__body { animation: tokStruck .24s linear; }
+@keyframes tokStruck { 20% { transform: translate(3px, -2px); } 45% { transform: translate(-3px, 2px); } 70% { transform: translate(2px, 1px); } }
+.tok.is-dodge .tok__body { animation: tokDodge .3s ease-out; }
+@keyframes tokDodge { 40% { transform: translate(-26%, -10%) rotate(-6deg); opacity: .55; } }
+.tok.is-buffed .tok__body { animation: tokBuff .5s ease-out; }
+@keyframes tokBuff { 40% { transform: scale(1.1); filter: drop-shadow(0 0 6px var(--gold)); } }
+.tok.is-healed .tok__body { animation: tokHeal .45s ease-out; }
+@keyframes tokHeal { 40% { transform: scale(1.08); filter: drop-shadow(0 0 6px var(--jade)); } }
+/* floating action indicators */
+.flt { position: absolute; z-index: 9; transform: translate(-50%, -100%); pointer-events: none; white-space: nowrap;
+  font: 700 .82rem/1 var(--display); letter-spacing: .03em; color: var(--cream);
+  text-shadow: 0 1px 0 #000, 1px 1px 0 #000, -1px 1px 0 #000; animation: fltUp 1s ease-out forwards; }
+.flt--dmg { color: var(--straw); }
+.flt--crit { color: var(--gold); font-size: 1.05rem; }
+.flt--skilldmg { color: var(--gold); }
+.flt--skill { color: var(--gold); font-size: .72rem; letter-spacing: .1em; text-transform: uppercase; }
+.flt--dodge { color: var(--gold); font-size: .9rem; letter-spacing: .08em; }
+.flt--parry { color: var(--gold); font-size: .9rem; letter-spacing: .08em; }
+.flt--block { color: var(--jade); font-size: .9rem; letter-spacing: .08em; }
+.flt--guard { color: var(--jade); font-size: .8rem; letter-spacing: .08em; }
+.flt--heal { color: var(--jade); font-size: .9rem; }
+.flt--shield { color: var(--jade); font-size: .78rem; }
+.flt--buff { color: var(--gold); font-size: .78rem; letter-spacing: .08em; }
+.flt--status { color: var(--ember, #e08a5a); font-size: .78rem; letter-spacing: .06em; }
+.flt--dotpoison { color: #b5e0a0; }
+.flt--dotburn { color: var(--ember, #e08a5a); }
+.flt--dotbleed { color: var(--red); }
+.flt--dotthorn { color: #d9c5a5; }
+.flt--ko { color: var(--red); font-size: 1rem; letter-spacing: .1em; }
+@keyframes fltUp { 0% { opacity: 0; transform: translate(-50%, -80%) scale(.85); } 14% { opacity: 1; transform: translate(-50%, -115%) scale(1.06); } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -240%) scale(1); } }
+/* the arena's action feedback IS the content — keep the combat animations running
+   even when the OS asks for reduced motion (the site-wide rule in base.css collapses
+   every animation to .001ms, which would make hits, dodges and floats invisible) */
+@media (prefers-reduced-motion: reduce) {
+  .flt { animation-duration: 1s !important; }
+  .tok.is-lunge .tok__body { animation-duration: .3s !important; }
+  .tok.is-struck .tok__body { animation-duration: .24s !important; }
+  .tok.is-dodge .tok__body { animation-duration: .3s !important; }
+  .tok.is-buffed .tok__body { animation-duration: .5s !important; }
+  .tok.is-healed .tok__body { animation-duration: .45s !important; }
+  .strike { animation-duration: .5s !important; }
+  .arena__board .tile.tile--impact { animation-duration: .55s !important; }
+  .arena__board .tile.tile--cast { animation-duration: .55s !important; }
+  .tok__st .tag { animation-duration: 2.6s !important; }
+}
 /* floating statuses */
 .tok__st { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); display: flex; gap: 3px; margin-bottom: 3px; white-space: nowrap; z-index: 6; }
 .tok__st .tag { font-size: .5rem; padding: 2px 4px 1px; animation: tokfloat 2.6s ease-in-out infinite; }
