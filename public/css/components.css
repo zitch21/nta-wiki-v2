@@ -523,6 +523,60 @@ body.builds-open { overflow: hidden; }
 @keyframes tokBuff { 40% { transform: scale(1.1); filter: drop-shadow(0 0 6px var(--gold)); } }
 .tok.is-healed .tok__body { animation: tokHeal .45s ease-out; }
 @keyframes tokHeal { 40% { transform: scale(1.08); filter: drop-shadow(0 0 6px var(--jade)); } }
+/* ---------- skill animations: projectiles, slashes, rings, spin ---------- */
+.proj { position: absolute; z-index: 7; pointer-events: none; width: 0; height: 0; animation: projFly .32s linear forwards; }
+.proj::before {
+  content: ""; position: absolute; left: 0; top: 0; width: 16px; height: 3px; margin-top: -1.5px;
+  background: linear-gradient(90deg, transparent, var(--straw)); border-radius: 2px;
+  transform-origin: left center; transform: rotate(var(--ang, 0deg));
+  box-shadow: 0 0 5px var(--straw);
+}
+.proj::after {
+  content: ""; position: absolute; left: 14px; top: 0; width: 0; height: 0; margin-top: -5px;
+  border-left: 7px solid var(--straw); border-top: 5px solid transparent; border-bottom: 5px solid transparent;
+  transform-origin: left center; transform: rotate(var(--ang, 0deg));
+}
+.proj--bolt::before { background: linear-gradient(90deg, transparent, var(--gold)); box-shadow: 0 0 5px var(--gold); height: 2px; }
+.proj--bolt::after { border-left-color: var(--gold); }
+.proj--poison::before { background: linear-gradient(90deg, transparent, #9bdc7a); box-shadow: 0 0 6px #7fd05d; }
+.proj--poison::after { border-left-color: #9bdc7a; }
+.proj--fire::before { background: radial-gradient(circle at right center, #ffdc7a, #e0622a 60%, transparent); width: 20px; height: 10px; margin-top: -5px; border-radius: 50%; box-shadow: 0 0 10px #e0622a, 0 0 18px #ff9c3f; }
+.proj--fire::after { border: none; }
+.proj--spear::before { width: 26px; height: 2px; background: linear-gradient(90deg, transparent, var(--jade)); box-shadow: 0 0 6px var(--jade); }
+.proj--spear::after { left: 24px; border-left-color: var(--jade); margin-top: -4px; border-top-width: 4px; border-bottom-width: 4px; }
+.proj--axe::before { width: 12px; height: 12px; margin-top: -6px; border-radius: 2px; background: var(--gold); box-shadow: 0 0 6px var(--gold); }
+.proj--axe::after { display: none; }
+@keyframes projFly {
+  0% { transform: translate(0, 0); opacity: 0; }
+  8% { opacity: 1; }
+  88% { opacity: 1; }
+  100% { transform: translate(var(--dx, 0px), var(--dy, 0px)); opacity: .9; }
+}
+.slashfx {
+  position: absolute; z-index: 7; pointer-events: none; width: var(--sw, 40px); height: 4px; margin: -2px 0 0 calc(var(--sw, 40px) / -2);
+  background: linear-gradient(90deg, transparent, #fff6dc, var(--straw), transparent);
+  box-shadow: 0 0 8px var(--straw); border-radius: 3px;
+  animation: slashfx .3s ease-out forwards;
+}
+.slashfx--skill { height: 6px; margin-top: -3px; background: linear-gradient(90deg, transparent, #fff, var(--gold), var(--ember), transparent); box-shadow: 0 0 10px var(--gold); }
+@keyframes slashfx {
+  0% { transform: rotate(-38deg) scaleX(.15) scaleY(.6); opacity: 0; }
+  40% { transform: rotate(-38deg) scaleX(1.1) scaleY(1.2); opacity: 1; }
+  100% { transform: rotate(-38deg) scaleX(1.25) scaleY(2.4); opacity: 0; }
+}
+.ringfx {
+  position: absolute; z-index: 5; pointer-events: none; border-radius: 50%;
+  border: 3px solid var(--gold); box-shadow: 0 0 14px var(--gold), inset 0 0 18px rgb(217 164 65 / .35);
+  animation: ringfx .5s ease-out forwards;
+}
+.ringfx--spin { border-color: var(--ember, #e08a5a); box-shadow: 0 0 14px var(--ember, #e08a5a), inset 0 0 18px rgb(224 138 90 / .35); }
+@keyframes ringfx {
+  0% { transform: scale(.15); opacity: .95; }
+  60% { opacity: .75; }
+  100% { transform: scale(1); opacity: 0; }
+}
+.tok.is-spin .tok__body { animation: tokSpin .42s ease-in-out; }
+@keyframes tokSpin { 50% { transform: rotate(180deg) scale(1.06); } 100% { transform: rotate(360deg); } }
 /* floating action indicators */
 .flt { position: absolute; z-index: 9; transform: translate(-50%, -100%); pointer-events: none; white-space: nowrap;
   font: 700 .82rem/1 var(--display); letter-spacing: .03em; color: var(--cream);
@@ -555,6 +609,10 @@ body.builds-open { overflow: hidden; }
   .tok.is-dodge .tok__body { animation-duration: .3s !important; }
   .tok.is-buffed .tok__body { animation-duration: .5s !important; }
   .tok.is-healed .tok__body { animation-duration: .45s !important; }
+  .tok.is-spin .tok__body { animation-duration: .42s !important; }
+  .proj { animation-duration: .32s !important; }
+  .slashfx { animation-duration: .3s !important; }
+  .ringfx { animation-duration: .5s !important; }
   .strike { animation-duration: .5s !important; }
   .arena__board .tile.tile--impact { animation-duration: .55s !important; }
   .arena__board .tile.tile--cast { animation-duration: .55s !important; }

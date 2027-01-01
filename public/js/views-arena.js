@@ -3,8 +3,8 @@
    Supports 1v1 and 2v2 team battles (ally effects live).
    Phase 1 extras: pause/resume, keyboard controls, win-rate series,
    share links, damage-source breakdown, copy summary. */
-import { db, state, esc, toast, troopPic, findTroop, findExclusive, allCommon } from './core.js?v=3.0.27';
-import { simulateTeamBattle, simulateTeamSeries, battleSideHtml, battleSetupHtml, applyBattleChange, battleDefaults } from './battle.js?v=3.0.27';
+import { db, state, esc, toast, troopPic, findTroop, findExclusive, allCommon } from './core.js?v=3.0.28';
+import { simulateTeamBattle, simulateTeamSeries, battleSideHtml, battleSetupHtml, applyBattleChange, battleDefaults } from './battle.js?v=3.0.28';
 
 /* must match the CSS: .arena__board cells (fluid — positions come from tile offsets) */
 const R = (n) => Math.max(0, Math.round(n));
@@ -443,6 +443,49 @@ export function initArena(root) {
       tok.style.setProperty('--ly', ((dy / len) * reach).toFixed(1) + 'px');
       pulse(by, 'is-lunge', 300);
     };
+    /* ---- skill motion helpers ---- */
+    const tileMid = (pos) => { const o = xy(pos); return o ? { x: o.x + o.w / 2, y: o.y + o.h / 2, w: o.w } : null; };
+    /* projectile from one tile centre to another (arrow / bolt / poison / fire / spear / axe) */
+    const projFx = (fromPos, toPos, kind, delay) => {
+      const a = tileMid(fromPos), b = tileMid(toPos);
+      if (!a || !b) return;
+      const make = () => {
+        const el = document.createElement('span');
+        el.className = 'proj proj--' + kind;
+        el.style.left = a.x + 'px'; el.style.top = a.y + 'px';
+        el.style.setProperty('--dx', (b.x - a.x).toFixed(1) + 'px');
+        el.style.setProperty('--dy', (b.y - a.y).toFixed(1) + 'px');
+        el.style.setProperty('--ang', (Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI).toFixed(1) + 'deg');
+        fx.appendChild(el);
+        setTimeout(() => el.remove(), 520);
+      };
+      if (delay) setTimeout(make, delay); else make();
+    };
+    /* melee slash arc on the target tile */
+    const slashFx = (pos, skill) => {
+      const o = xy(pos); if (!o) return;
+      const el = document.createElement('span');
+      el.className = 'slashfx' + (skill ? ' slashfx--skill' : '');
+      el.style.left = (o.x + o.w * 0.5) + 'px';
+      el.style.top = (o.y + o.h * 0.5) + 'px';
+      el.style.setProperty('--sw', (o.w * 0.9).toFixed(1) + 'px');
+      fx.appendChild(el);
+      setTimeout(() => el.remove(), 360);
+    };
+    /* expanding ring centred on a tile (Whirlwind / Earthshaker / Sweep / Dance) */
+    const ringFx = (pos, radius, cls) => {
+      const a = tileMid(pos); if (!a) return;
+      const size = a.w * (2 * radius + 1) * 0.92;
+      const el = document.createElement('span');
+      el.className = 'ringfx' + (cls ? ' ' + cls : '');
+      el.style.left = a.x + 'px'; el.style.top = a.y + 'px';
+      el.style.width = size.toFixed(1) + 'px'; el.style.height = size.toFixed(1) + 'px';
+      el.style.marginLeft = (-size / 2).toFixed(1) + 'px'; el.style.marginTop = (-size / 2).toFixed(1) + 'px';
+      fx.appendChild(el);
+      setTimeout(() => el.remove(), 520);
+    };
+    const RING_RADIUS = { Whirlwind: 2, Earthshaker: 2, Sweep: 3, 'Unbridled Dance': 2 };
+    const PROJ_MOTION = { arrow: true, bolt: true, poison: true, fire: true, spear: true, axe: true };
     const applyFx = (ev) => {
       const f = ev.fx;
       if (!f) return;
@@ -450,7 +493,27 @@ export function initArena(root) {
       const onList = Array.isArray(f.on) ? f.on : (f.on ? [f.on] : []);
       switch (f.type) {
         case 'hit': {
-          if (by && f.on) { lunge(by, ev.pos[f.on], ev); strike(ev.pos[by], ev.pos[f.on], !!f.skill); }
+          const motion = f.motion || 'slash';
+          if (by) flash(ev.pos[by], 'tile--cast');
+          if (PROJ_MOTION[motion] && by && f.on) {
+            const rapid = f.skill === 'Rapid Fire';
+            if (!rapid || f.shout) {
+              const n = rapid ? 3 : 1;
+              for (let k = 0; k < n; k++) projFx(ev.pos[by], ev.pos[f.on], motion, k * 110);
+            }
+          } else if (motion === 'ring' || motion === 'spin') {
+            if (f.shout || !f.skill) {
+              ringFx(ev.pos[by], RING_RADIUS[f.skill] || 2, motion === 'spin' ? 'ringfx--spin' : '');
+              if (motion === 'spin') pulse(by, 'is-spin', 420);
+            }
+            if (by && f.on) strike(ev.pos[by], ev.pos[f.on], true);
+          } else if (motion === 'dash') {
+            if (by && f.on) { strike(ev.pos[by], ev.pos[f.on], true); lunge(by, ev.pos[f.on], ev); }
+          } else {
+            /* melee slash / thrust */
+            if (by && f.on) { lunge(by, ev.pos[f.on], ev); strike(ev.pos[by], ev.pos[f.on], !!f.skill); }
+            if (f.on) slashFx(ev.pos[f.on], !!f.skill);
+          }
           for (const u of onList) {
             const p = ev.pos[u];
             if (p) flash(p, 'tile--impact');

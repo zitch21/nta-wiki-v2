@@ -3,6 +3,14 @@
 
 export const RELEASES = [
   {
+    v: '3.0.28', label: 'Skill animations & audit',
+    notes: [
+      'Skill animations in the Arena: arrows, bolts, poison arrows, fireballs and Lancer projectiles fly across the board; Rapid Fire looses three bolts; Whirling Axe spins to its target; melee skills draw a slash arc; Whirlwind, Sweep, Earthshaker and Unbridled Dance show an expanding ring (and the dancer spins)',
+      'Exclusive effects completed: Spear Dodge stacks, Modao Saber Steady Attack max rolls, Guardian Sword +3% stacks, Axe&Shield extra bounces & +20% bash stun, Toxibow Torment / Agony / Destruction, Hunter\u2019s Bow +1 Inspire target, Great Sword kill-chain, Halberd sweep leech, Guandao stack reserve, Mountain Splitting Axe Cleave fork',
+      'Fixed: Iron Shield base is 22.5% (45% below half), Lethal Umbrella +10% always / +20% doubled, Mirror Armor stacks per attacker, Silver Serpent Whip pays per new target, Leech Sword excess-shield cap 36 (level \u00d7 6)'
+    ]
+  },
+  {
     v: '3.0.27', label: 'Action indicators',
     notes: [
       'Floating battle indicators in the Arena — damage numbers, CRIT, DODGE!, PARRY!, BLOCK!, GUARDED, EXECUTED!, KO, heals and shields, plus status callouts (POISON, BURN, BLEED, STUN, SILENCE, DISARM, INSPIRE, STANCE) and the active skill\u2019s name when it fires',

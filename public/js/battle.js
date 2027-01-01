@@ -9,9 +9,9 @@
    1v1 simplifications (stated in the UI): multi-target/AoE collapses to the
    single target and ally effects sit idle. */
 
-import { db, state, esc, findTroop, findExclusive, allCommon } from './core.js?v=3.0.27';
-import { potState, seasonTotals } from './potential.js?v=3.0.27';
-import { effectCategory } from './advisor.js?v=3.0.27';
+import { db, state, esc, findTroop, findExclusive, allCommon } from './core.js?v=3.0.28';
+import { potState, seasonTotals } from './potential.js?v=3.0.28';
+import { effectCategory } from './advisor.js?v=3.0.28';
 
 /* ---------- helpers ---------- */
 const rng = Math.random;
@@ -91,7 +91,9 @@ export function buildFighter(setup) {
     /* runtime state */
     shield: 0, poison: 0, burn: 0, burnDmg: 0, bleed: 0, bleedDmg: 0,
     stun: 0, silence: 0, stance: 0, stanceDr: 0, reload: false,
-    disarm: 0, inspire: 0, block: 0, parry: 0, chopStacks: 0,
+    disarm: 0, inspire: 0, block: 0, parry: 0, chopStacks: 0, chopTarget: null,
+    dodgeBuff: 0, dodgeTurns: 0, guardStacks: 0, steadyLeft: 0, steadyKill: false,
+    healCut: 0, healCutTurns: 0, mirrorSet: null, whipHit: null,
     battleAxeOn: false, copperUsed: false, circleLeech: 0, circleBonus: false,
     longyuanStacks: 0, guillotineAtk: 0, firstStrikeDone: false, silverUsed: false,
     rageFrozen: false, obsidianPhase: 1, dexDodge: 0,
@@ -106,7 +108,7 @@ export function buildFighter(setup) {
   for (const s of (t.skills || [])) {
     if (s.type !== 'passive' || !s.vals) continue;
     const v6 = s.vals.map((v) => v[1]);
-    if (s.name === 'Erratic Attack') { f.erratic = { range: v6[0], pierce: pctMid(v6[1]) }; }
+    if (s.name === 'Erratic Attack') { const rr = String(v6[0]).split('-').map(Number); f.erratic = { lo: rr[0] || 0, hi: rr.length > 1 ? rr[1] : (rr[0] || 0), pierce: pctMid(v6[1]) }; }
     if (s.name === 'Cavalry Suffer') { f.cavalrySuffer = v6[0]; }
     if (s.name === 'Anchor') { f.anchorPct = pctMid(v6[0]); }
     if (s.name === 'Shattered Armor') { f.shattered = pctMid(v6[0]); }
@@ -127,6 +129,8 @@ export function buildFighter(setup) {
       f.atkBase += statMid(ex.atk);
       if (ex.fxName === 'Meteor' || /ATK Range \+1/.test(ex.effect)) { /* handled by Meteor Hammer common below */ }
       if (ex.fxName === 'Dexterity') f.dexDodge = 0.30;
+      if (ex.fxName === 'Steady Attack') f.steadyLeft = 3;
+      if (ex.fxName === 'Enhancement' && f.bash) f.bash.stun = Math.min(1, f.bash.stun + 0.20);
     }
   }
 
@@ -159,7 +163,7 @@ export function buildFighter(setup) {
   f.hp = Math.min(f.hp, f.hpMax);
   f.atkCur = f.atkBase;
   if (f.sim['Longyuan Sword']) f.atkCur = f.atkBase = Math.round(f.atkBase * 1.15);
-  if (f.sim['Lethal Umbrella'] && f.umbrellaDouble === 'atk') f.atkCur = f.atkBase = Math.round(f.atkBase * 1.20);
+  if (f.sim['Lethal Umbrella']) f.atkCur = f.atkBase = Math.round(f.atkBase * (f.umbrellaDouble === 'atk' ? 1.20 : 1.10));
   return f;
 }
 
@@ -176,6 +180,17 @@ const sClassOf = (name) => {
   return null;
 };
 const isRanged = (f) => f.reach > 1;
+
+/* attack motions for the arena's animations */
+const SKILL_MOTION = {
+  'Stab': 'thrust', 'Project': 'spear', 'Disarm': 'slash', 'Whirlwind': 'ring', 'Unbridled Dance': 'spin',
+  'Scatter': 'arrow', 'Rapid Fire': 'bolt', 'Poison Arrow': 'poison', 'Fire Arrow': 'fire',
+  'Shield': 'buff', 'Shield Stance': 'buff', 'Inspire': 'buff',
+  'Charge': 'dash', 'Earthshaker': 'ring', 'Guardian Sword': 'slash', 'Whirling Axe': 'axe',
+  'Leap Slash': 'dash', 'Sweep': 'ring', 'Chop': 'slash', 'Collide': 'dash', 'Equestrian Archery': 'arrow'
+};
+const RANGED_KIND = { 'crossbowman': 'bolt', 'improved-crossbowman': 'bolt', 'toxibowman': 'poison', 'fire-bowman': 'fire' };
+const basicMotion = (f) => ((f.cls === 'Bowman' || f.troop.id === 'bow-cavalry') ? (RANGED_KIND[f.troop.id] || 'arrow') : 'slash');
 
 /* live snapshot for the UI */
 const vis = (f) => ({
@@ -253,6 +268,7 @@ export function simulateTeamBattle(setupsA, setupsB) {
     return amt;
   }
   function heal(f, amount, why, silent) {
+    if (f.healCut > 0) amount *= (1 - f.healCut);
     const before = f.hp;
     f.hp = Math.min(f.hpMax, f.hp + amount);
     if (!silent && f.hp > before) log(f, 'heal', `${f.name} recovers ${R(f.hp - before)} HP (${why}).`, { fx: { type: 'heal', on: f.unit, amt: R(f.hp - before) } });
@@ -339,11 +355,17 @@ export function simulateTeamBattle(setupsA, setupsB) {
     if (o.block > 0) { o.block--; log(o, 'proc', `${o.name} blocks the ${label || 'attack'} completely — the charge's guard negates it.`, { fx: { type: 'block', on: o.unit, by: f.unit } }); return; }
     if (isSkill && o.skillBlock > 0) { o.skillBlock--; log(o, 'proc', `${o.name}'s Jade Pendant guard absorbs the active skill.`, { fx: { type: 'guard', on: o.unit, by: f.unit } }); return; }
 
-    let base = f.erratic ? (f.erratic.range[0] !== undefined ? R(f.erratic.range[0] + rng() * (f.erratic.range[1] - f.erratic.range[0])) : f.atkCur) : f.atkCur;
-    base = f.atkRoll ? R(f.atkRoll[0] + rng() * (f.atkRoll[1] - f.atkRoll[0])) : base;
+    let base = f.atkCur;
+    if (f.erratic) base = R(f.erratic.lo + rng() * (f.erratic.hi - f.erratic.lo));
+    if (f.atkRoll) base = R(f.atkRoll[0] + rng() * (f.atkRoll[1] - f.atkRoll[0]));
+    const steady = f.exclusive && f.exclusive.fxName === 'Steady Attack' && f.atkRoll && (f.steadyLeft > 0 || f.steadyKill);
+    if (steady) { base = f.atkRoll[1]; if (f.steadyLeft > 0) f.steadyLeft--; f.steadyKill = false; }
+    const cleaveProc = f.cleave ? roll(0.50) : false;
     let dmg = base * mult;
 
     const notes = [];
+    if (steady) notes.push('Steady Attack: max roll');
+    if (f.guardStacks > 0) { dmg *= 1 + 0.03 * f.guardStacks; notes.push(`Guardian stacks +${Math.round(f.guardStacks * 3)}%`); f.guardStacks = 0; }
     if (f.counterCls === o.cls) { dmg *= 1.4; notes.push('Counter +40%'); }
     if (o.counterCls === f.cls) { dmg *= 0.60; notes.push(`${o.name}'s Counter guard: attacker ATK \u221240%`); }
     if (f.anchorPct) { dmg *= 1 + f.anchorPct * dd; notes.push(`Anchor +${R(f.anchorPct * dd * 100)}% at ${dd} tiles`); }
@@ -351,7 +373,7 @@ export function simulateTeamBattle(setupsA, setupsB) {
     if (f.cavalrySuffer && o.cls === 'Cavalry') { dmg += mid(f.cavalrySuffer) || 50; notes.push('Cavalry Suffer'); }
     const fm = flagMult(f);
     if (fm !== 1) { dmg *= fm; notes.push(`Army Flag \u00d7${fm > 1 ? '1.2' : '0.8'}`); }
-    if (f.sim['Silver Serpent Whip'] && !f.hitOnce[o.unit]) { dmg *= 1.35; f.hitOnce[o.unit] = true; notes.push('fresh target +35%'); }
+    if (f.sim['Silver Serpent Whip']) { f.whipHit = f.whipHit || {}; if (!f.whipHit[o.unit]) { dmg *= 1.35; f.whipHit[o.unit] = true; notes.push('new target +35%'); } }
     if (f.sim['Darksteel Staff'] && !f.hitOnce[o.unit]) {
       const tr = Math.round(o.hpMax * 0.175);
       extraTrue += tr;
@@ -359,7 +381,7 @@ export function simulateTeamBattle(setupsA, setupsB) {
       notes.push(`Darksteel first strike +${tr} true, ${sh} shield`);
       f.hitOnce[o.unit] = true;
     }
-    if (f.cleave && f.exclusive && f.exclusive.fxName === 'Cleave') { dmg *= 1.3; notes.push('Cleave fork +30%'); }
+    if (f.cleave && f.exclusive && f.exclusive.fxName === 'Cleave' && !cleaveProc) { dmg *= 1.3; notes.push('Cleave fork: no proc → +30%'); }
     if (f.shattered && o.shield > 0) { dmg *= 1 + f.shattered; notes.push('Shattered Armor vs shield'); }
     if (f.sim['Crescent Blade']) dmg *= 1.35;
     if (f.circleBonus) { dmg *= 1.3; f.circleBonus = false; notes.push('Circle Blade ramped +30%'); }
@@ -372,15 +394,15 @@ export function simulateTeamBattle(setupsA, setupsB) {
     let atkDmg = dmg - (f.sim['Darts'] ? dmg * 0.35 : 0);
 
     const dex = Math.max(0, (o.dexDodge || 0) - 0.10 * Math.max(0, dd - 1));
-    const dodge = (f.sim['Meteor Hammer'] ? 0.5 : 1) * ((o.sim['Dodge Boots'] ? 0.225 : 0) + (!isSkill ? dex : 0));
+    const dodge = (f.sim['Meteor Hammer'] ? 0.5 : 1) * ((o.sim['Dodge Boots'] ? 0.225 : 0) + (o.dodgeBuff || 0) + dex);
     if (roll(dodge)) { log(o, 'miss', `${o.name} dodges the ${label || 'attack'}.`, { fx: { type: 'dodge', on: o.unit, by: f.unit } }); return; }
 
     let dr = 0;
-    if (o.sim['Iron Shield'] && !isRanged(f)) dr += 0.45 * (o.hp < o.hpMax * 0.5 ? 2 : 1);
+    if (o.sim['Iron Shield'] && !isRanged(f)) dr += 0.225 * (o.hp < o.hpMax * 0.5 ? 2 : 1);
     if (o.sim['Rattan Shield'] && isRanged(f)) dr += 0.45 * (o.hp < o.hpMax * 0.5 ? 0.5 : 1);
     if (o.sim['Obsidian Armor']) dr += o.obsidianPhase === 1 ? 0.60 : 0;
-    if (o.sim['Mirror Armor']) dr += 0.04;
-    if (o.sim['Lethal Umbrella'] && o.umbrellaDouble === 'dr') dr += 0.20;
+    if (o.sim['Mirror Armor']) { o.mirrorSet = o.mirrorSet || {}; o.mirrorSet[f.unit] = 1; dr += Math.min(0.60, 0.04 * Object.keys(o.mirrorSet).length); }
+    if (o.sim['Lethal Umbrella']) dr += o.umbrellaDouble === 'dr' ? 0.20 : 0.10;
     if (o.radiantDr) dr += o.radiantDr;
     if (o.stance > 0) dr += o.stanceDr;
     let pierce = 0;
@@ -422,7 +444,9 @@ export function simulateTeamBattle(setupsA, setupsB) {
       f.dmgDealt += total;
       f.dmgBy[crit ? 'crit' : 'basic'] += R(Math.max(0, atkDmg));
       f.dmgBy.true += R(trueDmg);
+      if (o.exclusive && o.exclusive.fxName === 'Guardian Sword') o.guardStacks = (o.guardStacks || 0) + 1;
     }
+    if (o.hp <= 0 && f.exclusive && f.exclusive.fxName === 'Steady Attack') f.steadyKill = true;
 
     /* on-hit procs */
     if (f.sim['Cureblade'] && total > 0) {
@@ -449,11 +473,16 @@ export function simulateTeamBattle(setupsA, setupsB) {
         notes.push(`Qiankun splashes ${u.name} ${sp} true`);
       }
     }
-    if (f.cleave && roll(0.50)) {
-      for (const u of around(o.pos, 1).slice(0, 4)) {
+    if (f.cleave && cleaveProc) {
+      const clTargets = around(o.pos, 1).slice(0, 4);
+      for (const u of clTargets) {
         const cl = R(f.atkCur * 0.70);
         u.hp -= cl; f.dmgDealt += cl; f.dmgBy.proc += cl;
         notes.push(`Cleave hits ${u.name} ${cl}`);
+      }
+      if (f.exclusive && f.exclusive.fxName === 'Cleave' && clTargets.length) {
+        const sh = grantShield(f, 6 * clTargets.length);
+        notes.push(`Cleave fork: +${sh} shield`);
       }
     }
 
@@ -482,7 +511,7 @@ export function simulateTeamBattle(setupsA, setupsB) {
     const kindTxt = isSkill ? 'ACTIVE' : (crit ? 'CRIT' : 'attacks');
     log(f, isSkill ? 'skill' : (crit ? 'crit' : 'basic'),
       `${f.name} ${kindTxt}${label ? ' — ' + label : ''}: ${R(atkDmg)} dmg${R(trueDmg) ? ` + ${R(trueDmg)} true` : ''} → ${o.name} at ${R(Math.max(0, o.hp))}/${R(o.hpMax)} HP${notes.length ? ' (' + notes.join(', ') + ')' : ''}${crit ? ' · crit ×1.65' : ''}`,
-      { fx: { type: 'hit', by: f.unit, on: o.unit, dmg: R(atkDmg) + R(trueDmg), crit, skill: isSkill ? activeSkill : null, shout: (isSkill && skillShoutPending) ? activeSkill : null, killed: o.hp <= 0 } });
+      { fx: { type: 'hit', by: f.unit, on: o.unit, dmg: R(atkDmg) + R(trueDmg), crit, skill: isSkill ? activeSkill : null, shout: (isSkill && skillShoutPending) ? activeSkill : null, killed: o.hp <= 0, motion: isSkill ? (SKILL_MOTION[activeSkill] || basicMotion(f)) : basicMotion(f) } });
     if (isSkill) skillShoutPending = false;
 
     /* Improved Crossbow exclusive: knock the target back a tile at max range */
@@ -534,6 +563,11 @@ export function simulateTeamBattle(setupsA, setupsB) {
         const hits = inRange(99).filter((u) => line.some((p) => p.r === u.pos.r && p.c === u.pos.c)).slice(0, 4);
         for (const u of (hits.length ? hits : [t])) attackOnce(f, u, 1.5, { isSkill: true, label: 'Stab' });
         heal(f, (f.hpMax - f.hp) * 0.30, 'Stab heals 30% of lost HP');
+        if (f.exclusive && f.exclusive.fxName === 'Stab') {
+          const cnt = hits.length || 1;
+          f.dodgeBuff = Math.min(0.60, 0.15 * cnt); f.dodgeTurns = 3;
+          log(f, 'buff', `${f.name} gains ${Math.round(f.dodgeBuff * 100)}% Dodge for 3 rounds (${cnt} target${cnt === 1 ? '' : 's'} hit).`, { fx: { type: 'buff', on: f.unit, label: 'DODGE +' + Math.round(f.dodgeBuff * 100) + '%' } });
+        }
         break;
       }
       case 'Project': {
@@ -594,16 +628,39 @@ export function simulateTeamBattle(setupsA, setupsB) {
       }
       case 'Poison Arrow': {
         const cand = inRange(f.reach); if (!cand.length) break;
-        const t = cand[Math.floor(rng() * cand.length)];
+        let pool = cand;
+        if (f.exclusive && f.exclusive.fxName === 'Torment') { const fresh = cand.filter((u) => !(u.stun > 0)); if (fresh.length) pool = fresh; }
+        const t = pool[Math.floor(rng() * pool.length)];
         attackOnce(f, t, 1.0, { isSkill: true, label: 'Poison Arrow' });
-        if (t.hp > 0) { t.poison += 6; log(f, 'skill', `${t.name} is poisoned — 6 layers, halving after each trigger.`, { fx: { type: 'status', on: t.unit, label: 'POISON' } }); }
+        if (t.hp > 0) {
+          t.poison += 6;
+          if (f.exclusive && f.exclusive.fxName === 'Agony') { t.poison += R(f.atkCur); t.healCut = 0.90; t.healCutTurns = 3; }
+          log(f, 'skill', `${t.name} is poisoned — ${f.exclusive && f.exclusive.fxName === 'Agony' ? (6 + R(f.atkCur)) : 6} layers, halving after each trigger.`, { fx: { type: 'status', on: t.unit, label: 'POISON' } });
+        }
+        if (t.hp > 0 && f.exclusive && f.exclusive.fxName === 'Torment' && roll(0.72)) {
+          t.stun = Math.max(t.stun, 1);
+          log(f, 'skill', `${f.name}'s Torment paralyzes ${t.name} for a round!`, { fx: { type: 'status', on: t.unit, label: 'PARALYZED' } });
+        }
+        if (t.hp > 0 && f.exclusive && f.exclusive.fxName === 'Agony') {
+          log(f, 'skill', `${t.name}'s healing is cut by 90% for 3 rounds.`, { fx: { type: 'status', on: t.unit, label: 'HEAL CUT' } });
+        }
+        if (f.exclusive && f.exclusive.fxName === 'Destruction') {
+          const ex = R(f.atkCur * 1.5);
+          if (t.hp > 0) { t.hp -= ex; f.dmgDealt += ex; f.dmgBy.true += ex; }
+          const spl = R(ex * 0.5);
+          const nearby = enemiesOf(f).filter((u) => u !== t && u.hp > 0 && u.poison > 0 && dist(u.pos, t.pos) <= 2).slice(0, 4);
+          for (const u of nearby) { u.hp -= spl; f.dmgDealt += spl; f.dmgBy.true += spl; }
+          log(f, 'skill', `${f.name}'s Destruction adds ${ex} true damage${nearby.length ? ` and splashes ${spl} onto ${nearby.map((u) => u.name).join(', ')}` : ''}.`, { fx: { type: 'dot', on: [t.unit, ...nearby.map((u) => u.unit)], amt: ex, label: 'DESTRUCTION' } });
+        }
         break;
       }
       case 'Inspire': {
         f.inspire = 3;
-        const ally = lowestHpAlly(f, f.reach);
-        if (ally) { ally.inspire = 3; log(f, 'skill', `${f.name} Inspires itself and ${ally.name} — ATK +15% for 3 rounds.`, { fx: { type: 'buff', on: [f.unit, ally.unit], label: 'INSPIRE' } }); }
-        else log(f, 'skill', `${f.name} Inspires itself — ATK +15% for 3 rounds.`, { fx: { type: 'buff', on: f.unit, label: 'INSPIRE' } });
+        const nAllies = f.exclusive && f.exclusive.fxName === 'Inspire' ? 2 : 1;
+        const allies = alliesOf(f).filter((u) => dist(u.pos, f.pos) <= f.reach).sort((a, b) => (a.hp / a.hpMax) - (b.hp / b.hpMax)).slice(0, nAllies);
+        for (const al of allies) al.inspire = 3;
+        const on = [f.unit, ...allies.map((u) => u.unit)];
+        log(f, 'skill', allies.length ? `${f.name} Inspires itself and ${allies.map((a) => a.name).join(' and ')} — ATK +15% for 3 rounds.` : `${f.name} Inspires itself — ATK +15% for 3 rounds.`, { fx: { type: 'buff', on, label: 'INSPIRE' } });
         break;
       }
       case 'Fire Arrow': {
@@ -622,7 +679,7 @@ export function simulateTeamBattle(setupsA, setupsB) {
         break;
       }
       case 'Shield Stance': {
-        f.stance = 3; f.stanceDr = 0.55 + (f.exclusive ? 0.05 : 0);
+        f.stance = 3; f.stanceDr = 0.55 + (f.exclusive ? 0.05 * Math.max(1, enemiesOf(f).filter((u) => dist(u.pos, f.pos) <= 1).length) : 0);
         log(f, 'skill', `${f.name} locks into Shield Stance — damage taken −${R(f.stanceDr * 100)}%, but cannot act or build rage for 3 rounds.`, { fx: { type: 'buff', on: f.unit, label: 'STANCE' } });
         break;
       }
@@ -665,6 +722,16 @@ export function simulateTeamBattle(setupsA, setupsB) {
           if (roll(f.bash.stun) && t.hp > 0) { t.stun = Math.max(t.stun, 1); log(f, 'skill', `${t.name} is stunned by the bash.`, { fx: { type: 'status', on: t.unit, label: 'STUN' } }); }
         } else {
           attackOnce(f, t, 1.0, { isSkill: true, label: 'Whirling Axe' });
+          const bounces = f.exclusive && f.exclusive.fxName === 'Enhancement' ? 3 : 1;
+          const hitSet = new Set([t.unit]);
+          let prev = t;
+          for (let b = 0; b < bounces; b++) {
+            const nxt = enemiesOf(f).filter((u) => !hitSet.has(u.unit) && dist(u.pos, prev.pos) <= 3).sort((a, c) => dist(a.pos, prev.pos) - dist(c.pos, prev.pos))[0];
+            if (!nxt) break;
+            hitSet.add(nxt.unit);
+            attackOnce(f, nxt, 1.0, { isSkill: true, label: 'Whirling Axe · bounce' });
+            prev = nxt;
+          }
         }
         break;
       }
@@ -675,17 +742,28 @@ export function simulateTeamBattle(setupsA, setupsB) {
         const lost = t.hpMax - t.hp;
         attackOnce(f, t, 1.25, { isSkill: true, label: `Leap Slash (+${R(lost * 0.10)} from 10% of lost HP)` });
         t.hp -= R(lost * 0.10); f.dmgDealt += R(lost * 0.10); f.dmgBy.proc += R(lost * 0.10);
-        if (f.exclusive && t.hp > 0 && roll(0.85)) attackOnce(f, t, 1.25, { isSkill: true, label: 'Leap Slash · 85% chain slash' });
+        if (f.exclusive && f.exclusive.fxName === 'Leap Slash' && t.hp <= 0 && roll(0.85)) {
+          const nxt = enemiesOf(f).filter((u) => u !== t && u.hp > 0).sort((a, b) => dist(a.pos, f.pos) - dist(b.pos, f.pos))[0];
+          if (nxt) { f.pos = landNear(f, nxt, 1); attackOnce(f, nxt, 1.25, { isSkill: true, label: 'Leap Slash · 85% chain slash' }); }
+        }
         break;
       }
       case 'Sweep': {
         const hits = inRange(3).slice(0, 20);
+        const before = f.dmgDealt;
         for (const u of hits) attackOnce(f, u, dist(u.pos, f.pos) <= 1 ? 0.91 : 0.70, { isSkill: true, label: 'Sweep' });
+        const dealt = f.dmgDealt - before;
+        if (hits.length && dealt > 0 && f.exclusive && f.exclusive.fxName === 'Sweep') heal(f, dealt * 0.20, 'Halberd sweep leech (20%)');
         if (!hits.length) log(f, 'note', `${f.name}'s Sweep finds no one in reach.`);
         break;
       }
       case 'Chop': {
         const t = focus(f); if (!t) break;
+        if (f.chopTarget && f.chopTarget !== t.unit) {
+          if (f.exclusive && f.exclusive.fxName === 'Chop') f.chopStacks = Math.round(f.chopStacks * 50) / 100;
+          else f.chopStacks = 0;
+        }
+        f.chopTarget = t.unit;
         f.chopStacks += 0.30;
         attackOnce(f, t, 1.0, { isSkill: true, label: `Chop (+${R(f.atkCur * f.chopStacks)} stacking true)`, extraTrue: R(f.atkCur * f.chopStacks) });
         break;
@@ -828,6 +906,8 @@ export function simulateTeamBattle(setupsA, setupsB) {
       }
     }
     if (f.sim['Obsidian Armor'] && round === 6) { f.obsidianPhase = 2; log(f, 'note', `${f.name}'s Obsidian Armor wears off — damage taken +50% from now on.`); }
+    if (f.dodgeTurns > 0) { f.dodgeTurns--; if (f.dodgeTurns === 0) f.dodgeBuff = 0; }
+    if (f.healCutTurns > 0) { f.healCutTurns--; if (f.healCutTurns === 0) f.healCut = 0; }
     if (f.disarm > 0) f.disarm--;
     if (f.inspire > 0) f.inspire--;
     if (f.silence > 0) f.silence--;
