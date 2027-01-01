@@ -443,6 +443,16 @@ body.builds-open { overflow: hidden; }
   .build__head small { flex-basis: 100%; margin-left: 0; }
 }
 
+/* ---------- changelog dialog ---------- */
+.rel { padding-top: 12px; border-top: 1px dashed var(--line-soft); }
+.rel:first-child { border-top: 0; padding-top: 4px; }
+.rel__head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.rel__head b { font: 700 1.1rem var(--display); color: var(--gold); }
+.rel__head span { font: 600 .66rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.rel ul { margin: 8px 0 0; padding-left: 18px; }
+.rel li { font-size: .82rem; line-height: 1.55; color: var(--text-soft); margin-bottom: 5px; }
+.rel--current .rel__head b { color: var(--straw); }
+
 /* ---------- effect compare dialog (B1) ---------- */
 .cmp__grid { display: grid; grid-auto-rows: auto; gap: 0; }
 .cmp__grid--2 { grid-template-columns: 110px 1fr 1fr; }
@@ -485,21 +495,21 @@ body.builds-open { overflow: hidden; }
 .tc__row b { font: 700 1.05rem var(--display); color: var(--straw); }
 .tc__row small { font-size: .74rem; color: var(--muted); line-height: 1.45; }
 .arena__stage { display: grid; grid-template-columns: auto minmax(240px, 1fr); gap: 20px; align-items: start; }
-.arena__boardwrap { position: relative; background: var(--ink); border: 2px solid var(--line); padding: 10px; box-shadow: var(--hard-sm, 4px 4px 0 var(--shadow)); max-width: 100%; overflow-x: auto; }
-.arena__board { display: grid; grid-template-columns: repeat(11, 44px); grid-template-rows: repeat(11, 44px); gap: 2px; }
-.arena__board .tile { padding: 0; }
+.arena__boardwrap { position: relative; background: var(--ink); border: 2px solid var(--line); padding: 10px; box-shadow: var(--hard-sm, 4px 4px 0 var(--shadow)); max-width: 100%; }
+.arena__board { display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 2px; }
+.arena__board .tile { aspect-ratio: 1 / 1; padding: 0; }
 .arena__board .tile.ar-flag { color: var(--red); font: 700 1.15rem/1 var(--cjk, serif); display: grid; place-items: center; box-shadow: inset 0 0 0 2px var(--red); z-index: 1; }
-.arena__fx { position: absolute; left: 10px; top: 10px; width: 504px; height: 504px; pointer-events: none; }
-.tok { position: absolute; width: 44px; height: 44px; z-index: 4; transition: transform .15s linear; }
-.tok .pic { display: block; width: 44px; height: 44px; position: relative; }
-.tok .pic .pic__ph { position: absolute; inset: 6px; }
-.tok .pic img { position: absolute; inset: 3px; width: 38px; height: 38px; object-fit: contain; image-rendering: pixelated; }
+.arena__fx { position: absolute; inset: 10px; pointer-events: none; }
+.tok { position: absolute; width: calc((100% - 20px) / 11); aspect-ratio: 1 / 1; z-index: 4; transition: transform .15s linear; }
+.tok .pic { display: block; width: 100%; height: 100%; position: relative; }
+.tok .pic .pic__ph { position: absolute; inset: 13%; }
+.tok .pic img { position: absolute; inset: 7%; width: 86%; height: 86%; object-fit: contain; image-rendering: pixelated; }
 .tok--a .pic img { filter: drop-shadow(1px 1px 0 var(--red-2)); }
 .tok--b .pic img { filter: drop-shadow(1px 1px 0 var(--jade-2)); }
-.tok__hp { position: absolute; left: 2px; right: 2px; bottom: 0; height: 5px; background: var(--ink); border: 1px solid var(--shadow); }
+.tok__hp { position: absolute; left: 2px; right: 2px; bottom: 0; height: 11%; background: var(--ink); border: 1px solid var(--shadow); }
 .tok__hp i { display: block; height: 100%; background: var(--straw); transition: width .35s; }
 .tok--b .tok__hp i { background: var(--jade); }
-.tok__rage { position: absolute; left: 2px; right: 2px; bottom: 7px; height: 3px; background: var(--ink); }
+.tok__rage { position: absolute; left: 2px; right: 2px; bottom: 16%; height: 7%; background: var(--ink); }
 .tok__rage i { display: block; height: 100%; background: var(--gold); transition: width .35s; }
 /* floating statuses */
 .tok__st { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); display: flex; gap: 3px; margin-bottom: 3px; white-space: nowrap; z-index: 6; }

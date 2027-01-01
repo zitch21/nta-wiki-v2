@@ -1,9 +1,9 @@
 /* views-armory.js · Common and Exclusive equipment */
 import {
   db, state, esc, cap, fileSlug, fmt, allCommon, allExclusive, findTroop, itemPic
-} from './core.js?v=3.0.22';
-import { POTENTIAL, potState, bumpPot, savePotential, seasonTotals, setPotRoute } from './potential.js?v=3.0.22';
-import { effectCategory, effectInfo } from './advisor.js?v=3.0.22';
+} from './core.js?v=3.0.23';
+import { POTENTIAL, potState, bumpPot, savePotential, seasonTotals, setPotRoute } from './potential.js?v=3.0.23';
+import { effectCategory, effectInfo } from './advisor.js?v=3.0.23';
 
 const currentKind = (page) => (page ? page.dataset.kind : 'common');
 

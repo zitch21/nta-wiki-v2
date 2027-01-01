@@ -3,11 +3,10 @@
    Supports 1v1 and 2v2 team battles (ally effects live).
    Phase 1 extras: pause/resume, keyboard controls, win-rate series,
    share links, damage-source breakdown, copy summary. */
-import { db, state, esc, toast, troopPic, findTroop, findExclusive, allCommon } from './core.js?v=3.0.22';
-import { simulateTeamBattle, simulateTeamSeries, battleSideHtml, battleSetupHtml, applyBattleChange, battleDefaults } from './battle.js?v=3.0.22';
+import { db, state, esc, toast, troopPic, findTroop, findExclusive, allCommon } from './core.js?v=3.0.23';
+import { simulateTeamBattle, simulateTeamSeries, battleSideHtml, battleSetupHtml, applyBattleChange, battleDefaults } from './battle.js?v=3.0.23';
 
-/* must match the CSS: .arena__board cells */
-const CELL = 44, GAP = 2;
+/* must match the CSS: .arena__board cells (fluid — positions come from tile offsets) */
 const R = (n) => Math.max(0, Math.round(n));
 const CATS = [['basic', 'Basic'], ['crit', 'Crit'], ['true', 'True'], ['poison', 'Poison'], ['burn', 'Burn'], ['bleed', 'Bleed'], ['thorns', 'Thorns'], ['proc', 'Procs']];
 
@@ -293,8 +292,17 @@ export function initArena(root) {
     const unitKeys = Object.keys(res.units);
     let i = 0, speed = 1, paused = false, ended = false;
 
-    /* ---- board helpers ---- */
-    const tileXY = (p) => `translate(${(p.c - 1) * (CELL + GAP)}px, ${(p.r - 1) * (CELL + GAP)}px)`;
+    /* ---- board helpers: responsive — read positions straight off the tiles ---- */
+    const tileAt = (p) => board.querySelector(`[data-r="${p.r}"][data-c="${p.c}"]`);
+    const xy = (p) => {
+      const t = tileAt(p);
+      if (!t) return null;
+      return { x: t.offsetLeft, y: t.offsetTop, w: t.offsetWidth, h: t.offsetHeight };
+    };
+    const tileXY = (p) => {
+      const o = xy(p);
+      return o ? `translate(${o.x}px, ${o.y}px)` : '';
+    };
     const bfsPath = (from, to) => {
       const key = (p) => p.r + ',' + p.c;
       const prev = { [key(from)]: null };
@@ -369,10 +377,12 @@ export function initArena(root) {
       setTimeout(() => tile.classList.remove(cls), 600);
     };
     const strike = (from, to, skill) => {
-      const x1 = (from.c - 1) * (CELL + GAP) + CELL / 2, y1 = (from.r - 1) * (CELL + GAP) + CELL / 2;
-      const x2 = (to.c - 1) * (CELL + GAP) + CELL / 2, y2 = (to.r - 1) * (CELL + GAP) + CELL / 2;
+      const a = xy(from), b2 = xy(to);
+      if (!a || !b2) return;
+      const x1 = a.x + a.w / 2, y1 = a.y + a.h / 2;
+      const x2 = b2.x + b2.w / 2, y2 = b2.y + b2.h / 2;
       const len = Math.hypot(x2 - x1, y2 - y1);
-      if (len < CELL) return;
+      if (len < a.w) return;
       const el = document.createElement('i');
       el.className = 'strike' + (skill ? ' strike--skill' : '');
       el.style.left = x1 + 'px'; el.style.top = y1 + 'px';
@@ -514,6 +524,17 @@ export function initArena(root) {
     };
     document.addEventListener('keydown', onKey);
     keyRemover = () => document.removeEventListener('keydown', onKey);
+
+    /* responsive board: re-place tokens when the viewport changes the tile size */
+    const onResize = () => {
+      for (const u of unitKeys) {
+        const tok = body.querySelector(`#tok-${u}`);
+        if (tok) tok.style.transform = tileXY(lastPos[u]);
+      }
+    };
+    window.addEventListener('resize', onResize);
+    const prevRemover = keyRemover;
+    keyRemover = () => { prevRemover(); window.removeEventListener('resize', onResize); };
 
     step();
   }

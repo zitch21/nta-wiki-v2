@@ -1,0 +1,68 @@
+/* changelog.js · release notes for the "What's new" dialog (D4).
+   Newest first. Keep entries tight — one line per shipped thing. */
+
+export const RELEASES = [
+  {
+    v: '3.0.22', label: 'The armory & data pack',
+    notes: [
+      'Compare effects — pick 2\u20133 Common effects side by side with damage/survival pays and the quartermaster\u2019s read (Common Armory)',
+      'Forge fit-check — every pool card now shows the Quartermaster\u2019s S\u2013D grade for the selected arm before you spend the slot',
+      'Counter cheat-sheet — the 4\u00d74 who-eats-whom matrix and a 24-troop quick reference on the muster',
+      'Skill damage calculator on every dossier — target DR / HP inputs, per-skill output at codex values',
+      'Training ledger on every dossier — recruit + Lv.6 step crops/scrolls/time for any quantity, plus upkeep'
+    ]
+  },
+  {
+    v: '3.0.21', label: 'Team battles',
+    notes: [
+      '2v2 team battles in the Arena — one engine for 1v1 and 2v2, west team acts first',
+      'Ally effects finally live: Army Flag auras, Jade Pendant escort guards, Inspire, escort shields, Cureblade/Helmet ally healing, formation-scaled Project',
+      'Crowd effects hit real packs: Qiankun splash, Axe Cavalry\u2019s Cleave, Spiked Mace kill-novas, Sunfire scorch',
+      'Focus-fire targeting — units strike the weakest enemy in reach, so attackers converge like real formations',
+      'Team banners with survivors, team damage breakdown, team win-rate series, share links for all four loadouts'
+    ]
+  },
+  {
+    v: '3.0.15', label: 'The arena power pack',
+    notes: [
+      'Pause/resume (Space) plus keyboard controls — R re-run, S skip, \u2190/\u2192 speed',
+      'Win-rate series — run a matchup \u00d720/50/100 with fresh rolls and get win %, avg rounds, avg HP left',
+      'Shareable matchup links that restore both kits and auto-run the battle',
+      'Damage-source breakdown after every battle — basic/crit/true/poison/burn/bleed/thorns/procs per side',
+      'One-click copy summary for sharing results'
+    ]
+  },
+  {
+    v: '3.0.12', label: 'The field, honestly',
+    notes: [
+      'Battle Arena view — the full 11\u00d711 board with the deadlock flag on the centre tile',
+      'Manhattan tile distances matching the tactics board; the west fighter always acts first, then the east',
+      'BFS marching by Movement tiles, staying in lane and swinging around the deadlock flag',
+      'Tokens walk tile-by-tile in N/E/S/W steps only — no diagonal glides',
+      'Troop artwork on the tokens, floating status chips, strike lines and impact flashes'
+    ]
+  },
+  {
+    v: '3.0.6', label: 'The battle simulator',
+    notes: [
+      'Battle simulation — equip both fighters (exclusive + commons, bare commons, or bare steel) and fight it out at Lv.6',
+      'All 24 actives at their codex Lv.6 values, rage bars, ~35 effect rules, the full battle log'
+    ]
+  },
+  {
+    v: '3.0.5', label: 'Roads from the real data',
+    notes: [
+      'Best builds rebuilt from the real troop data — leech/sustain for frontline and cavalry, damage-first for ranged',
+      'Sword&Shield Soldier\u2019s Trainee Warrior passive now spells out the full 100-stack potential (+50 ATK / +500 HP)',
+      'Forge pool filed under Damage / Survival with red/jade accents for faster picking'
+    ]
+  },
+  {
+    v: '3.0.0', label: 'Field Codex v2',
+    notes: [
+      'All 24 troops across the four lines — dossiers with the interactive 11\u00d711 tactics board',
+      'The armory (42 Commons + 26 Exclusives) with investment-item potential calculators',
+      'The Forge Bench with the Quartermaster advisor, and the Versus table'
+    ]
+  }
+];

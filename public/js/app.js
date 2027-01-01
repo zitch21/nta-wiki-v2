@@ -1,14 +1,15 @@
 /* app.js · router, global events, search, boot */
 import {
   db, state, loadData, esc, pixelIcon, findTroop, allCommon, allExclusive, persistFavorites, toast
-} from './core.js?v=3.0.22';
-import { viewHome, viewTroops, viewTroop, troopTable, viewMissing, initDossierTools } from './views-troops.js?v=3.0.22';
-import { viewEquipment, initArmory } from './views-armory.js?v=3.0.22';
-import { viewForge, initForge, applyForgeParams } from './views-forge.js?v=3.0.22';
-import { viewCompare, initCompare, applyCompareParams } from './views-compare.js?v=3.0.22';
-import { viewArena, initArena, applyArenaParams } from './views-arena.js?v=3.0.22';
-import { initTactics } from './tactics.js?v=3.0.22';
-import { initSettings } from './settings.js?v=3.0.22';
+} from './core.js?v=3.0.23';
+import { viewHome, viewTroops, viewTroop, troopTable, viewMissing, initDossierTools } from './views-troops.js?v=3.0.23';
+import { viewEquipment, initArmory } from './views-armory.js?v=3.0.23';
+import { viewForge, initForge, applyForgeParams } from './views-forge.js?v=3.0.23';
+import { viewCompare, initCompare, applyCompareParams } from './views-compare.js?v=3.0.23';
+import { viewArena, initArena, applyArenaParams } from './views-arena.js?v=3.0.23';
+import { initTactics } from './tactics.js?v=3.0.23';
+import { initSettings } from './settings.js?v=3.0.23';
+import { RELEASES } from './changelog.js?v=3.0.23';
 
 const app = document.getElementById('app');
 const searchInput = document.getElementById('q');
@@ -221,6 +222,24 @@ document.addEventListener('keydown', (e) => {
 /* ---------- boot ---------- */
 const brandMark = document.getElementById('brand-mark');
 if (brandMark) brandMark.innerHTML = pixelIcon('gate');
+
+/* ---------- changelog dialog (footer version → release notes) ---------- */
+const clDlg = document.getElementById('changelog-dialog');
+const clBtn = document.querySelector('[data-changelog]');
+if (clDlg && clBtn) {
+  const body = clDlg.querySelector('#changelog-body');
+  body.innerHTML = RELEASES.map((r, i) => `
+    <div class="rel${i === 0 ? ' rel--current' : ''}">
+      <div class="rel__head"><b>v${r.v}</b><span>${r.label}</span>${i === 0 ? '<span class="tag tag--jade">current</span>' : ''}</div>
+      <ul>${r.notes.map((n) => `<li>${n}</li>`).join('')}</ul>
+    </div>`).join('');
+  clBtn.addEventListener('click', () => {
+    if (typeof clDlg.showModal === 'function') { if (!clDlg.open) clDlg.showModal(); }
+    else clDlg.setAttribute('open', '');
+  });
+  clDlg.addEventListener('click', (e) => { if (e.target === clDlg) clDlg.close(); });
+  clDlg.querySelectorAll('[data-changelog-close]').forEach((b) => b.addEventListener('click', () => clDlg.close()));
+}
 
 /* appearance (theme + fonts): applies before data loads, so no theme flash */
 initSettings();
