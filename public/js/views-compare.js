@@ -1,6 +1,6 @@
 /* views-compare.js · Versus table: two or three troops side by side + the 1v1 battle arena */
-import { db, state, esc, pad2, findTroop, bar, pips, troopPic, skillText, persistCompare, toast, allCommon } from './core.js?v=3.0.10';
-import { simulateBattle, buildFighter, battleSetupHtml, battleSideHtml, applyBattleChange, battleDefaults, IDLE_1V1 } from './battle.js?v=3.0.10';
+import { db, state, esc, pad2, findTroop, bar, pips, troopPic, skillText, persistCompare, toast, allCommon } from './core.js?v=3.0.11';
+import { simulateBattle, buildFighter, battleSetupHtml, battleSideHtml, applyBattleChange, battleDefaults, IDLE_1V1 } from './battle.js?v=3.0.11';
 
 const validTroop = (id) => !!findTroop(id);
 
@@ -165,7 +165,7 @@ export function viewCompare() {
         </div>
         <button type="button" class="settings__close" data-bt-close aria-label="Close battle simulation">\u2715</button>
       </div>
-      <p class="battle__lead">Equip both fighters \u2014 their own Exclusive arm plus four Common effects, four Commons with no Exclusive, or bare steel \u2014 then let them fight it out. They are placed on opposite edges of an 11-tile lane and march until one is inside attack range: reach, move and skill strike ranges all matter, and the live distance feeds Anchor, Dexterity and adjacency effects. Live HP and rage, active-skill calls, and the full battle log. Multi-target skills collapse to the single target; ally effects sit idle.</p>
+      <p class="battle__lead">Equip both fighters \u2014 their own Exclusive arm plus four Common effects, four Commons with no Exclusive, or bare steel \u2014 then let them fight it out on the 11\u00d711 field. They start on opposite edges 10 tiles apart; the west fighter always acts first, then they march by their Movement tiles until the enemy is inside attack range (or an active skill\u2019s reach), routing around the deadlock flag on the centre tile. Live HP and rage, active-skill calls, and the full battle log. Multi-target skills collapse to the single target; ally effects sit idle.</p>
       <div class="battle__body" id="bt-body"></div>
     </dialog>`;
 }

@@ -141,7 +141,7 @@ const PH = (name) => `<svg class="pic__ph" viewBox="0 0 16 16" shape-rendering="
 }</svg>`;
 
 const EXTS = ['png', 'jpg', 'jpeg', 'webp'];
-const IMG_V = '?v=3.0.10';
+const IMG_V = '?v=3.0.11';
 
 /* A placeholder sits underneath; the real picture covers it when the file exists. */
 function pic(folder, name, icon, alt) {
@@ -170,7 +170,7 @@ export const itemPic = (it) => pic('equipment', it.name, itemIcon(it), '');
 /* ---------- data helpers ---------- */
 export async function loadData() {
   const get = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(u); return r.json(); });
-  const [t, e] = await Promise.all([get('data/troops.json?v=3.0.10'), get('data/equipment.json?v=3.0.10')]);
+  const [t, e] = await Promise.all([get('data/troops.json?v=3.0.11'), get('data/equipment.json?v=3.0.11')]);
   db.troops = t; db.equip = e;
 }
 
