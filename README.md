@@ -39,6 +39,7 @@ Then open http://localhost:3001 (set `PORT` to use another port, e.g. `3000` to 
 
 Global extras:
 
+- **What's new** (footer version button): release notes for every shipped version, newest first — the full feature history of the codex in one dialog (`public/js/changelog.js`).
 - **Search** across troops, both armories, skills and desks with grouped results. Press `/` to focus, `↑`/`↓` to move through results, `Enter` to open, `Esc` to close.
 - **Pin to muster**: star troops on any roster card; pinned cards collect on the home page. Stored in `localStorage` (`nta2:favorites`).
 - **Saved forge loadouts** (`nta2:loadouts`), **shareable forge links** (`#/forge?w=Spear&i=Iron%20Shield,Crit%20Blade&s=Cureblade,Bloodrage%20Belt`), and a persistent **Versus pick** (`nta2:compare`).
