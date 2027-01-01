@@ -9,9 +9,9 @@
    1v1 simplifications (stated in the UI): multi-target/AoE collapses to the
    single target and ally effects sit idle. */
 
-import { db, state, esc, findTroop, findExclusive, allCommon } from './core.js?v=3.0.24';
-import { potState, seasonTotals } from './potential.js?v=3.0.24';
-import { effectCategory } from './advisor.js?v=3.0.24';
+import { db, state, esc, findTroop, findExclusive, allCommon } from './core.js?v=3.0.25';
+import { potState, seasonTotals } from './potential.js?v=3.0.25';
+import { effectCategory } from './advisor.js?v=3.0.25';
 
 /* ---------- helpers ---------- */
 const rng = Math.random;
@@ -163,7 +163,18 @@ export function buildFighter(setup) {
   return f;
 }
 
-const sClassOf = (name) => { const m = name.match(/Counter (\w+)/); return m ? m[1] : null; };
+/* passive name → countered class. Names read "Counter Cavalry / Counter Spearman /
+   Counter Bowman / Counter Shield Soldier" — the Shield one must land on "Shieldman". */
+const sClassOf = (name) => {
+  const m = String(name || '').match(/^Counter\s+(.+)$/);
+  if (!m) return null;
+  const word = m[1].replace(/\s+Soldier$/i, '').trim().toLowerCase();
+  if (word === 'shield' || word === 'shieldman') return 'Shieldman';
+  if (word === 'spearman') return 'Spearman';
+  if (word === 'bowman') return 'Bowman';
+  if (word === 'cavalry') return 'Cavalry';
+  return null;
+};
 const isRanged = (f) => f.reach > 1;
 
 /* live snapshot for the UI */
