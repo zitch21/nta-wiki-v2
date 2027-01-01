@@ -1,58 +1,80 @@
 /* views-arena.js · Battle Arena — the full 11×11 field view with live
    marching tokens, attack flashes, strike lines and floating statuses.
+   Supports 1v1 and 2v2 team battles (ally effects live).
    Phase 1 extras: pause/resume, keyboard controls, win-rate series,
    share links, damage-source breakdown, copy summary. */
-import { db, state, esc, toast, troopPic, findTroop, findExclusive, allCommon } from './core.js?v=3.0.15';
-import { simulateBattle, simulateSeries, battleDefaults, battleSetupHtml, applyBattleChange } from './battle.js?v=3.0.15';
+import { db, state, esc, toast, troopPic, findTroop, findExclusive, allCommon } from './core.js?v=3.0.21';
+import { simulateTeamBattle, simulateTeamSeries, battleSideHtml, battleSetupHtml, applyBattleChange, battleDefaults } from './battle.js?v=3.0.21';
 
 /* must match the CSS: .arena__board cells */
 const CELL = 44, GAP = 2;
 const R = (n) => Math.max(0, Math.round(n));
 const CATS = [['basic', 'Basic'], ['crit', 'Crit'], ['true', 'True'], ['poison', 'Poison'], ['burn', 'Burn'], ['bleed', 'Bleed'], ['thorns', 'Thorns'], ['proc', 'Procs']];
 
-/* ---------- share links: #/arena?a=<troop>&ax=<exclusive>&af=<fx,list>&as=<stacks>&b=… ---------- */
+/* ---------- state: { mode: 1|2, a: [side, side], b: [side, side] } ---------- */
 let btState = null;
 let autoRun = false;
 
+const blankSide = (troopId) => ({ troop: troopId, exclusive: '', effects: ['', '', '', ''], stacks: 0 });
+function teamDefaults() {
+  const base = battleDefaults();
+  const ids = db.troops.troops.map((t) => t.id);
+  const next = (id) => ids[(ids.indexOf(id) + 1) % ids.length] || ids[0];
+  return {
+    mode: 1,
+    a: [base.a, blankSide(next(base.a.troop))],
+    b: [base.b, blankSide(next(base.b.troop))]
+  };
+}
+
+/* ---------- share links: #/arena?m=2&a=…&ax=…&af=…&as=…&a2=…&b=…&b2=… ---------- */
 export function applyArenaParams(params) {
   if (!params || !(params.has('a') || params.has('b'))) return;
-  if (!btState) btState = battleDefaults();
+  if (!btState) btState = teamDefaults();
+  if (params.has('m')) btState.mode = params.get('m') === '2' ? 2 : 1;
   const validFx = (v) => allCommon().some((i) => i.name === v) ? v : '';
-  const side = (key, xk, fk, sk) => {
-    const s = btState[key];
-    if (params.has(key)) {
-      const t = findTroop(params.get(key));
+  const read = (key, xk, fk, sk, idx) => {
+    const s = btState[key][idx];
+    if (params.has(idx === 0 ? key : key + '2')) {
+      const t = findTroop(params.get(idx === 0 ? key : key + '2'));
       if (t) s.troop = t.id;
     }
-    if (params.has(xk)) {
-      const ex = findExclusive(params.get(xk));
+    const xName = params.get(idx === 0 ? xk : xk + '2');
+    if (xName !== null && xName !== undefined && params.has(idx === 0 ? xk : xk + '2')) {
+      const ex = findExclusive(xName);
       const t = findTroop(s.troop);
       s.exclusive = ex && t && ex.cls === t.name ? ex.name : '';
     }
-    if (params.has(fk)) {
-      const names = (params.get(fk) || '').split(',').map((x) => x.trim());
+    if (params.has(idx === 0 ? fk : fk + '2')) {
+      const names = (params.get(idx === 0 ? fk : fk + '2') || '').split(',').map((x) => x.trim());
       s.effects = [0, 1, 2, 3].map((i) => validFx(names[i] || ''));
     }
-    if (params.has(sk)) s.stacks = Math.max(0, Math.min(100, Number(params.get(sk)) || 0));
+    if (params.has(idx === 0 ? sk : sk + '2')) s.stacks = Math.max(0, Math.min(100, Number(params.get(idx === 0 ? sk : sk + '2')) || 0));
   };
-  side('a', 'ax', 'af', 'as');
-  side('b', 'bx', 'bf', 'bs');
+  read('a', 'ax', 'af', 'as', 0);
+  read('b', 'bx', 'bf', 'bs', 0);
+  read('a', 'ax', 'af', 'as', 1);
+  read('b', 'bx', 'bf', 'bs', 1);
   autoRun = true;
 }
 
 function arenaHash() {
   const enc = encodeURIComponent;
   const parts = [];
-  const push = (key, s, xk, fk, sk) => {
-    parts.push(`${key}=${enc(s.troop)}`);
-    if (s.exclusive) parts.push(`${xk}=${enc(s.exclusive)}`);
+  if (btState.mode === 2) parts.push('m=2');
+  const unit = (key, xk, fk, sk, s, idx) => {
+    const suf = idx === 0 ? '' : '2';
+    parts.push(`${key}${suf}=${enc(s.troop)}`);
+    if (s.exclusive) parts.push(`${xk}${suf}=${enc(s.exclusive)}`);
     const fx = s.effects.filter(Boolean);
-    if (fx.length) parts.push(`${fk}=${fx.map(enc).join(',')}`);
-    if (s.stacks) parts.push(`${sk}=${s.stacks}`);
+    if (fx.length) parts.push(`${fk}${suf}=${fx.map(enc).join(',')}`);
+    if (s.stacks) parts.push(`${sk}${suf}=${s.stacks}`);
   };
-  push('a', btState.a, 'ax', 'af', 'as');
-  push('b', btState.b, 'bx', 'bf', 'bs');
-  return `#/arena?${parts.join('&')}`;
+  for (const key of ['a', 'b']) {
+    const xk = key === 'a' ? 'ax' : 'bx', fk = key === 'a' ? 'af' : 'bf', sk = key === 'a' ? 'as' : 'bs';
+    for (let idx = 0; idx < btState.mode; idx++) unit(key, xk, fk, sk, btState[key][idx], idx);
+  }
+  return `#/arena${parts.length ? '?' + parts.join('&') : ''}`;
 }
 
 /* ---------- view ---------- */
@@ -63,9 +85,34 @@ export function viewArena() {
       <header class="page-head">
         <div class="page-head__top"><span class="kicker">Chapter 05 \u00b7 The battle arena</span><span class="seal" aria-hidden="true">战</span></div>
         <h1>Battle arena</h1>
-        <p class="page-head__lead">The full field, tile by tile: equip two fighters, place them on opposite edges of the 11\u00d711 board and watch them march, flank the deadlock flag, burn rage and trade blows \u2014 live positions, live statuses, full log. Space pauses, R re-runs, S skips, \u2190/\u2192 set the speed.</p>
+        <p class="page-head__lead">The full field, tile by tile: equip your fighters, place them on opposite edges of the 11\u00d711 board and watch them march, flank the deadlock flag, burn rage and trade blows \u2014 1v1 duels or 2v2 team battles with ally effects live. Space pauses, R re-runs, S skips, \u2190/\u2192 set the speed.</p>
       </header>
       <div id="arena-root"></div>
+    </div>`;
+}
+
+/* ---------- setup ---------- */
+function setupHtml(bt) {
+  const mode = bt.mode;
+  const panel = (key, idx) => battleSideHtml(key, { [key]: bt[key[0]][idx] }, mode === 1);
+  const teamCol = (key) => mode === 1 ? panel(key + '0', 0)
+    : `<div class="bt__teamcol">${panel(key + '0', 0)}${panel(key + '1', 1)}</div>`;
+  return `<div class="bt__mode">
+      <span class="kicker">Battle size</span>
+      <span class="bt__speed">
+        <button type="button" class="chip" data-ar-mode="1" aria-pressed="${mode === 1}">1v1 duel</button>
+        <button type="button" class="chip" data-ar-mode="2" aria-pressed="${mode === 2}">2v2 team battle</button>
+      </span>
+    </div>
+    <div class="bt__grid ${mode === 2 ? 'bt__grid--team' : ''}">
+      ${teamCol('a')}
+      <div class="bt__vs" aria-hidden="true">VS</div>
+      ${teamCol('b')}
+    </div>
+    <div class="bt__runrow">
+      <button type="button" class="btn" data-bt-run>\u2694 Simulate battle</button>
+      <button type="button" class="chip" data-ar-link>Copy link to this matchup</button>
+      <span class="muted small">${mode === 2 ? 'the west pair acts first, slot by slot, then the east pair · ally effects are live' : 'Lv.6 stats, rage bars and actives · investment items read your armory calculator settings'}</span>
     </div>`;
 }
 
@@ -79,12 +126,12 @@ function boardHtml() {
   return html;
 }
 
-function tokenHtml(side, snap, troop) {
+function tokenHtml(unit, snap, troop) {
   const hpPct = snap.hpMax ? Math.max(0, snap.hp / snap.hpMax * 100) : 0;
   const ragePct = snap.rageMax ? snap.rage / snap.rageMax * 100 : 0;
-  return `<div class="tok tok--${side}" id="tok-${side}">
+  return `<div class="tok tok--${unit}" id="tok-${unit}">
       ${troopPic(troop, troop.name)}
-      <div class="tok__st" id="tok-st-${side}"></div>
+      <div class="tok__st" id="tok-st-${unit}"></div>
       <div class="tok__rage"><i style="width:${ragePct}%"></i></div>
       <div class="tok__hp"><i style="width:${hpPct}%"></i></div>
     </div>`;
@@ -101,10 +148,11 @@ function statusChips(snap) {
   ].filter(Boolean).join('');
 }
 
-function fighterCardHtml(snap, side) {
+function fighterCardHtml(unit, snap) {
+  const team = unit[0];
   const hpPct = snap.hpMax ? Math.max(0, snap.hp / snap.hpMax * 100) : 0;
   const ragePct = snap.rageMax ? snap.rage / snap.rageMax * 100 : 100;
-  return `<div class="ar-card ar-card--${side}">
+  return `<div class="ar-card ar-card--${team}${snap.hp <= 0 ? ' ar-card--dead' : ''}" data-card="${unit}">
       <b>${esc(snap.name)}</b>
       <div class="ar-card__bar"><i style="width:${hpPct}%"></i></div>
       <small>${snap.hp}/${snap.hpMax} HP \u00b7 ATK ${snap.atk} \u00b7 ${snap.rageMax ? `rage ${snap.rage}/${snap.rageMax}` : 'no active'}</small>
@@ -113,49 +161,50 @@ function fighterCardHtml(snap, side) {
 }
 
 function breakdownHtml(res) {
-  const block = (by, name, side, total) => {
-    const rows = CATS.map(([k, label]) => {
+  const block = (team, label) => {
+    const by = res.teams[team].dmgBy;
+    const total = res.teams[team].dmg;
+    const rows = CATS.map(([k, catLabel]) => {
       const v = R(by[k] || 0);
       if (!v) return '';
-      return `<div class="brk__row"><span>${label}</span><div class="brk__bar"><i style="width:${total ? v / total * 100 : 0}%"></i></div><b>${v}</b></div>`;
+      return `<div class="brk__row"><span>${catLabel}</span><div class="brk__bar"><i style="width:${total ? v / total * 100 : 0}%"></i></div><b>${v}</b></div>`;
     }).join('');
-    return `<div class="brk__col brk__col--${side}">
-        <b>${esc(name)}</b>
+    return `<div class="brk__col brk__col--${team}">
+        <b>${esc(label)}</b>
         ${rows || '<p class="muted small" style="margin:4px 0 0">no damage dealt</p>'}
         <p class="brk__total">${R(total)} total damage</p>
       </div>`;
   };
-  const tA = Object.values(res.dmgByA).reduce((x, y) => x + y, 0);
-  const tB = Object.values(res.dmgByB).reduce((x, y) => x + y, 0);
+  const west = Object.entries(res.units).filter(([k]) => k[0] === 'a').map(([, u]) => u.name).join(' & ');
+  const east = Object.entries(res.units).filter(([k]) => k[0] === 'b').map(([, u]) => u.name).join(' & ');
   return `<span class="kicker">Damage sources</span>
     <div class="brk__grid">
-      ${block(res.dmgByA, res.events[0].a.name, 'a', tA)}
-      ${block(res.dmgByB, res.events[0].b.name, 'b', tB)}
+      ${block('a', `West — ${west}`)}
+      ${block('b', `East — ${east}`)}
     </div>`;
 }
 
 function seriesHtml(st, res) {
   const pA = st.a / st.runs * 100, pB = st.b / st.runs * 100, pD = st.draw / st.runs * 100;
-  return `<div class="sr-bar" role="img" aria-label="${res.events[0].a.name} ${R(pA)} percent wins, ${res.events[0].b.name} ${R(pB)} percent">
+  return `<div class="sr-bar" role="img" aria-label="West ${R(pA)} percent, East ${R(pB)} percent">
         <i class="sr-a" style="width:${pA}%"></i><i class="sr-b" style="width:${pB}%"></i>
       </div>
-      <p><b>${esc(res.events[0].a.name)}</b> ${R(pA)}% \u00b7 <b>${esc(res.events[0].b.name)}</b> ${R(pB)}%${st.draw ? ` \u00b7 draws ${R(pD)}%` : ''}</p>
-      <p class="muted small">${st.runs} runs \u00b7 avg ${(Math.round(st.rounds / st.runs * 10) / 10)} rounds \u00b7 avg HP left ${R(st.hpA / st.runs * 100)}% / ${R(st.hpB / st.runs * 100)}%</p>`;
+      <p><b>West</b> ${R(pA)}% \u00b7 <b>East</b> ${R(pB)}%${st.draw ? ` \u00b7 draws ${R(pD)}%` : ''}</p>
+      <p class="muted small">${st.runs} runs \u00b7 avg ${(Math.round(st.rounds / st.runs * 10) / 10)} rounds \u00b7 avg surviving HP ${R(st.hpA / st.runs * 100)}% / ${R(st.hpB / st.runs * 100)}%</p>`;
 }
 
 function arenaHtml(res) {
+  const unitKeys = Object.keys(res.units);
+  const tokens = unitKeys.map((u) => tokenHtml(u, res.units[u], res.fighters[u].troop)).join('');
+  const cards = unitKeys.map((u) => fighterCardHtml(u, res.units[u])).join('');
   return `<div class="arena__stage">
       <div class="arena__boardwrap">
         <div class="arena__board" id="arena-board">${boardHtml()}</div>
-        <div class="arena__fx" id="arena-fx" aria-hidden="true">
-          ${tokenHtml('a', res.events[0].a, res.setupA.troop)}
-          ${tokenHtml('b', res.events[0].b, res.setupB.troop)}
-        </div>
+        <div class="arena__fx" id="arena-fx" aria-hidden="true">${tokens}</div>
       </div>
       <aside class="arena__side">
         <div class="arena__round"><b id="ar-round">\u2014</b><small>round</small><span id="ar-dist" class="muted small">10 tiles apart</span></div>
-        ${fighterCardHtml(res.events[0].a, 'a')}
-        ${fighterCardHtml(res.events[0].b, 'b')}
+        ${cards}
         <div class="bt__controls">
           <span class="bt__speed">
             <button type="button" class="chip" data-ar-speed="1" aria-pressed="true">\u00d71</button>
@@ -204,7 +253,7 @@ export function initArena(root) {
   const page = root.querySelector('#arena-page');
   if (!page) return;
   const body = page.querySelector('#arena-root');
-  if (!btState) btState = battleDefaults();
+  if (!btState) btState = teamDefaults();
   let arCancel = null;
 
   const shareUrl = () => location.href.split('#')[0] + arenaHash();
@@ -215,11 +264,7 @@ export function initArena(root) {
     autoRun = false;
     body.dataset.phase = 'setup';
     try { history.replaceState(null, '', arenaHash()); } catch { /* sandboxed */ }
-    body.innerHTML = battleSetupHtml(btState) + `
-      <div class="bt__runrow">
-        <button type="button" class="chip" data-ar-link>Copy link to this matchup</button>
-        <span class="muted small">the link encodes both fighters and their equipment</span>
-      </div>`;
+    body.innerHTML = setupHtml(btState);
     if (focusKey) {
       const el = body.querySelector(`[data-bt="${focusKey}"]`);
       if (el) el.focus();
@@ -229,8 +274,8 @@ export function initArena(root) {
   function start() {
     if (arCancel) arCancel();
     removeKeys();
-    const res = simulateBattle(btState.a, btState.b);
-    if (!res) { toast('Pick two troops first'); return; }
+    const res = simulateTeamBattle(btState.a.slice(0, btState.mode), btState.b.slice(0, btState.mode));
+    if (!res) { toast('Pick troops first'); return; }
     play(res);
   }
 
@@ -245,15 +290,11 @@ export function initArena(root) {
     const banner = body.querySelector('#ar-banner');
     const brk = body.querySelector('#ar-brk');
     const seriesOut = body.querySelector('#ar-series');
+    const unitKeys = Object.keys(res.units);
     let i = 0, speed = 1, paused = false, ended = false;
 
     /* ---- board helpers ---- */
     const tileXY = (p) => `translate(${(p.c - 1) * (CELL + GAP)}px, ${(p.r - 1) * (CELL + GAP)}px)`;
-    const placeTok = (side, pos) => {
-      const tok = body.querySelector(`#tok-${side}`);
-      if (tok) tok.style.transform = tileXY(pos);
-    };
-    /* 4-directional path between two tiles (N/E/S/W steps only), routing around the deadlock flag */
     const bfsPath = (from, to) => {
       const key = (p) => p.r + ',' + p.c;
       const prev = { [key(from)]: null };
@@ -279,47 +320,47 @@ export function initArena(root) {
       }
       return out;
     };
-    const lastPos = { a: { ...res.events[0].pa }, b: { ...res.events[0].pb } };
-    const animGen = { a: 0, b: 0 };
-    /* move a token tile-by-tile: N/E/S/W steps only — never a diagonal glide */
-    const walkTok = (side, ev) => {
-      const to = side === 'a' ? ev.pa : ev.pb;
-      const from = lastPos[side];
+    const lastPos = {};
+    const animGen = {};
+    for (const u of unitKeys) { lastPos[u] = { ...res.events[0].pos[u] }; animGen[u] = 0; }
+    const walkTok = (unit, ev) => {
+      const to = ev.pos[unit];
+      const from = lastPos[unit];
       if (from.r === to.r && from.c === to.c) {
-        const tok0 = body.querySelector(`#tok-${side}`);
+        const tok0 = body.querySelector(`#tok-${unit}`);
         if (tok0 && !tok0.style.transform) tok0.style.transform = tileXY(to);
         return;
       }
-      const steps = (ev.k === 'move' && ev.side === side && Array.isArray(ev.path) && ev.path.length)
+      const steps = (ev.k === 'move' && ev.unit === unit && Array.isArray(ev.path) && ev.path.length)
         ? ev.path : bfsPath(from, to);
-      lastPos[side] = { ...to };
-      const tok = body.querySelector(`#tok-${side}`);
+      lastPos[unit] = { ...to };
+      const tok = body.querySelector(`#tok-${unit}`);
       if (!tok) return;
-      const gen = ++animGen[side];
+      const gen = ++animGen[unit];
       const stepMs = Math.max(55, 140 / speed);
       let k = 0;
       const hop = () => {
-        if (gen !== animGen[side]) return;
+        if (gen !== animGen[unit]) return;
         if (k >= steps.length) return;
         tok.style.transform = tileXY(steps[k++]);
         if (k < steps.length) setTimeout(hop, stepMs);
       };
       hop();
     };
-    const paintTok = (side, ev) => {
-      const snap = side === 'a' ? ev.a : ev.b;
-      walkTok(side, ev);
-      const st = body.querySelector(`#tok-st-${side}`);
+    const paintTok = (unit, ev) => {
+      const snap = ev.units[unit];
+      walkTok(unit, ev);
+      const st = body.querySelector(`#tok-st-${unit}`);
       if (st) st.innerHTML = statusChips(snap);
-      const tok = body.querySelector(`#tok-${side}`);
+      const tok = body.querySelector(`#tok-${unit}`);
       if (tok) {
         const hp = tok.querySelector('.tok__hp i');
         if (hp) hp.style.width = (snap.hpMax ? Math.max(0, snap.hp / snap.hpMax * 100) : 0) + '%';
         const rage = tok.querySelector('.tok__rage i');
         if (rage) rage.style.width = (snap.rageMax ? snap.rage / snap.rageMax * 100 : 0) + '%';
       }
-      const card = body.querySelector(`.ar-card--${side}`);
-      if (card) card.outerHTML = fighterCardHtml(snap, side);
+      const card = body.querySelector(`[data-card="${unit}"]`);
+      if (card) card.outerHTML = fighterCardHtml(unit, snap);
     };
     const flash = (p, cls) => {
       const tile = board.querySelector(`[data-r="${p.r}"][data-c="${p.c}"]`);
@@ -347,13 +388,13 @@ export function initArena(root) {
       log.appendChild(li);
       log.scrollTop = log.scrollHeight;
     };
-    const showBanner = (ev) => {
+    const showBanner = () => {
       const w = res.winner;
       banner.hidden = false;
       banner.className = `bt-banner bt-banner--${w}`;
       banner.innerHTML = w === 'draw'
-        ? `<b>DRAW</b> \u00b7 ${res.rounds} rounds \u00b7 ${res.dmgA} vs ${res.dmgB} damage`
-        : `<b>${esc((w === 'a' ? res.events[0].a : res.events[0].b).name)} WINS</b> \u00b7 ${res.rounds} rounds \u00b7 ${R(w === 'a' ? ev.a.hp : ev.b.hp)} HP left \u00b7 ${res.dmgA} vs ${res.dmgB} damage dealt`;
+        ? `<b>DRAW</b> \u00b7 ${res.rounds} rounds \u00b7 west ${res.teams.a.dmg} vs east ${res.teams.b.dmg} damage`
+        : `<b>${w === 'a' ? 'WEST' : 'EAST'} WINS</b> \u00b7 ${res.rounds} rounds \u00b7 survivors: ${esc(res.survivors.join(', '))} \u00b7 ${res.teams.a.dmg} vs ${res.teams.b.dmg} damage dealt`;
     };
     const showBreakdown = () => { brk.innerHTML = breakdownHtml(res); brk.hidden = false; };
 
@@ -383,21 +424,23 @@ export function initArena(root) {
     const step = () => {
       if (i >= res.events.length || paused) return;
       const ev = res.events[i++];
-      paintTok('a', ev);
-      paintTok('b', ev);
+      for (const u of unitKeys) paintTok(u, ev);
       { const rd = body.querySelector('#ar-round'); if (rd && ev.r > 0) rd.textContent = ev.r; }
       { const dist = body.querySelector('#ar-dist'); if (dist) dist.textContent = `${ev.d} tile${ev.d === 1 ? '' : 's'} apart`; }
-      if (['basic', 'crit', 'skill'].includes(ev.k)) {
-        const atk = ev.side === 'a' ? ev.pa : ev.pb;
-        const tgt = ev.side === 'a' ? ev.pb : ev.pa;
-        flash(atk, 'tile--cast');
-        flash(tgt, 'tile--impact');
-        strike(atk, tgt, ev.k === 'skill');
-      } else if (ev.k === 'dot') {
-        flash(ev.side === 'a' ? ev.pb : ev.pa, 'tile--impact');
+      if (['basic', 'crit', 'skill'].includes(ev.k) && ev.unit) {
+        const atk = ev.pos[ev.unit];
+        for (const u of unitKeys) {
+          if (u[0] === ev.unit[0] || u === ev.unit) continue;
+          const tgt = ev.pos[u];
+          flash(atk, 'tile--cast');
+          flash(tgt, 'tile--impact');
+          strike(atk, tgt, ev.k === 'skill');
+        }
+      } else if (ev.k === 'dot' && ev.unit) {
+        flash(ev.pos[ev.unit], 'tile--impact');
       }
       line(ev);
-      if (ev.k === 'end') { ended = true; clearTimeout(handle.t); showBanner(ev); showBreakdown(); return; }
+      if (ev.k === 'end') { ended = true; clearTimeout(handle.t); showBanner(); showBreakdown(); return; }
       handle.t = setTimeout(step, 900 / speed);
     };
 
@@ -406,11 +449,14 @@ export function initArena(root) {
       ended = true; paused = false;
       const last = res.events[res.events.length - 1];
       while (i < res.events.length) line(res.events[i++]);
-      animGen.a++; animGen.b++;
-      lastPos.a = { ...last.pa }; lastPos.b = { ...last.pb };
-      paintTok('a', last); paintTok('b', last);
-      placeTok('a', last.pa); placeTok('b', last.pb);
-      showBanner(last);
+      for (const u of unitKeys) {
+        animGen[u]++;
+        lastPos[u] = { ...last.pos[u] };
+        paintTok(u, last);
+        const tok = body.querySelector(`#tok-${u}`);
+        if (tok) tok.style.transform = tileXY(last.pos[u]);
+      }
+      showBanner();
       showBreakdown();
       const rd = body.querySelector('#ar-round'); if (rd) rd.textContent = res.rounds;
       const dist = body.querySelector('#ar-dist'); if (dist) dist.textContent = `${last.d} tile${last.d === 1 ? '' : 's'} apart`;
@@ -423,8 +469,8 @@ export function initArena(root) {
       const n = Number(btn.dataset.arSeries);
       seriesOut.textContent = `running ${n} battles\u2026`;
       await new Promise((r2) => setTimeout(r2, 30));
-      const st = simulateSeries(btState.a, btState.b, n);
-      if (!st) { seriesOut.textContent = 'Pick two troops first.'; return; }
+      const st = simulateTeamSeries(btState.a.slice(0, btState.mode), btState.b.slice(0, btState.mode), n);
+      if (!st) { seriesOut.textContent = 'Pick troops first.'; return; }
       seriesOut.innerHTML = seriesHtml(st, res);
     }));
 
@@ -435,13 +481,12 @@ export function initArena(root) {
         const t = findTroop(s.troop);
         return `${t ? t.name : '?'}${s.exclusive ? ` + ${s.exclusive}` : ''}${s.effects.filter(Boolean).length ? ` [${s.effects.filter(Boolean).join(', ')}]` : ''}${s.stacks ? ` (${s.stacks} Trainee stacks)` : ''}`;
       };
-      const w = res.winner;
+      const west = btState.a.slice(0, btState.mode).map(load).join(' & ');
+      const east = btState.b.slice(0, btState.mode).map(load).join(' & ');
       return [
-        `NTA Battle Arena \u2014 ${res.events[0].a.name} vs ${res.events[0].b.name}`,
-        w === 'draw' ? `Result: DRAW \u00b7 ${res.rounds} rounds` : `Result: ${(w === 'a' ? res.events[0].a : res.events[0].b).name} wins \u00b7 ${res.rounds} rounds`,
-        `Damage: ${res.events[0].a.name} ${res.dmgA} (${cat(res.dmgByA) || 'none'}) \u00b7 ${res.events[0].b.name} ${res.dmgB} (${cat(res.dmgByB) || 'none'})`,
-        `A: ${load(btState.a)}`,
-        `B: ${load(btState.b)}`,
+        `NTA Battle Arena (${btState.mode === 2 ? '2v2' : '1v1'}) \u2014 ${west} vs ${east}`,
+        res.winner === 'draw' ? `Result: DRAW \u00b7 ${res.rounds} rounds` : `Result: ${res.winner === 'a' ? 'West' : 'East'} (${res.survivors.join(', ')}) wins \u00b7 ${res.rounds} rounds`,
+        `Damage: West ${res.teams.a.dmg} (${cat(res.teams.a.dmgBy) || 'none'}) \u00b7 East ${res.teams.b.dmg} (${cat(res.teams.b.dmgBy) || 'none'})`,
         shareUrl()
       ].join('\n');
     };
@@ -457,7 +502,7 @@ export function initArena(root) {
     body.querySelector('[data-ar-again]').addEventListener('click', () => start());
     body.querySelector('[data-ar-setup]').addEventListener('click', () => renderSetup());
 
-    /* ---- keyboard: Space pause/resume · R re-run · S skip · ←/→ speed ---- */
+    /* ---- keyboard ---- */
     const onKey = (e) => {
       if (body.dataset.phase !== 'battle') return;
       if (e.target instanceof Element && e.target.closest('input, select, textarea')) return;
@@ -476,13 +521,21 @@ export function initArena(root) {
   body.addEventListener('change', (e) => {
     const el = e.target.closest('[data-bt]');
     if (!el || body.dataset.phase !== 'setup') return;
-    applyBattleChange(btState, el);
+    const key = el.dataset.bt.split(':')[0]; /* a0 / a1 / b0 / b1 */
+    const side = btState[key[0]][Number(key[1])];
+    if (side) applyBattleChange({ [key]: side }, el);
     renderSetup(el.dataset.bt);
   });
   body.addEventListener('click', (e) => {
-    if (e.target.closest('[data-bt-run]') && body.dataset.phase === 'setup') start();
-    const link = e.target.closest('[data-ar-link]');
-    if (link && body.dataset.phase === 'setup') {
+    if (body.dataset.phase !== 'setup') return;
+    if (e.target.closest('[data-bt-run]')) { start(); return; }
+    const mode = e.target.closest('[data-ar-mode]');
+    if (mode) {
+      btState.mode = Number(mode.dataset.arMode);
+      renderSetup();
+      return;
+    }
+    if (e.target.closest('[data-ar-link]')) {
       copyText(shareUrl()).then((ok) => toast(ok ? 'Matchup link copied to clipboard' : 'Copy failed'));
     }
   });

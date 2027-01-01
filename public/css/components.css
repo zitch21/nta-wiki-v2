@@ -496,6 +496,18 @@ body.builds-open { overflow: hidden; }
 .ar-card__bar--rage i { background: var(--gold); }
 #arena-page .bt-log { margin-top: 16px; max-height: 360px; }
 
+/* battle size toggle + 2v2 setup */
+.bt__mode { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.bt__teamcol { display: grid; gap: 12px; }
+/* team token tints: a1 lighter red, b1 lighter jade */
+.tok--a1 .pic img { filter: drop-shadow(1px 1px 0 var(--ember)); }
+.tok--a1 .tok__hp i { background: var(--ember); }
+.tok--b1 .pic img { filter: drop-shadow(1px 1px 0 var(--jade)); }
+.tok--b1 .tok__hp i { background: #9fd9bd; }
+.ar-card--a1 { border-color: var(--red-2); box-shadow: inset 3px 0 0 var(--ember); }
+.ar-card--b1 { border-color: var(--jade-2); box-shadow: inset -3px 0 0 #9fd9bd; }
+.ar-card--dead { opacity: .45; filter: grayscale(.8); }
+
 /* win-rate series */
 .ar-series { display: grid; gap: 7px; padding: 12px; background: var(--ink-2); border: 2px solid var(--line); }
 .ar-series__out { display: grid; gap: 5px; min-height: 20px; }
