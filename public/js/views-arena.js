@@ -1,7 +1,7 @@
 /* views-arena.js · Battle Arena — the full 11×11 field view with live
    marching tokens, attack flashes, strike lines and floating statuses. */
-import { db, state, esc, findTroop, troopPic, toast } from './core.js?v=3.0.11';
-import { simulateBattle, battleDefaults, battleSetupHtml, applyBattleChange } from './battle.js?v=3.0.11';
+import { db, state, esc, findTroop, troopPic, toast } from './core.js?v=3.0.12';
+import { simulateBattle, battleDefaults, battleSetupHtml, applyBattleChange } from './battle.js?v=3.0.12';
 
 /* must match the CSS: .arena__board cells */
 const CELL = 44, GAP = 2;
@@ -141,14 +141,67 @@ export function initArena(root) {
     let i = 0, speed = 1;
 
     const tileAt = (p) => board.querySelector(`[data-r="${p.r}"][data-c="${p.c}"]`);
+    const tileXY = (p) => `translate(${(p.c - 1) * (CELL + GAP)}px, ${(p.r - 1) * (CELL + GAP)}px)`;
     const placeTok = (side, pos) => {
       const tok = body.querySelector(`#tok-${side}`);
-      if (tok) tok.style.transform = `translate(${(pos.c - 1) * (CELL + GAP)}px, ${(pos.r - 1) * (CELL + GAP)}px)`;
+      if (tok) tok.style.transform = tileXY(pos);
     };
-    const paintTok = (side, ev) => {
+    /* 4-directional path between two tiles (N/E/S/W steps only), routing around the deadlock flag */
+    const bfsPath = (from, to) => {
+      const key = (p) => p.r + ',' + p.c;
+      const prev = { [key(from)]: null };
+      const q = [{ r: from.r, c: from.c }];
+      for (let i = 0; i < q.length; i++) {
+        const cur = q[i];
+        if (cur.r === to.r && cur.c === to.c) break;
+        for (const [dr, dc] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+          const np = { r: cur.r + dr, c: cur.c + dc };
+          if (np.r < 1 || np.r > 11 || np.c < 1 || np.c > 11) continue;
+          if (np.r === 6 && np.c === 6) continue;
+          const k = key(np);
+          if (k in prev) continue;
+          prev[k] = cur;
+          q.push(np);
+        }
+      }
+      const out = [];
+      let cur = { r: to.r, c: to.c };
+      while (cur && !(cur.r === from.r && cur.c === from.c)) {
+        out.unshift(cur);
+        cur = prev[key(cur)];
+      }
+      return out;
+    };
+    const lastPos = { a: { ...res.events[0].pa }, b: { ...res.events[0].pb } };
+    const animGen = { a: 0, b: 0 };
+    /* move a token tile-by-tile: N/E/S/W steps only — never a diagonal glide */
+    const walkTok = (side, ev, speed) => {
+      const to = side === 'a' ? ev.pa : ev.pb;
+      const from = lastPos[side];
+      if (from.r === to.r && from.c === to.c) {
+        const tok0 = body.querySelector(`#tok-${side}`);
+        if (tok0 && !tok0.style.transform) tok0.style.transform = tileXY(to);
+        return;
+      }
+      const steps = (ev.k === 'move' && ev.side === side && Array.isArray(ev.path) && ev.path.length)
+        ? ev.path : bfsPath(from, to);
+      lastPos[side] = { ...to };
+      const tok = body.querySelector(`#tok-${side}`);
+      if (!tok) return;
+      const gen = ++animGen[side];
+      const stepMs = Math.max(55, 140 / speed);
+      let k = 0;
+      const hop = () => {
+        if (gen !== animGen[side]) return;
+        if (k >= steps.length) return;
+        tok.style.transform = tileXY(steps[k++]);
+        if (k < steps.length) setTimeout(hop, stepMs);
+      };
+      hop();
+    };
+    const paintTok = (side, ev, speed) => {
       const snap = side === 'a' ? ev.a : ev.b;
-      const pos = side === 'a' ? ev.pa : ev.pb;
-      placeTok(side, pos);
+      walkTok(side, ev, speed);
       const st = body.querySelector(`#tok-st-${side}`);
       if (st) st.innerHTML = statusChips(snap);
       const tok = body.querySelector(`#tok-${side}`);
@@ -199,8 +252,8 @@ export function initArena(root) {
     const step = () => {
       if (i >= res.events.length) return;
       const ev = res.events[i++];
-      paintTok('a', ev);
-      paintTok('b', ev);
+      paintTok('a', ev, speed);
+      paintTok('b', ev, speed);
       { const rd = body.querySelector('#ar-round'); if (rd && ev.r > 0) rd.textContent = ev.r; }
       { const dist = body.querySelector('#ar-dist'); if (dist) dist.textContent = `${ev.d} tile${ev.d === 1 ? '' : 's'} apart`; }
       /* attack visuals */
@@ -222,7 +275,11 @@ export function initArena(root) {
       if (arCancel) arCancel();
       const last = res.events[res.events.length - 1];
       while (i < res.events.length) line(res.events[i++]);
-      paintTok('a', last); paintTok('b', last);
+      /* snap tokens to their final tiles (cancel any in-flight step animation) */
+      animGen.a++; animGen.b++;
+      lastPos.a = { ...last.pa }; lastPos.b = { ...last.pb };
+      paintTok('a', last, 1); paintTok('b', last, 1);
+      placeTok('a', last.pa); placeTok('b', last.pb);
       showBanner(last);
       const rd = body.querySelector('#ar-round'); if (rd) rd.textContent = res.rounds;
       const dist = body.querySelector('#ar-dist'); if (dist) dist.textContent = `${last.d} tile${last.d === 1 ? '' : 's'} apart`;

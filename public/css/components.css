@@ -450,7 +450,7 @@ body.builds-open { overflow: hidden; }
 .arena__board .tile { padding: 0; }
 .arena__board .tile.ar-flag { color: var(--red); font: 700 1.15rem/1 var(--cjk, serif); display: grid; place-items: center; box-shadow: inset 0 0 0 2px var(--red); z-index: 1; }
 .arena__fx { position: absolute; left: 10px; top: 10px; width: 504px; height: 504px; pointer-events: none; }
-.tok { position: absolute; width: 44px; height: 44px; z-index: 4; transition: transform .32s ease; }
+.tok { position: absolute; width: 44px; height: 44px; z-index: 4; transition: transform .15s linear; }
 .tok .pic { display: block; width: 44px; height: 44px; position: relative; }
 .tok .pic .pic__ph { position: absolute; inset: 6px; }
 .tok .pic img { position: absolute; inset: 3px; width: 38px; height: 38px; object-fit: contain; image-rendering: pixelated; }

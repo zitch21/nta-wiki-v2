@@ -9,9 +9,9 @@
    1v1 simplifications (stated in the UI): multi-target/AoE collapses to the
    single target and ally effects sit idle. */
 
-import { db, state, esc, findTroop, findExclusive, allCommon } from './core.js?v=3.0.11';
-import { potState, seasonTotals } from './potential.js?v=3.0.11';
-import { effectCategory } from './advisor.js?v=3.0.11';
+import { db, state, esc, findTroop, findExclusive, allCommon } from './core.js?v=3.0.12';
+import { potState, seasonTotals } from './potential.js?v=3.0.12';
+import { effectCategory } from './advisor.js?v=3.0.12';
 
 /* ---------- helpers ---------- */
 const rng = Math.random;
@@ -181,7 +181,7 @@ export function simulateBattle(setupA, setupB) {
   const ev = [];
   let round = 0;
   const gap = () => dist(a.pos, b.pos);
-  const log = (side, k, text) => ev.push({ r: round, side, k, text, a: vis(a), b: vis(b), d: gap(), pa: { ...a.pos }, pb: { ...b.pos } });
+  const log = (side, k, text, extra) => ev.push({ r: round, side, k, text, a: vis(a), b: vis(b), d: gap(), pa: { ...a.pos }, pb: { ...b.pos }, ...(extra || {}) });
 
   /* turn order: the west fighter (left, A) always acts first, then the east fighter (right, B) */
   const order = [a, b];
@@ -480,8 +480,8 @@ export function simulateBattle(setupA, setupB) {
         let fired = 0;
         for (let i = 0; i < 4 && o.hp > 0; i++) {
           if (dist(f.pos, o.pos) > f.reach && f.move > 0) {
-            const note = march(f, o, 1, f.reach);
-            if (note) log(f.side, 'move', `${f.name} rides forward${note}.`);
+            const mv = march(f, o, 1, f.reach);
+            if (mv) log(f.side, 'move', `${f.name} rides forward${mv.text}.`, { path: mv.path });
           }
           if (dist(f.pos, o.pos) > f.reach) break;
           attackOnce(f, o, i === 0 ? 1.0 : 0.80, { isSkill: true, label: `Equestrian Archery · shot ${i + 1}` });
@@ -535,6 +535,7 @@ export function simulateBattle(setupA, setupB) {
     const key = (p) => p.r + ',' + p.c;
     let moved = 0;
     const startC = f.pos.c, startR = f.pos.r;
+    const path = [];
     while (moved < budget && dist(f.pos, o.pos) > wanted) {
       const curD = field[key(f.pos)];
       if (curD === undefined) break;
@@ -553,11 +554,12 @@ export function simulateBattle(setupA, setupB) {
       }
       if (!best) break;
       f.pos = best; moved++;
+      path.push({ r: best.r, c: best.c });
     }
-    if (!moved) return '';
+    if (!moved) return null;
     const crossedFlagCol = (startC < FLAG.c && f.pos.c >= FLAG.c) || (startC > FLAG.c && f.pos.c <= FLAG.c);
     const detoured = f.pos.r !== startR || crossedFlagCol;
-    return ` — ${moved} tile${moved === 1 ? '' : 's'}${detoured ? ', swinging around the deadlock flag' : ''}, ${dist(f.pos, o.pos)} apart`;
+    return { text: ` — ${moved} tile${moved === 1 ? '' : 's'}${detoured ? ', swinging around the deadlock flag' : ''}, ${dist(f.pos, o.pos)} apart`, path };
   }
 
   /* ---------- per-fighter turn: march, then act ---------- */
@@ -572,8 +574,8 @@ export function simulateBattle(setupA, setupB) {
 
     /* march until the target is inside reach (or the active's strike range) */
     if (dist(f.pos, o.pos) > wanted) {
-      const note = march(f, o, f.move, wanted);
-      if (note) log(f.side, 'move', `${f.name} marches${note}.`);
+      const mv = march(f, o, f.move, wanted);
+      if (mv) log(f.side, 'move', `${f.name} marches${mv.text}.`, { path: mv.path });
       if (dist(f.pos, o.pos) > f.reach && dist(f.pos, o.pos) > wanted) return; /* the round was spent closing */
     }
     if (dist(f.pos, o.pos) > f.reach && !canSkill) return;
