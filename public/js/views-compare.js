@@ -1,6 +1,6 @@
 /* views-compare.js · Versus table: two or three troops side by side + the 1v1 battle arena */
-import { db, state, esc, pad2, findTroop, bar, pips, troopPic, skillText, persistCompare, toast, allCommon } from './core.js?v=3.0.12';
-import { simulateBattle, buildFighter, battleSetupHtml, battleSideHtml, applyBattleChange, battleDefaults, IDLE_1V1 } from './battle.js?v=3.0.12';
+import { db, state, esc, pad2, findTroop, bar, pips, troopPic, skillText, persistCompare, toast, allCommon } from './core.js?v=3.0.13';
+import { simulateBattle, buildFighter, battleSetupHtml, battleSideHtml, applyBattleChange, battleDefaults, IDLE_1V1 } from './battle.js?v=3.0.13';
 
 const validTroop = (id) => !!findTroop(id);
 
@@ -387,7 +387,8 @@ export function initCompare(root) {
   dlg.addEventListener('click', (e) => { if (e.target === dlg) closeBattle(); });
   root.addEventListener('click', (e) => {
     const t = e.target.closest('[data-bt-close],[data-bt-run],[data-bt-setup-top]');
-    if (!t) return;
+    /* only act on buttons inside THIS dialog — the arena view reuses the data-bt-run name */
+    if (!t || !dlg.contains(t) || !bt) return;
     if (t.dataset.btClose !== undefined) closeBattle();
     else if (t.dataset.btRun !== undefined) btRun(root);
   });

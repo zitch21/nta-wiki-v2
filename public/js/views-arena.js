@@ -1,7 +1,7 @@
 /* views-arena.js · Battle Arena — the full 11×11 field view with live
    marching tokens, attack flashes, strike lines and floating statuses. */
-import { db, state, esc, findTroop, troopPic, toast } from './core.js?v=3.0.12';
-import { simulateBattle, battleDefaults, battleSetupHtml, applyBattleChange } from './battle.js?v=3.0.12';
+import { db, state, esc, findTroop, troopPic, toast } from './core.js?v=3.0.13';
+import { simulateBattle, battleDefaults, battleSetupHtml, applyBattleChange } from './battle.js?v=3.0.13';
 
 /* must match the CSS: .arena__board cells */
 const CELL = 44, GAP = 2;
