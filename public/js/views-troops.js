@@ -2,8 +2,8 @@
 import {
   db, state, esc, pad2, pixelIcon, allCommon, allExclusive, maxAt, statRow, pips, troopCard,
   troopPic, itemPic, skillText, skillCol, levelKeys
-} from './core.js?v=3.0.13';
-import { tacticsHtml, activeSkill } from './tactics.js?v=3.0.13';
+} from './core.js?v=3.0.15';
+import { tacticsHtml, activeSkill } from './tactics.js?v=3.0.15';
 
 /* ============================================================
    HOME

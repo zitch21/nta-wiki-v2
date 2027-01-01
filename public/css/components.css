@@ -496,6 +496,35 @@ body.builds-open { overflow: hidden; }
 .ar-card__bar--rage i { background: var(--gold); }
 #arena-page .bt-log { margin-top: 16px; max-height: 360px; }
 
+/* win-rate series */
+.ar-series { display: grid; gap: 7px; padding: 12px; background: var(--ink-2); border: 2px solid var(--line); }
+.ar-series__out { display: grid; gap: 5px; min-height: 20px; }
+.ar-series__out p { margin: 0; font-size: .8rem; line-height: 1.5; color: var(--text-soft); }
+.ar-series__out p b { color: var(--gold); }
+.sr-bar { display: flex; height: 14px; background: var(--ink); border: 2px solid var(--line); overflow: hidden; }
+.sr-bar i { display: block; height: 100%; }
+.sr-bar .sr-a { background: repeating-linear-gradient(90deg, var(--red) 0 6px, transparent 6px 8px); }
+.sr-bar .sr-b { background: repeating-linear-gradient(90deg, var(--jade) 0 6px, transparent 6px 8px); }
+
+/* damage-source breakdown */
+.brk { margin-top: 16px; padding: 14px 16px; background: var(--ink-2); border: 2px solid var(--line); display: grid; gap: 10px; }
+.brk__grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.brk__col { display: grid; gap: 6px; align-content: start; padding: 10px 12px; background: var(--ink); border: 2px solid var(--line); }
+.brk__col--a { border-color: var(--red-2); box-shadow: inset 3px 0 0 var(--red); }
+.brk__col--b { border-color: var(--jade-2); box-shadow: inset -3px 0 0 var(--jade); }
+.brk__col > b { font: 700 .95rem var(--display); color: var(--cream); }
+.brk__row { display: grid; grid-template-columns: 64px 1fr 52px; gap: 8px; align-items: center; }
+.brk__row span { font: 600 .6rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.brk__row b { font: 600 .72rem var(--mono); color: var(--gold); text-align: right; }
+.brk__bar { height: 9px; background: var(--ink-2); border: 1px solid var(--line); }
+.brk__bar i { display: block; height: 100%; background: var(--straw); }
+.brk__col--b .brk__bar i { background: var(--jade); }
+.brk__total { margin: 2px 0 0; font: 600 .68rem var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+
+@media (max-width: 720px) {
+  .brk__grid { grid-template-columns: 1fr; }
+}
+
 @media (max-width: 900px) {
   .arena__stage { grid-template-columns: 1fr; }
 }

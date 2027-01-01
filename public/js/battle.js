@@ -9,9 +9,9 @@
    1v1 simplifications (stated in the UI): multi-target/AoE collapses to the
    single target and ally effects sit idle. */
 
-import { db, state, esc, findTroop, findExclusive, allCommon } from './core.js?v=3.0.13';
-import { potState, seasonTotals } from './potential.js?v=3.0.13';
-import { effectCategory } from './advisor.js?v=3.0.13';
+import { db, state, esc, findTroop, findExclusive, allCommon } from './core.js?v=3.0.15';
+import { potState, seasonTotals } from './potential.js?v=3.0.15';
+import { effectCategory } from './advisor.js?v=3.0.15';
 
 /* ---------- helpers ---------- */
 const rng = Math.random;
@@ -90,7 +90,7 @@ export function buildFighter(setup) {
     battleAxeOn: false, copperUsed: false, circleLeech: 0, circleBonus: false,
     longyuanStacks: 0, guillotineAtk: 0, firstStrikeDone: false, silverUsed: false,
     rageFrozen: false, obsidianPhase: 1, dexDodge: 0,
-    dmgDealt: 0, newTarget: true
+    dmgDealt: 0, dmgBy: { basic: 0, crit: 0, true: 0, poison: 0, burn: 0, bleed: 0, thorns: 0, proc: 0 }, newTarget: true
   };
 
   /* counter passives (e.g. Counter Cavalry) */
@@ -267,7 +267,7 @@ export function simulateBattle(setupA, setupB) {
     /* Guillotine execute */
     if (f.sim['Flying Guillotine'] && o.hp / o.hpMax < 0.125) {
       log(f.side, 'skill', `${f.name} — FLYING GUILLOTINE executes ${o.name} (below 12.5% HP)!`);
-      o.hp = 0; f.guillotineAtk += 1; f.atkCur += 1;
+      o.hp = 0; f.guillotineAtk += 1; f.atkCur += 1; f.dmgBy.proc += R(o.hp);
       return;
     }
 
@@ -283,16 +283,21 @@ export function simulateBattle(setupA, setupB) {
     }
     o.hp -= total;
     o.hp = Math.min(o.hp, o.hpMax);
-    if (total > 0) f.dmgDealt += total;
+    if (total > 0) {
+      f.dmgDealt += total;
+      /* damage-source ledger */
+      f.dmgBy[crit ? 'crit' : 'basic'] += R(Math.max(0, atkDmg));
+      f.dmgBy.true += R(trueDmg);
+    }
 
     /* on-hit procs */
     if (f.sim['Cureblade'] && total > 0) heal(f, f.reach > 2 ? 3.5 : 7, 'Cureblade');
     if (f.sim['Golden Axe'] && total > 0 && roll(0.65) && f.shield <= 0) { const s = grantShield(f, Math.round(o.hpMax * 0.10)); notes.push(`Golden Axe shield-strike +${s} shield`); }
-    if (f.sim['Mace'] && o.hp > 0) { const bite = R(o.hp * 0.03); o.hp -= bite; f.dmgDealt += bite; notes.push(`Mace bites ${bite} (3% current HP)`); }
-    if (f.sim['Billhook']) { const bill = R(o.atkCur * 0.36); o.hp -= bill; f.dmgDealt += bill; notes.push(`Billhook +${bill} (36% of target ATK)`); }
+    if (f.sim['Mace'] && o.hp > 0) { const bite = R(o.hp * 0.03); o.hp -= bite; f.dmgDealt += bite; f.dmgBy.proc += bite; notes.push(`Mace bites ${bite} (3% current HP)`); }
+    if (f.sim['Billhook']) { const bill = R(o.atkCur * 0.36); o.hp -= bill; f.dmgDealt += bill; f.dmgBy.proc += bill; notes.push(`Billhook +${bill} (36% of target ATK)`); }
     if (f.sim['Hook Swords'] && roll(0.25)) {
       const hook = R(2 + o.hpMax * (isRanged(f) ? 0.07 : 0.08));
-      o.hp -= hook; f.dmgDealt += hook; notes.push(`Hook Swords +${hook} true (8% max HP)`);
+      o.hp -= hook; f.dmgDealt += hook; f.dmgBy.proc += hook; notes.push(`Hook Swords +${hook} true (8% max HP)`);
     }
     if (isSkill && f.sim['Ring of Burning Heart'] && roll(0.50)) {
       o.burn = 3; o.burnDmg = R(f.atkCur * 0.30); notes.push('Burning Heart ignites');
@@ -315,7 +320,7 @@ export function simulateBattle(setupA, setupB) {
       if (o.sim['Blinding Pendant'] && trueDmg > 0 && roll(0.225)) { f.stun = Math.max(f.stun, 1); log(o.side, 'proc', `${o.name}'s Blinding Pendant stuns ${f.name} for a round.`); }
       if (o.sim['DMG Reflection Armor'] && roll(0.30)) {
         const refl = 5 + Math.floor(o.hpMax / 50);
-        f.hp -= refl; o.dmgDealt += refl;
+        f.hp -= refl; o.dmgDealt += refl; o.dmgBy.thorns += refl;
         log(o.side, 'proc', `${o.name}'s thorns reflect ${refl} true damage.`);
       }
     }
@@ -427,7 +432,7 @@ export function simulateBattle(setupA, setupB) {
         f.block = 1;
         f.pos = landNear(f, o, 1);
         attackOnce(f, o, 1.25, { isSkill: true, label: 'Charge' + (f.exclusive ? ' (+5% max HP)' : '') });
-        if (f.exclusive) { const ex = R(f.hpMax * 0.05); o.hp -= ex; f.dmgDealt += ex; }
+        if (f.exclusive) { const ex = R(f.hpMax * 0.05); o.hp -= ex; f.dmgDealt += ex; f.dmgBy.proc += ex; }
         log(f.side, 'move', `${f.name} charges in — adjacent now, and braced: the next incoming attack will be blocked.`);
         break;
       }
@@ -455,7 +460,7 @@ export function simulateBattle(setupA, setupB) {
         f.pos = landNear(f, o, 1);
         const lost = o.hpMax - o.hp;
         attackOnce(f, o, 1.25, { isSkill: true, label: `Leap Slash (+${R(lost * 0.10)} from 10% of lost HP)` });
-        o.hp -= R(lost * 0.10); f.dmgDealt += R(lost * 0.10);
+        o.hp -= R(lost * 0.10); f.dmgDealt += R(lost * 0.10); f.dmgBy.proc += R(lost * 0.10);
         if (f.exclusive && o.hp > 0 && roll(0.85)) attackOnce(f, o, 1.25, { isSkill: true, label: 'Leap Slash · 85% chain slash' });
         break;
       }
@@ -597,7 +602,7 @@ export function simulateBattle(setupA, setupB) {
   function roundStart(f, o) {
     if (f.hp <= 0) return;
     if (f.poison > 0) {
-      const d = f.poison; f.hp -= d; o.dmgDealt += d;
+      const d = f.poison; f.hp -= d; o.dmgDealt += d; o.dmgBy.poison += d;
       f.poison = Math.ceil(f.poison / 2);
       log(o.side, 'dot', `${f.name} takes ${d} poison damage (${f.poison} layers left after halving).`);
     }
@@ -607,11 +612,11 @@ export function simulateBattle(setupA, setupB) {
         if (f.burnIntensity === 3) f.burnPeak = true;
       }
       const dmg = f.burnDmg * (f.burnIntensity || 1);
-      f.hp -= dmg; o.dmgDealt += dmg; f.burn--;
+      f.hp -= dmg; o.dmgDealt += dmg; o.dmgBy.burn += R(dmg); f.burn--;
       log(o.side, 'dot', `${f.name} burns for ${R(dmg)} true damage${f.burnIntensity ? ` (Intensity ×${f.burnIntensity})` : ''} — ${f.burn} round(s) left.`);
     }
     if (f.bleedDmg > 0 && f.bleed > 0) {
-      f.hp -= f.bleedDmg; o.dmgDealt += f.bleedDmg; f.bleed--;
+      f.hp -= f.bleedDmg; o.dmgDealt += f.bleedDmg; o.dmgBy.bleed += f.bleedDmg; f.bleed--;
       log(o.side, 'dot', `${f.name} bleeds for ${R(f.bleedDmg)} true damage — ${f.bleed} round(s) left.`);
       if (f.bleedHealSide === o.side && o.exclusive && /restores HP by 40%/.test(o.exclusive.effect)) {
         heal(o, f.bleedDmg * 0.40, 'Two-handed Sword drinks 40% of the bleed');
@@ -623,7 +628,7 @@ export function simulateBattle(setupA, setupB) {
     }
     if (f.sim['Wine Gourd']) heal(f, f.hpMax * 0.025, 'Wine Gourd');
     if (f.sim['Sunfire Armor'] && dist(f.pos, o.pos) === 1 && roll(0.35)) {
-      const d = R(f.hpMax * 0.04); o.hp -= d; f.dmgDealt += d;
+      const d = R(f.hpMax * 0.04); o.hp -= d; f.dmgDealt += d; f.dmgBy.proc += d;
       log(f.side, 'dot', `${f.name}'s Sunfire Armor scorches ${o.name} for ${d} true damage.`);
     }
     if (f.sim['Pure Gold Shield'] && round > 0 && round % 3 === 0) grantShield(f, f.hpMax * 0.04);
@@ -676,7 +681,32 @@ export function simulateBattle(setupA, setupB) {
     ? `Draw after ${round} rounds — both fighters still standing (${R(a.hp / a.hpMax * 100)}% vs ${R(b.hp / b.hpMax * 100)}% HP).`
     : `${w.name} wins after ${round} rounds — ${R(w.hp)}/${R(w.hpMax)} HP (${R(w.hp / w.hpMax * 100)}%) left. Total damage: ${a.name} ${R(a.dmgDealt)} · ${b.name} ${R(b.dmgDealt)}.`);
 
-  return { a: vis(a), b: vis(b), setupA: a, setupB: b, events: ev, winner, rounds: round, dmgA: R(a.dmgDealt), dmgB: R(b.dmgDealt) };
+  return {
+    a: vis(a), b: vis(b), setupA: a, setupB: b, events: ev, winner, rounds: round,
+    dmgA: R(a.dmgDealt), dmgB: R(b.dmgDealt),
+    dmgByA: { ...a.dmgBy }, dmgByB: { ...b.dmgBy }
+  };
+}
+
+/* ------------------------------------------------------------
+   Win-rate series: run the same matchup N times with fresh
+   rolls and aggregate the outcomes.
+   ------------------------------------------------------------ */
+export function simulateSeries(setupA, setupB, runs) {
+  const stats = { runs: 0, a: 0, b: 0, draw: 0, rounds: 0, hpA: 0, hpB: 0 };
+  for (let i = 0; i < runs; i++) {
+    const res = simulateBattle(setupA, setupB);
+    if (!res) return null;
+    const last = res.events[res.events.length - 1];
+    stats.runs++;
+    if (res.winner === 'a') stats.a++;
+    else if (res.winner === 'b') stats.b++;
+    else stats.draw++;
+    stats.rounds += res.rounds;
+    stats.hpA += last.a.hp / last.a.hpMax;
+    stats.hpB += last.b.hp / last.b.hpMax;
+  }
+  return stats;
 }
 
 /* ------------------------------------------------------------
