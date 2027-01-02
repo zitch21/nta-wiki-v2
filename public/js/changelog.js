@@ -3,6 +3,13 @@
 
 export const RELEASES = [
   {
+    v: '3.1.9', label: 'Leap Slash targets the farthest enemy in range',
+    notes: [
+      'Sword Cavalry\u2019s Leap Slash now always leaps to the farthest enemy within 5 tiles (was lowest HP) in both its cast and lane pre-check, and the target lock moves to that enemy even if the leap is dodged',
+      'Tests: 92 passing with the Leap Slash farthest-target regressions updated (and the dodge-lock check still verified)'
+    ]
+  },
+  {
     v: '3.1.8', label: 'Fire Arrow spreads to a new target',
     notes: [
       'Fire Arrow no longer re-targets the same enemy (already burning or the previous Fire Arrow target) while another enemy is within 7 tiles \u2014 it follows first-to-act target priority among the other in-range enemies and only repeats the same target when it is the only one left in range',

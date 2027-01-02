@@ -184,7 +184,7 @@ test('3.14 Wood Shield gives the ally the same shield once (no doubled +5%)', ()
   assert.ok(checked >= 1, 'no Wood Shield ally cast found in 60 seeds');
 });
 
-test('3.15 Leap Slash targets the lowest absolute HP enemy (override lock)', () => {
+test('3.15 Leap Slash targets the farthest enemy within 5 tiles (override lock)', () => {
   let casts = 0;
   for (let s = 1; s <= 200; s++) {
     const res = runSeededTeam(s,
@@ -193,15 +193,15 @@ test('3.15 Leap Slash targets the lowest absolute HP enemy (override lock)', () 
     res.events.forEach((e, i) => {
       if (i === 0 || !(e.fx && e.fx.type === 'hit' && e.fx.skill === 'Leap Slash' && e.fx.by === 'a0')) return;
       const prev = res.events[i - 1];
-      const alive = ['b0', 'b1'].filter((k) => prev.units[k].hp > 0);
-      if (alive.length < 2) return;
+      const cand = ['b0', 'b1'].filter((k) => prev.units[k].hp > 0 && D(prev.pos[k], prev.pos.a0) <= 5);
+      if (cand.length < 2) return;
       casts++;
-      const hp = Object.fromEntries(alive.map((k) => [k, prev.units[k].hp]));
-      const minHp = Math.min(...alive.map((k) => hp[k]));
-      assert.equal(hp[e.fx.on], minHp, `seed ${s} r${e.r}: Leap Slash hit ${e.fx.on} (${hp[e.fx.on]} HP) but lowest absolute HP is ${minHp}`);
+      const maxD = Math.max(...cand.map((k) => D(prev.pos[k], prev.pos.a0)));
+      assert.equal(D(prev.pos[e.fx.on], prev.pos.a0), maxD,
+        `seed ${s} r${e.r}: Leap Slash hit ${e.fx.on} at distance ${D(prev.pos[e.fx.on], prev.pos.a0)}, farthest is ${maxD}`);
     });
   }
-  assert.ok(casts >= 5, `expected several Leap Slash casts with two living enemies, got ${casts}`);
+  assert.ok(casts >= 5, `expected several Leap Slash casts with two living enemies in range, got ${casts}`);
 });
 
 test('3.16 Jade Pendant shield and skill guard expire after 10 rounds', () => {

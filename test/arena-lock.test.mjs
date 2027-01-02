@@ -86,7 +86,7 @@ test('3.30 Project ignores the lock and hits the farthest enemy within 5 tiles',
   assert.ok(overrides >= 1, `expected Project to override the previous basic target, got ${overrides}`);
 });
 
-test('3.30 Leap Slash targets lowest absolute HP and moves the lock even if dodged', () => {
+test('3.30 Leap Slash targets the farthest enemy within 5 tiles and moves the lock even if dodged', () => {
   let leaps = 0, dodges = 0, continued = 0, overrides = 0;
   for (let s = 1; s <= 150; s++) {
     const res = runSeededTeam(s,
@@ -103,10 +103,9 @@ test('3.30 Leap Slash targets lowest absolute HP and moves the lock even if dodg
           leaps++;
           const cand = ['b0', 'b1'].filter((k) => prev.units[k].hp > 0 && D(prev.pos[k], prev.pos.a0) <= 5);
           if (cand.length >= 2) {
-            const hp = Object.fromEntries(cand.map((k) => [k, prev.units[k].hp]));
-            const minHp = Math.min(...cand.map((k) => hp[k]));
-            assert.equal(hp[target], minHp,
-              `seed ${s} r${e.r}: Leap Slash tried ${target} (${hp[target]} HP), lowest absolute HP is ${minHp}`);
+            const maxD = Math.max(...cand.map((k) => D(prev.pos[k], prev.pos.a0)));
+            assert.equal(D(prev.pos[target], prev.pos.a0), maxD,
+              `seed ${s} r${e.r}: Leap Slash tried ${target} at distance ${D(prev.pos[target], prev.pos.a0)}, farthest is ${maxD}`);
             if (lock && lock !== target && prev.units[lock].hp > 0) overrides++;
           }
           if (leapDodge) {
