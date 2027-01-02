@@ -11,7 +11,11 @@
      (board bounds, flag tile, no shared tile between living units, HP/rage
      bounds at every snapshot, monotonic rounds, single final 'end' event,
      final units equal the end snapshot, dmg total === sum of dmgDealt,
-     winner/survivors consistency). Returns an array of human-readable strings.
+     winner/survivors consistency, and dropped Army Flag snapshots/blocking:
+     flags is an array on every event, unique ids and tiles, valid team and
+     [2-4] HP bounds, living units never share a flag tile, destroyed flag
+     ids never reappear, and res.flags equals the end snapshot).
+     Returns an array of human-readable strings.
 */
 import {
   battle, core, seed, makeSetup, runBattle, checkResult,
@@ -81,6 +85,8 @@ export function eventProblems(res) {
   const keys = Object.keys(res.units || {});
   const last = res.events[res.events.length - 1];
   let prevR = -1;
+  let liveFlagIds = new Set(); /* flag ids present in the previous event */
+  const goneFlagIds = new Set(); /* flag ids that disappeared and must never return */
 
   for (let i = 0; i < res.events.length; i++) {
     const e = res.events[i];
@@ -113,6 +119,43 @@ export function eventProblems(res) {
         seen.set(key, k);
       }
     }
+
+    /* dropped Army Flag snapshots */
+    if (!Array.isArray(e.flags)) {
+      add(`#${i}: flags is not an array`);
+    } else {
+      const flagIds = new Set();
+      const flagTiles = new Set();
+      for (const fl of e.flags) {
+        if (!fl || typeof fl !== 'object') { add(`#${i}: flag entry is not an object`); continue; }
+        if (typeof fl.id !== 'string' || !fl.id) add(`#${i}: flag id invalid (${fl.id})`);
+        else if (flagIds.has(fl.id)) add(`#${i}: duplicate flag id ${fl.id}`);
+        else flagIds.add(fl.id);
+        if (!Number.isInteger(fl.r) || fl.r < 1 || fl.r > 11 || !Number.isInteger(fl.c) || fl.c < 1 || fl.c > 11) {
+          add(`#${i}: flag ${fl.id} off-board ${fl.r},${fl.c}`);
+        } else {
+          if (fl.r === 6 && fl.c === 6) add(`#${i}: flag ${fl.id} on the deadlock flag tile`);
+          const tile = fl.r + ',' + fl.c;
+          if (flagTiles.has(tile)) add(`#${i}: flags share tile ${tile}`);
+          flagTiles.add(tile);
+        }
+        if (fl.team !== 'a' && fl.team !== 'b') add(`#${i}: flag ${fl.id} has bad team ${fl.team}`);
+        if (!Number.isInteger(fl.hp) || fl.hp < 1) add(`#${i}: flag ${fl.id} bad hp ${fl.hp}`);
+        if (!Number.isInteger(fl.hpMax) || fl.hpMax < 2 || fl.hpMax > 4) add(`#${i}: flag ${fl.id} bad hpMax ${fl.hpMax}`);
+        if (Number.isFinite(fl.hp) && Number.isFinite(fl.hpMax) && fl.hp > fl.hpMax) add(`#${i}: flag ${fl.id} hp ${fl.hp} > hpMax ${fl.hpMax}`);
+      }
+      for (const id of flagIds) if (goneFlagIds.has(id)) add(`#${i}: flag ${id} reappeared after being destroyed`);
+      for (const id of liveFlagIds) if (!flagIds.has(id)) goneFlagIds.add(id);
+      liveFlagIds = flagIds;
+      /* no living unit may stand on a flag tile */
+      for (const k of keys) {
+        const u = e.units && e.units[k];
+        const p = e.pos && e.pos[k];
+        if (!u || !p || !(u.hp > 0)) continue;
+        const tile = p.r + ',' + p.c;
+        if (flagTiles.has(tile)) add(`#${i}: living unit ${k} shares tile ${tile} with a flag`);
+      }
+    }
   }
 
   if (last.k !== 'end') add(`last event is "${last.k}", not end`);
@@ -124,6 +167,8 @@ export function eventProblems(res) {
     const a = res.units[k], b = last.units[k];
     if (!b || JSON.stringify(a) !== JSON.stringify(b)) add(`res.units.${k} differs from end snapshot`);
   }
+  if (!Array.isArray(res.flags)) add('res.flags is not an array');
+  else if (JSON.stringify(res.flags) !== JSON.stringify(last.flags)) add('res.flags differs from the last event flags snapshot');
 
   /* damage total === sum of raw dmgDealt === sum of the per-type breakdown */
   for (const t of ['a', 'b']) {

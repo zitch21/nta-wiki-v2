@@ -3,6 +3,15 @@
 
 export const RELEASES = [
   {
+    v: '3.1.1', label: 'Army Flag dropped object with HP bar',
+    notes: [
+      'Army Flag now drops as a real object on the fallen holder\u2019s tile with its own HP bar: [2-4] HP from the item roll (Average 3 in this phase), one flag per tile, removed at 0 HP, and its \u00b120% 2-tile damage aura applies only while alive',
+      'Dropped Army Flag tiles block movement \u2014 marches, charges, leaps, dances, Collide, Equestrian drift and Anchor knockback all route around or stop at the flag',
+      'Any attack can strike a flag: basic attacks and single-target skill fallbacks when no enemy is in range, plus AoE from Whirlwind, Sweep, Earthshaker, Scatter, Unbridled Dance, Stab, Disarm, Collide, Destruction, Qiankun Saber, Cleave, Spiked Mace, Sunfire Armor and Burning Heart; each damaging hit removes exactly 1 HP and flag damage never inflates team damage totals',
+      'Arena UI renders dropped flags as team-coloured flag tokens with live HP bars (ARMY FLAG / \u22121 FLAG / FLAG DOWN floats, removed on destruction, re-placed on resize/skip); battle events and results expose a flags snapshot; tests: 72 passing with new flag invariants (snapshots, blocking, 1 HP per hit, living-aura multiplier, 1v1/2v2/3v3)'
+    ]
+  },
+  {
     v: '3.1.0', label: 'Arena 3v3 + Red/Blue teams',
     notes: [
       'Battle Arena now supports 3v3 alongside 1v1 and 2v2 \u2014 three fighters per side (a0/a1/a2 vs b0/b1/b2), legal three-row starting formations, slot-by-slot Red-then-Blue turn order, ally effects reaching both teammates (Jade Pendant, Inspire, Shield, Cureblade, Helmet of Calmness, Earthshaker, Lance Project, Prairie Fire), team-size-normalised win rates and HP%, 3v3 win-rate series, breakdown, copy summary and share links (m=3 plus a3/ax3/af3/as3 and b3/bx3/bf3/bs3 third-slot params); seeded 3v3 fuzz keeps every structural invariant',

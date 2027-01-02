@@ -666,6 +666,15 @@ body.builds-open { overflow: hidden; }
 .tok--a2 .tok__hp i { background: var(--red); }
 .tok--b2 .pic img { filter: drop-shadow(1px 1px 0 #9fd9bd); }
 .tok--b2 .tok__hp i { background: var(--jade-2); }
+/* dropped Army Flag token (3.1.1) */
+.tok--flag { z-index: 3; }
+.tok--flag .tok__body { display: flex; align-items: center; justify-content: center; background: rgb(0 0 0 / .45); border: 2px solid var(--gold); border-radius: 3px; box-shadow: 0 0 0 1px var(--shadow); }
+.tok--flag .tok__flag { font: 700 1rem/1 var(--cjk, serif); color: var(--gold); text-shadow: 1px 1px 0 var(--shadow); transform: translateY(-10%); pointer-events: none; }
+.tok--flag .tok__hp { left: 2px; right: 2px; bottom: 2px; height: 18%; }
+.tok--flag-a .tok__body { border-color: var(--red); }
+.tok--flag-a .tok__hp i { background: var(--red); }
+.tok--flag-b .tok__body { border-color: var(--jade); }
+.tok--flag-b .tok__hp i { background: var(--jade); }
 /* fallen units: faded, grayscale, and always beneath the living */
 .tok.is-dead { z-index: 2; opacity: .32; filter: grayscale(.85); }
 .ar-card--a1 { border-color: var(--red-2); box-shadow: inset 3px 0 0 var(--ember); }

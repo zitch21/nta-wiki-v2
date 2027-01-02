@@ -3,8 +3,8 @@
    Supports 1v1, 2v2 and 3v3 team battles (ally effects live).
    Phase 1 extras: pause/resume, keyboard controls, win-rate series,
    share links, damage-source breakdown, copy summary. */
-import { db, state, esc, toast, troopPic, findTroop, findExclusive, allCommon } from './core.js?v=3.1.0';
-import { simulateTeamBattle, simulateTeamSeries, battleSideHtml, battleSetupHtml, applyBattleChange, battleDefaults } from './battle.js?v=3.1.0';
+import { db, state, esc, toast, troopPic, findTroop, findExclusive, allCommon } from './core.js?v=3.1.1';
+import { simulateTeamBattle, simulateTeamSeries, battleSideHtml, battleSetupHtml, applyBattleChange, battleDefaults } from './battle.js?v=3.1.1';
 
 /* must match the CSS: .arena__board cells (fluid — positions come from tile offsets) */
 const R = (n) => Math.max(0, Math.round(n));
@@ -457,6 +457,47 @@ export function initArena(root) {
         n++;
       }
     };
+    const floatAt = (pos, text, kind, lift) => {
+      const o = xy(pos);
+      if (!o) return;
+      const el = document.createElement('span');
+      el.className = 'flt flt--' + kind;
+      el.textContent = text;
+      el.style.left = (o.x + o.w / 2) + 'px';
+      el.style.top = (o.y + o.h * 0.12 - (lift || 0)) + 'px';
+      fx.appendChild(el);
+      const kill = later(() => el.remove(), 1100);
+      el.addEventListener('animationend', () => { clearTimeout(kill); el.remove(); }, { once: true });
+    };
+    /* dropped Army Flag tokens: the per-event `flags` snapshot is authoritative */
+    const flagTokens = new Map(); /* id -> { el, hpMax, pos } */
+    const paintFlags = (ev) => {
+      const list = Array.isArray(ev.flags) ? ev.flags : [];
+      const live = new Set(list.map((x) => x.id));
+      for (const [id, ft] of [...flagTokens]) {
+        if (!live.has(id)) { ft.el.remove(); flagTokens.delete(id); }
+      }
+      for (const fl of list) {
+        let ft = flagTokens.get(fl.id);
+        if (!ft) {
+          const el = document.createElement('div');
+          el.className = `tok tok--flag tok--flag-${fl.team}`;
+          el.id = 'flag-' + fl.id;
+          el.dataset.flagId = fl.id;
+          el.dataset.team = fl.team;
+          el.innerHTML = `<div class="tok__body"><span class="tok__flag" aria-hidden="true">\u65d7</span><div class="tok__hp"><i></i></div></div>`;
+          fx.appendChild(el);
+          ft = { el, hpMax: fl.hpMax || 0, pos: { r: fl.r, c: fl.c } };
+          flagTokens.set(fl.id, ft);
+        }
+        ft.hpMax = fl.hpMax || ft.hpMax || 1;
+        ft.pos = { r: fl.r, c: fl.c };
+        ft.el.style.transform = tileXY(ft.pos);
+        ft.el.title = `Army Flag (${fl.team === 'a' ? 'Red' : 'Blue'}) \u2014 ${fl.hp}/${fl.hpMax} HP`;
+        const bar = ft.el.querySelector('.tok__hp i');
+        if (bar) bar.style.width = Math.max(0, Math.min(100, (fl.hp / ft.hpMax) * 100)) + '%';
+      }
+    };
     const tokEl = (u) => body.querySelector('#tok-' + u);
     const pulse = (u, cls, ms) => {
       const tok = tokEl(u);
@@ -614,6 +655,22 @@ export function initArena(root) {
           floatText(f.on, f.amt ? `+${f.amt} SHIELD` : (f.label || 'SHIELD'), 'shield', 4);
           break;
         }
+        case 'flagdrop': {
+          const p = f.flag;
+          flash(p, 'tile--impact');
+          floatAt(p, 'ARMY FLAG', 'status', 6);
+          break;
+        }
+        case 'flaghit': {
+          flash(f.pos, 'tile--impact');
+          floatAt(f.pos, f.killed ? 'FLAG DESTROYED' : '\u22121 FLAG', f.killed ? 'ko' : 'dmg', 6);
+          break;
+        }
+        case 'flagbreak': {
+          flash(f.pos, 'tile--impact');
+          floatAt(f.pos, 'FLAG DOWN', 'ko', 26);
+          break;
+        }
         default: {
           if (f.label) floatText(f.on || f.by, f.label, 'status', 4);
         }
@@ -669,6 +726,7 @@ export function initArena(root) {
       for (const u of unitKeys) paintTok(u, ev);
       { const rd = body.querySelector('#ar-round'); if (rd && ev.r > 0) rd.textContent = ev.r; }
       { const dist = body.querySelector('#ar-dist'); if (dist) dist.textContent = fmtDist(ev.d); }
+      paintFlags(ev);
       if (ev.fx) {
         applyFx(ev);
       } else if ((ev.k === 'basic' || ev.k === 'crit') && ev.unit) {
@@ -703,6 +761,9 @@ export function initArena(root) {
         const tok = body.querySelector(`#tok-${u}`);
         if (tok) tok.style.transform = tileXY(last.pos[u]);
       }
+      for (const ft of flagTokens.values()) ft.el.remove();
+      flagTokens.clear();
+      paintFlags(last);
       showBanner();
       showBreakdown();
       const rd = body.querySelector('#ar-round'); if (rd) rd.textContent = res.rounds;
@@ -787,11 +848,13 @@ export function initArena(root) {
         const tok = body.querySelector(`#tok-${u}`);
         if (tok) tok.style.transform = tileXY(lastPos[u]);
       }
+      for (const ft of flagTokens.values()) ft.el.style.transform = tileXY(ft.pos);
     };
     window.addEventListener('resize', onResize);
     const prevRemover = keyRemover;
     keyRemover = () => { prevRemover(); window.removeEventListener('resize', onResize); };
 
+    paintFlags(res.events[0]);
     step();
   }
 

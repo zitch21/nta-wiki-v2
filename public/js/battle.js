@@ -9,9 +9,9 @@
    1v1 simplifications (stated in the UI): multi-target/AoE collapses to the
    single target and ally effects sit idle. */
 
-import { db, state, esc, findTroop, findExclusive, allCommon } from './core.js?v=3.1.0';
-import { potState, seasonTotals } from './potential.js?v=3.1.0';
-import { effectCategory } from './advisor.js?v=3.1.0';
+import { db, state, esc, findTroop, findExclusive, allCommon } from './core.js?v=3.1.1';
+import { potState, seasonTotals } from './potential.js?v=3.1.1';
+import { effectCategory } from './advisor.js?v=3.1.1';
 
 /* ---------- helpers ---------- */
 const rng = Math.random;
@@ -48,7 +48,7 @@ function distField(target, blocked) {
     for (const [dr, dc] of DIRS4) {
       const np = { r: cur.r + dr, c: cur.c + dc };
       if (!onBoard(np) || onFlag(np)) continue;
-      if (blocked && np.r === blocked.r && np.c === blocked.c) continue;
+      if (blocked && (Array.isArray(blocked) ? blocked.some((b) => np.r === b.r && np.c === b.c) : (np.r === blocked.r && np.c === blocked.c))) continue;
       const k = key(np);
       if (d[k] !== undefined) continue;
       d[k] = d[key(cur)] + 1;
@@ -240,7 +240,14 @@ export function simulateTeamBattle(setupsA, setupsB) {
   const bRows = B.length === 1 ? [6] : B.length === 2 ? [6, 7] : [6, 7, 8];
   A.forEach((f, i) => { f.pos = { r: aRows[i] || 6, c: 1 }; });
   B.forEach((f, i) => { f.pos = { r: bRows[i] || 6, c: 11 }; });
-  const flags = []; /* dropped Army Flags: { pos, team } */
+  const flags = []; /* dropped Army Flags: { id, pos: {r,c}, team, hp, hpMax } */
+  let flagSeq = 0;
+  const flagSnap = () => flags.map((fl) => ({ id: fl.id, r: fl.pos.r, c: fl.pos.c, team: fl.team, hp: R(fl.hp), hpMax: R(fl.hpMax) }));
+  const flagAt = (p) => flags.find((fl) => fl.hp > 0 && fl.pos.r === p.r && fl.pos.c === p.c) || null;
+  const enemyFlags = (f) => flags.filter((fl) => fl.hp > 0 && fl.team !== f.team);
+  /* dropped-flag HP comes from the Army Flag item text: "drops an Army Flag with [lo-hi] HP" */
+  const flagHpRange = () => { const it = allCommon().find((c) => c.name === 'Army Flag'); const m = /(\d+)\s*-\s*(\d+)\s*\]?\s*HP/.exec((it && it.effect) || ''); return m ? { lo: +m[1], hi: +m[2] } : { lo: 2, hi: 4 }; };
+  const rollFlagHp = () => { const r = flagHpRange(); return Math.max(1, Math.round((r.lo + r.hi) / 2)); };
 
   const ev = [];
   let round = 0;
@@ -253,7 +260,7 @@ export function simulateTeamBattle(setupsA, setupsB) {
   };
   const log = (f, k, text, extra) => ev.push({
     r: round, side: f ? f.team : null, unit: f ? f.unit : null, k, text,
-    units: snapAll(), pos: posAll(), d: gap(), ...(extra || {})
+    units: snapAll(), pos: posAll(), d: gap(), flags: flagSnap(), ...(extra || {})
   });
 
   const names = (team) => (team === 'a' ? A : B).map((u) => u.name).join(' & ');
@@ -315,13 +322,13 @@ export function simulateTeamBattle(setupsA, setupsB) {
   const lowestHpAlly = (f, range) => alliesOf(f).filter((u) => !range || dist(u.pos, f.pos) <= range).sort((x, y) => x.hp / x.hpMax - y.hp / y.hpMax)[0] || null;
   const flagMult = (f) => {
     let m = 1;
-    const near = flags.filter((fl) => dist(fl.pos, f.pos) <= 2);
+    const near = flags.filter((fl) => fl.hp > 0 && dist(fl.pos, f.pos) <= 2);
     if (near.some((fl) => fl.team === f.team)) m *= 1.2;
     if (near.some((fl) => fl.team !== f.team)) m *= 0.8;
     return m;
   };
   const occupied = (p, except) => every().some((u) => u !== except && u.hp > 0 && u.pos.r === p.r && u.pos.c === p.c);
-  const legalTile = (p, mover) => onBoard(p) && !onFlag(p) && !occupied(p, mover);
+  const legalTile = (p, mover) => onBoard(p) && !onFlag(p) && !occupied(p, mover) && !flagAt(p);
   function landNear(f, target, d) {
     const cands = [];
     for (let dr = -d; dr <= d; dr++) {
@@ -335,7 +342,7 @@ export function simulateTeamBattle(setupsA, setupsB) {
     return legal[0];
   }
   function march(f, budget, wanted) {
-    const field = distField(enemiesOf(f).map((u) => u.pos), null);
+    const field = distField(enemiesOf(f).map((u) => u.pos), flags.map((fl) => fl.pos));
     const key = (p) => p.r + ',' + p.c;
     let moved = 0;
     const startC = f.pos.c, startR = f.pos.r;
@@ -368,8 +375,14 @@ export function simulateTeamBattle(setupsA, setupsB) {
   }
   function dropFlag(o) {
     if (!o.sim['Army Flag']) return;
-    if (!flags.some((fl) => fl.pos.r === o.pos.r && fl.pos.c === o.pos.c)) flags.push({ pos: { ...o.pos }, team: o.team });
-    log(o, 'note', `${o.name} falls — the dropped Army Flag swings damage \u00b120% for everyone within 2 tiles.`);
+    if (flagAt(o.pos)) {
+      log(o, 'note', `${o.name} falls — the dropped Army Flag cannot stack here; only one Army Flag can occupy a location.`);
+      return;
+    }
+    const hp = rollFlagHp();
+    const fl = { id: 'f' + (++flagSeq), pos: { ...o.pos }, team: o.team, hp, hpMax: hp };
+    flags.push(fl);
+    log(o, 'note', `${o.name} falls — the dropped Army Flag has ${hp} HP and swings damage \u00b120% for everyone within 2 tiles.`, { fx: { type: 'flagdrop', flag: { id: fl.id, r: fl.pos.r, c: fl.pos.c, team: fl.team, hp: fl.hp, hpMax: fl.hpMax } } });
   }
   const checkDeaths = () => {
     for (const u of every()) if (u.hp <= 0 && !u.flagDropped) { u.flagDropped = true; dropFlag(u); }
@@ -446,6 +459,23 @@ export function simulateTeamBattle(setupsA, setupsB) {
     if (src) { src.dmgDealt += dealt; src.dmgBy[type] += dealt; src.absorbed += absorbed; }
     if (dealt > 0) { afterHpLoss(target); if (isTrueDmg) blindingCheck(target, src); }
     return dealt;
+  }
+
+  /* dropped Army Flags are objects: each damaging hit/instance removes exactly 1 HP —
+     no dodge/parry/block/shields/DR/statuses, no damage credit on f.dmgDealt/dmgBy */
+  function hitFlag(f, fl, { kind = 'basic', label = '' } = {}) {
+    if (!fl || fl.hp <= 0 || fl.team === f.team || f.hp <= 0) return false;
+    if (kind === 'basic') gainRage(f, 2 + (f.sim['Dual Axe'] ? 1 : 0));
+    fl.hp = Math.max(0, fl.hp - 1);
+    const dead = fl.hp <= 0;
+    const pos = { r: fl.pos.r, c: fl.pos.c };
+    const id = fl.id;
+    if (dead) { const i = flags.indexOf(fl); if (i >= 0) flags.splice(i, 1); } /* remove before logging so the hit snapshot excludes it */
+    const prefix = kind === 'basic' ? `${f.name} attacks` : `${f.name}'s ${label} ${kind === 'proc' ? 'splashes' : 'strikes'}`;
+    const text = dead ? `${prefix} the Army Flag — the Army Flag is destroyed!` : `${prefix} the Army Flag — ${fl.hp}/${fl.hpMax} HP left.`;
+    log(f, kind, text, { fx: { type: 'flaghit', on: id, by: f.unit, pos, dmg: 1, hp: fl.hp, hpMax: fl.hpMax, killed: dead, label: label || null, kind } });
+    if (dead) log(f, 'note', `${f.name} destroys the Army Flag at (${pos.r},${pos.c}) — its \u00b120% aura ends.`, { fx: { type: 'flagbreak', on: id, by: f.unit, pos } });
+    return true;
   }
 
   /* ---------- damage pipeline ---------- */
@@ -614,6 +644,7 @@ export function simulateTeamBattle(setupsA, setupsB) {
         procDamage(f, u, sp, 'true', true);
         notes.push(`Qiankun splashes ${u.name} ${sp} true`);
       }
+      for (const fl of enemyFlags(f).filter((fl) => dist(fl.pos, o.pos) <= 1)) hitFlag(f, fl, { kind: 'proc', label: 'Qiankun Saber' });
     }
     if (f.cleave && cleaveProc) {
       const clTargets = around(o.pos, 1).slice(0, 4);
@@ -626,6 +657,7 @@ export function simulateTeamBattle(setupsA, setupsB) {
         const sh = grantShield(f, 6 * clTargets.length);
         notes.push(`Cleave fork: +${sh} shield`);
       }
+      for (const fl of enemyFlags(f).filter((fl) => dist(fl.pos, o.pos) <= 1)) hitFlag(f, fl, { kind: 'proc', label: 'Cleave' });
     }
 
     /* leech */
@@ -664,7 +696,7 @@ export function simulateTeamBattle(setupsA, setupsB) {
     if (!isSkill && f.exclusive && f.exclusive.fxName === 'Anchor' && dd === f.reach && o.stance <= 0 && o.hp > 0) {
       const away = f.side === 'a' ? 1 : -1;
       const np = { r: o.pos.r, c: o.pos.c + away };
-      if (onBoard(np) && !onFlag(np) && !occupied(np, o)) {
+      if (onBoard(np) && !onFlag(np) && !occupied(np, o) && !flagAt(np)) {
         o.pos.c = np.c;
         log(f, 'move', `${f.name}'s Anchor knocks ${o.name} back a tile.`, { fx: { type: 'text', on: o.unit, label: 'KNOCKED BACK' } });
       }
@@ -673,12 +705,14 @@ export function simulateTeamBattle(setupsA, setupsB) {
     /* Spiked Mace: kill nova */
     if (o.hp <= 0 && f.sim['Spiked Mace']) {
       const nova = around(o.pos, 2).slice(0, 8);
+      const fnova = enemyFlags(f).filter((fl) => dist(fl.pos, o.pos) <= 2);
       if (nova.length) {
         const nvAmt = R(f.atkCur * 0.75);
         for (const u of nova) procDamage(f, u, nvAmt, 'true', true);
         checkDeaths();
         log(f, 'proc', `${f.name}'s Spiked Mace detonates ${o.name}'s death across the pile.`, { fx: { type: 'dot', on: nova.map((u) => u.unit), amt: nvAmt, label: 'SPIKED MACE' } });
       }
+      for (const fl of fnova) hitFlag(f, fl, { kind: 'proc', label: 'Spiked Mace' });
     }
     checkDeaths();
     return true;
@@ -731,6 +765,7 @@ export function simulateTeamBattle(setupsA, setupsB) {
         const hits = inRange(99).filter((u) => line.some((p) => p.r === u.pos.r && p.c === u.pos.c)).slice(0, 4);
         let cnt = 0;
         for (const u of (hits.length ? hits : [t])) if (attackOnce(f, u, 1.5, { isSkill: true, label: 'Stab' })) cnt++;
+        for (const fl of enemyFlags(f).filter((fl) => line.some((p) => p.r === fl.pos.r && p.c === fl.pos.c))) hitFlag(f, fl, { kind: 'skill', label: 'Stab' });
         heal(f, (f.hpMax - f.hp) * 0.30, 'Stab heals 30% of lost HP');
         if (f.exclusive && f.exclusive.fxName === 'Stab' && cnt > 0) {
           f.dodgeBuff = Math.min(0.60, 0.15 * cnt); f.dodgeTurns = 3;
@@ -754,16 +789,21 @@ export function simulateTeamBattle(setupsA, setupsB) {
           const landed = attackOnce(f, u, 1.25, { isSkill: true, label: 'Disarm' });
           if (landed && u.hp > 0) { u.disarm = 3; recalcAtk(u); log(f, 'skill', `${f.name}'s Disarm guts ${u.name}'s ATK by 80% for 3 rounds.`, { fx: { type: 'status', on: u.unit, label: 'DISARM' } }); }
         }
+        if (f.exclusive && f.exclusive.fxName === 'Disarm') {
+          for (const fl of enemyFlags(f).filter((fl) => dist(fl.pos, t.pos) <= 1)) hitFlag(f, fl, { kind: 'skill', label: 'Disarm' });
+        }
         break;
       }
       case 'Whirlwind': {
         const hits = inRange(2).slice(0, 12);
-        if (!hits.length) break;
+        const fhits = enemyFlags(f).filter((fl) => dist(fl.pos, f.pos) <= 2);
+        if (!hits.length && !fhits.length) break;
         const bled = [];
         for (const u of hits) {
           const landed = attackOnce(f, u, 0.70, { isSkill: true, label: 'Whirlwind' });
           if (landed && u.hp > 0) { u.bleed = 3; u.bleedDmg = R(f.atkCur * 0.70); u.bleedHealSide = f.side; u.bleedSrc = f.unit; bled.push(u); }
         }
+        for (const fl of fhits) hitFlag(f, fl, { kind: 'skill', label: 'Whirlwind' });
         if (bled.length) log(f, 'skill', `${f.name}'s Whirlwind bleeds ${bled.map((u) => u.name).join(' and ')} for ${R(f.atkCur * 0.70)} true per round (3 rounds).`, { fx: { type: 'status', on: bled.map((u) => u.unit), label: 'BLEED' } });
         break;
       }
@@ -775,6 +815,7 @@ export function simulateTeamBattle(setupsA, setupsB) {
           attackOnce(f, u, 0.35, { isSkill: true, label: 'Unbridled Dance · stage 1' });
           attackOnce(f, u, 0.35, { isSkill: true, label: 'Unbridled Dance · stage 2' });
         }
+        for (const fl of enemyFlags(f).filter((fl) => dist(fl.pos, f.pos) <= 2)) hitFlag(f, fl, { kind: 'skill', label: 'Unbridled Dance' });
         f.parry = f.exclusive && f.exclusive.fxName === 'Unbridled Dance' ? 2 : 1;
         log(f, 'skill', `${f.name} dashes into the pile and dances clear — ${f.parry} round(s) of parry.`, { fx: { type: 'text', on: f.unit, label: `PARRY ${f.parry}` } });
         break;
@@ -785,6 +826,7 @@ export function simulateTeamBattle(setupsA, setupsB) {
         const others = enemiesOf(f).filter((u) => u !== t && dist(u.pos, f.pos) <= 6).slice(0, extras);
         attackOnce(f, t, 1.0, { isSkill: true, label: 'Scatter' });
         for (const u of others) attackOnce(f, u, 1.0, { isSkill: true, label: `Scatter · extra arrow → ${u.name}` });
+        for (const fl of enemyFlags(f).filter((fl) => dist(fl.pos, f.pos) <= 6)) hitFlag(f, fl, { kind: 'skill', label: 'Scatter' });
         break;
       }
       case 'Rapid Fire': {
@@ -819,6 +861,7 @@ export function simulateTeamBattle(setupsA, setupsB) {
           const spl = R(ex * 0.5);
           const nearby = enemiesOf(f).filter((u) => u !== t && u.hp > 0 && u.poison > 0 && dist(u.pos, t.pos) <= 2).slice(0, 4);
           for (const u of nearby) procDamage(f, u, spl, 'true', true);
+          for (const fl of enemyFlags(f).filter((fl) => dist(fl.pos, t.pos) <= 2)) hitFlag(f, fl, { kind: 'skill', label: 'Destruction' });
           checkDeaths();
           log(f, 'skill', `${f.name}'s Destruction adds ${ex} true damage${nearby.length ? ` and splashes ${spl} onto ${nearby.map((u) => u.name).join(', ')}` : ''}.`, { fx: { type: 'dot', on: [t.unit, ...nearby.map((u) => u.unit)], amt: ex, label: 'DESTRUCTION', groups: [{ on: t.unit, amt: ex }, ...(nearby.length ? [{ on: nearby.map((u) => u.unit), amt: spl }] : [])] } });
         }
@@ -866,15 +909,17 @@ export function simulateTeamBattle(setupsA, setupsB) {
       }
       case 'Earthshaker': {
         const hits = inRange(2).slice(0, 12);
+        const fhits = enemyFlags(f).filter((fl) => dist(fl.pos, f.pos) <= 2);
         for (const u of hits) {
           const landed = attackOnce(f, u, 0.70, { isSkill: true, label: 'Earthshaker' });
           if (landed && u.hp > 0) { u.silence = 2; log(f, 'skill', `${u.name} is silenced for 2 rounds.`, { fx: { type: 'status', on: u.unit, label: 'SILENCE' } }); }
         }
+        for (const fl of fhits) hitFlag(f, fl, { kind: 'skill', label: 'Earthshaker' });
         if (f.exclusive && f.exclusive.fxName === 'Earthshaker') for (const al of alliesOf(f).filter((u) => u.rage < u.rageMax / 2 && dist(u.pos, f.pos) <= 2)) {
           gainRage(al, 1);
           log(f, 'skill', `${f.name}'s Earthshaker refills ${al.name}'s Rage.`, { fx: { type: 'buff', on: al.unit, label: 'RAGE +1' } });
         }
-        if (!hits.length) log(f, 'note', `${f.name}'s Earthshaker finds no one in reach.`);
+        if (!hits.length && !fhits.length) log(f, 'note', `${f.name}'s Earthshaker finds no one in reach.`);
         break;
       }
       case 'Guardian Sword': {
@@ -924,11 +969,13 @@ export function simulateTeamBattle(setupsA, setupsB) {
       }
       case 'Sweep': {
         const hits = inRange(3).slice(0, 20);
+        const fhits = enemyFlags(f).filter((fl) => dist(fl.pos, f.pos) <= 3);
         const before = f.dmgDealt;
         for (const u of hits) attackOnce(f, u, dist(u.pos, f.pos) <= 1 ? 0.91 : 0.70, { isSkill: true, label: 'Sweep' });
         const dealt = f.dmgDealt - before;
+        for (const fl of fhits) hitFlag(f, fl, { kind: 'skill', label: 'Sweep' });
         if (hits.length && dealt > 0 && f.exclusive && f.exclusive.fxName === 'Sweep') heal(f, dealt * 0.20, 'Halberd sweep leech (20%)');
-        if (!hits.length) log(f, 'note', `${f.name}'s Sweep finds no one in reach.`);
+        if (!hits.length && !fhits.length) log(f, 'note', `${f.name}'s Sweep finds no one in reach.`);
         break;
       }
       case 'Chop': {
@@ -955,6 +1002,8 @@ export function simulateTeamBattle(setupsA, setupsB) {
           const p = { r: origin.r + dir.r * i, c: origin.c + dir.c * i };
           const u = enemiesOf(f).find((x) => x.hp > 0 && x.pos.r === p.r && x.pos.c === p.c);
           if (u) hits.push(u);
+          const fl = flagAt(p);
+          if (fl && fl.team !== f.team) hitFlag(f, fl, { kind: 'skill', label: 'Collide' }); /* own flag just blocks, no damage */
           if (!legalTile(p, f)) break; /* off-board / flag / any living unit's tile stops the charge */
           f.pos = p;
         }
@@ -1011,6 +1060,34 @@ export function simulateTeamBattle(setupsA, setupsB) {
     return f.reach;
   }
 
+  /* flag targeting: when no enemy is in range, a unit may strike an enemy Army Flag instead */
+  const NO_FLAG_SKILL = new Set(['Inspire', 'Shield', 'Shield Stance', 'Charge', 'Leap Slash', 'Collide', 'Equestrian Archery', 'Unbridled Dance']);
+  const bestFlag = (f, range) => enemyFlags(f).filter((fl) => dist(fl.pos, f.pos) <= range)
+    .sort((a, b) => (dist(a.pos, f.pos) - dist(b.pos, f.pos)) || (a.hp - b.hp))[0] || null;
+  const flagFallback = (f, canSkill) => {
+    const useSkill = canSkill && f.active && !NO_FLAG_SKILL.has(f.active.name);
+    const fl = bestFlag(f, useSkill ? Math.max(f.reach, skillReach(f)) : f.reach);
+    if (!fl) return false;
+    if (useSkill && dist(fl.pos, f.pos) > f.reach) {
+      activeSkill = f.active.name;
+      skillShoutPending = true;
+      f.rage = 0;
+      if (f.sim['Dual Axe'] && roll(0.35)) f.rage = Math.floor(f.rageMax * 0.5);
+      if (f.sim['Bloodrage Belt']) heal(f, f.hpMax * 0.04 + f.atkCur * 0.40, 'Bloodrage Belt');
+      hitFlag(f, fl, { kind: 'skill', label: f.active.name });
+      activeSkill = null;
+      skillShoutPending = false;
+      if (f.drawReload) f.reload = true;
+      return true;
+    }
+    if (dist(fl.pos, f.pos) <= f.reach) {
+      hitFlag(f, fl, { kind: 'basic' });
+      if (f.drawReload) f.reload = true;
+      return true;
+    }
+    return false;
+  };
+
   /* ---------- per-unit turn ---------- */
   function turn(f) {
     if (f.hp <= 0) return;
@@ -1026,20 +1103,28 @@ export function simulateTeamBattle(setupsA, setupsB) {
       const mv = march(f, f.move, wanted);
       if (mv) log(f, 'move', `${f.name} marches${mv.text}.`, { path: mv.path });
       const near2 = nearestEnemy(f);
-      if (near2 && dist(near2.pos, f.pos) > f.reach && dist(near2.pos, f.pos) > wanted) return;
+      if (near2 && dist(near2.pos, f.pos) > f.reach && dist(near2.pos, f.pos) > wanted) {
+        if (flagFallback(f, canSkill)) longyuanProc(f);
+        return;
+      }
     }
     const near3 = nearestEnemy(f);
-    if (near3 && dist(near3.pos, f.pos) > f.reach && !canSkill) return;
+    if (near3 && dist(near3.pos, f.pos) > f.reach && !canSkill) {
+      if (flagFallback(f, false)) longyuanProc(f);
+      return;
+    }
 
     if (canSkill) {
       if (castSkill(f) === 'fizzle') {
         log(f, 'note', `${f.name}'s ${f.active.name} finds no lane — the charge is blocked.`);
         const ft = basicTarget(f);
         if (ft && dist(ft.pos, f.pos) <= f.reach) { attackOnce(f, ft, 1.0, { isSkill: false }); if (f.drawReload) f.reload = true; }
+        else flagFallback(f, false);
       }
     } else {
       const t = basicTarget(f);
-      if (t) attackOnce(f, t, 1.0, { isSkill: false });
+      if (t && dist(t.pos, f.pos) <= f.reach) attackOnce(f, t, 1.0, { isSkill: false });
+      else flagFallback(f, false);
       if (f.drawReload) f.reload = true;
     }
     longyuanProc(f); /* Longyuan Sword: 30% chance of +1% ATK after the first action each round (incl. round 1) */
@@ -1047,6 +1132,7 @@ export function simulateTeamBattle(setupsA, setupsB) {
       log(f, 'proc', `${f.name}'s Hourglass grants a second action!`);
       const t = basicTarget(f);
       if (t && dist(t.pos, f.pos) <= f.reach) { attackOnce(f, t, 1.0, { isSkill: false }); if (f.drawReload) f.reload = true; }
+      else flagFallback(f, false);
     }
   }
 
@@ -1100,9 +1186,11 @@ export function simulateTeamBattle(setupsA, setupsB) {
           blindingCheck(f, hsrc);
           const splDmg = R(hsrc.atkCur * 0.60);
           const adj = enemiesOf(hsrc).filter((u) => u !== f && u.hp > 0 && dist(u.pos, f.pos) <= 1).slice(0, 4);
-          if (splDmg > 0 && adj.length) {
+          const fadj = enemyFlags(hsrc).filter((fl) => dist(fl.pos, f.pos) <= 1);
+          if (splDmg > 0 && (adj.length || fadj.length)) {
             for (const u of adj) procDamage(hsrc, u, splDmg, 'true', true);
-            log(hsrc, 'dot', `${hsrc.name}'s Burning Heart splashes ${splDmg} true damage onto ${adj.map((u) => u.name).join(', ')}.`, { fx: { type: 'dot', on: adj.map((u) => u.unit), amt: splDmg, label: 'BURNING HEART' } });
+            for (const fl of fadj) hitFlag(hsrc, fl, { kind: 'proc', label: 'Burning Heart' });
+            if (adj.length) log(hsrc, 'dot', `${hsrc.name}'s Burning Heart splashes ${splDmg} true damage onto ${adj.map((u) => u.name).join(', ')}.`, { fx: { type: 'dot', on: adj.map((u) => u.unit), amt: splDmg, label: 'BURNING HEART' } });
           }
         }
       }
@@ -1126,11 +1214,13 @@ export function simulateTeamBattle(setupsA, setupsB) {
     if (f.sim['Wine Gourd']) heal(f, f.hpMax * 0.025, 'Wine Gourd');
     if (f.sim['Sunfire Armor'] && roll(0.35)) {
       const adj = enemiesOf(f).filter((u) => dist(u.pos, f.pos) === 1).slice(0, 4);
-      if (adj.length) {
+      const fadj = enemyFlags(f).filter((fl) => dist(fl.pos, f.pos) === 1);
+      if (adj.length || fadj.length) {
         const d = R(f.hpMax * 0.04);
         for (const u of adj) procDamage(f, u, d, 'proc', true);
+        for (const fl of fadj) hitFlag(f, fl, { kind: 'proc', label: 'Sunfire Armor' });
         checkDeaths();
-        log(f, 'dot', `${f.name}'s Sunfire Armor scorches ${adj.map((u) => u.name).join(' and ')} for ${d} true damage.`, { fx: { type: 'dot', on: adj.map((u) => u.unit), amt: d, label: 'SCORCH' } });
+        if (adj.length) log(f, 'dot', `${f.name}'s Sunfire Armor scorches ${adj.map((u) => u.name).join(' and ')} for ${d} true damage.`, { fx: { type: 'dot', on: adj.map((u) => u.unit), amt: d, label: 'SCORCH' } });
       }
     }
     if (f.sim['Pure Gold Shield'] && round > 0 && round % 3 === 0) grantShield(f, f.hpMax * 0.04);
@@ -1188,7 +1278,8 @@ export function simulateTeamBattle(setupsA, setupsB) {
     units: snapAll(), fighters: { ...Object.fromEntries(every().map((u) => [u.unit, u])) },
     events: ev, winner, rounds: round,
     teams: { a: teamOut('a'), b: teamOut('b') },
-    survivors: wSide ? aliveIn(wSide).map((u) => u.name) : []
+    survivors: wSide ? aliveIn(wSide).map((u) => u.name) : [],
+    flags: flagSnap()
   };
 }
 
