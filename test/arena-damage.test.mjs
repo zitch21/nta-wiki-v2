@@ -157,7 +157,7 @@ test('3.6 Cavalry Suffer deals a random 42-58 (not a flat 50) and only to Cavalr
   assert.equal(vsNonCav.events.some((e) => /Cavalry Suffer/.test(e.text)), false, 'Cavalry Suffer must not trigger vs non-Cavalry');
 });
 
-test('3.7 Silver Serpent Whip: skills never get the new-target bonus; basics pick randomly among nearest in reach', () => {
+test('3.7 Silver Serpent Whip: skills never get the new-target bonus; basics hit nearest in reach and keep the locked target', () => {
   let skillHits = 0, basicBonus = 0;
   for (let s = 1; s <= 30; s++) {
     const res = runSeeded1v1(s, makeSetup('toxibowman', { effects: ['Silver Serpent Whip', '', '', ''] }), makeSetup('heavy-shield-soldier'));
@@ -172,27 +172,37 @@ test('3.7 Silver Serpent Whip: skills never get the new-target bonus; basics pic
   assert.ok(skillHits >= 10, `expected skill hits, got ${skillHits}`);
   assert.ok(basicBonus >= 10, `expected basic hits with the new-target bonus, got ${basicBonus}`);
 
-  /* 2v2: both enemies equidistant and in reach -> both get targeted over seeds; every basic target is a nearest in-reach enemy */
-  const targets = new Set();
-  let basicHits = 0;
+  /* 2v2: every basic target is a nearest in-reach enemy, and the unit stays locked on
+     its first target until it dies (no switching to another living enemy) */
+  let basicHits = 0, lockedRepeats = 0, switchesAfterDeath = 0;
   for (let s = 1; s <= 60; s++) {
     const res = runSeededTeam(s,
       [makeSetup('toxibowman', { effects: ['Silver Serpent Whip', '', '', ''] }), makeSetup('longspearman')],
-      [makeSetup('longspearman'), makeSetup('longspearman')]);
+      [makeSetup('longbowman'), makeSetup('longbowman')]);
+    let lock = null, prev = null;
     for (const e of res.events) {
-      if (!(e.fx && e.fx.type === 'hit' && e.fx.by === 'a0' && !e.fx.skill)) continue;
+      const isBasic = e.fx && e.fx.type === 'hit' && e.fx.by === 'a0' && !e.fx.skill;
+      if (!isBasic) { prev = e; continue; }
       basicHits++;
-      targets.add(e.fx.on);
+      if (lock && prev && prev.units[lock].hp > 0) {
+        assert.equal(e.fx.on, lock, `seed ${s} r${e.r}: Whip switched off living locked target ${lock} to ${e.fx.on}`);
+        lockedRepeats++;
+      } else if (lock && prev && prev.units[lock].hp <= 0) {
+        switchesAfterDeath++;
+      }
+      lock = e.fx.on;
       const my = e.pos.a0;
       const reach = res.fighters.a0.reach;
       const inReach = ['b0', 'b1'].filter((k) => e.units[k].hp > 0 && D(e.pos[k], my) <= reach);
       const dists = inReach.map((k) => D(e.pos[k], my));
       assert.ok(inReach.includes(e.fx.on), `seed ${s} r${e.r}: Whip basic hit a target outside reach`);
       assert.equal(D(e.pos[e.fx.on], my), Math.min(...dists), `seed ${s} r${e.r}: Whip basic hit a non-nearest enemy`);
+      prev = e;
     }
   }
   assert.ok(basicHits >= 30, `expected basic hits in 2v2, got ${basicHits}`);
-  assert.deepEqual([...targets].sort(), ['b0', 'b1'], `Whip should randomly choose among equidistant nearest enemies, targets seen: ${[...targets]}`);
+  assert.ok(lockedRepeats >= 5, `expected repeated hits on the locked target, got ${lockedRepeats}`);
+  assert.ok(switchesAfterDeath >= 1, `expected a target switch after death, got ${switchesAfterDeath}`);
 });
 
 test('3.8 Lethal Umbrella preview is deterministic (+10% branch) while battle rolls vary', () => {

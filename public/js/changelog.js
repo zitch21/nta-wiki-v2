@@ -3,6 +3,14 @@
 
 export const RELEASES = [
   {
+    v: '3.1.6', label: 'Arena target lock',
+    notes: [
+      'Target lock: the first enemy a unit attacks becomes its locked target and it keeps attacking and moving toward that enemy until it dies \u2014 basics, single-target skills and march/detour all respect the lock (a dodged/parried/blocked attack still counts as engaging that target)',
+      'AoE skills still hit every enemy in their area; skill-specific picks apply only when unlocked (Silver Serpent Whip random nearest first target, Leap Slash lowest absolute HP, Project furthest, Poison Arrow/Torment priority, Fire Arrow nearest) and the lock clears automatically when its target dies',
+      'Tests: 89 passing with new target-lock regressions (basic-only locks and switches after death, Poison Arrow locked skills, no switching to a weaker living enemy) plus retuned Whip / Leap Slash / Prairie Fire tests'
+    ]
+  },
+  {
     v: '3.1.5', label: 'Arena stacked start + Shieldman-first order',
     notes: [
       'All fighters on a team now begin stacked on their own edge tile \u2014 Red (6,1), Blue (6,11) \u2014 in 1v1, 2v2 and 3v3; stacked units stay together until each moves out on its turn, then normal one-unit-per-tile and no-passing rules apply (if an Army Flag drops under the stack they can still leave; other units cannot enter)',
