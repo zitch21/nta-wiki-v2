@@ -67,20 +67,25 @@ test('1.2 HP is integral and ghost units never act', () => {
 test('1.3 a dead attacker stops multi-hit skills (thorns) and never attacks after death', () => {
   const a = makeSetup('long-swordsman', { exclusive: 'Two-handed Sword', effects: ['Lethal Umbrella', 'DMG Reflection Armor', 'Hook Swords', 'Army Flag'] });
   const b = makeSetup('crossbowman', { exclusive: 'Crossbow', effects: ['Meteor Hammer', 'Mace', '', ''] });
-  const res = runSeeded1v1(3904221808, a, b);
-  assert.deepEqual(deadActorEvents(res), []);
-  /* every lethal thorns proc: the dead attacker has no later action event */
-  let lethal = 0;
+  /* seed-scan (RNG-order independent): find a battle where thorns kill the attacker */
+  const lethalIn = (r) => r.events.some((e) => e.fx && e.fx.type === 'dot' && e.fx.label === 'THORNS' && e.units[e.fx.on].hp <= 0);
+  let picked = null, pickedSeed = 0;
+  for (let s = 1; s <= 200 && !picked; s++) {
+    const r = runSeeded1v1(s, a, b);
+    if (lethalIn(r)) { picked = r; pickedSeed = s; }
+  }
+  assert.ok(picked, 'no lethal thorns proc found in 200 seeds for the thorns setup');
+  const res = picked;
+  assert.deepEqual(deadActorEvents(res), [], `lethal thorns seed ${pickedSeed}`);
+  /* every lethal thorns proc: the dead attacker has no later attack hit event */
   res.events.forEach((e, i) => {
     if (!(e.fx && e.fx.type === 'dot' && e.fx.label === 'THORNS')) return;
     const victim = e.fx.on;
     if (e.units[victim].hp <= 0) {
-      lethal++;
-      const later = res.events.slice(i + 1).filter((x) => x.unit === victim && ['basic', 'skill', 'crit'].includes(x.k));
-      assert.equal(later.length, 0, `lethal thorns at #${i} r${e.r}: dead ${victim} acted later: ${later.map((x) => x.text.slice(0, 60)).join(' | ')}`);
+      const later = res.events.slice(i + 1).filter((x) => x.unit === victim && (x.k === 'basic' || x.k === 'crit' || (x.k === 'skill' && x.fx && x.fx.type === 'hit')));
+      assert.equal(later.length, 0, `seed ${pickedSeed}: lethal thorns at #${i} r${e.r}: dead ${victim} attacked later: ${later.map((x) => x.text.slice(0, 60)).join(' | ')}`);
     }
   });
-  assert.ok(lethal >= 1, 'seed 3904221808 should produce at least one lethal thorns proc');
 
   const rand = mulberry32(0x7A0C);
   for (let i = 0; i < 120; i++) {

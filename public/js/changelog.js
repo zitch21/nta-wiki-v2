@@ -3,6 +3,17 @@
 
 export const RELEASES = [
   {
+    v: '3.0.33', label: 'Arena items & exclusives fixes',
+    notes: [
+      'Shields now absorb every damage source (Mace, Billhook, Hook Swords, Spiked Mace, Sunfire, Destruction, thorns, poison/burn/bleed), and every hit only credits the HP it actually removed',
+      'Fixed items: Circle Blade now works (+7% leech per hit taken, cap 60%, applied to the next attack with +30% damage at 30%+); Lamellar Cuirass caps each hit at 23 including its on-hit procs and drains the excess over following turns; Golden Axe can proc while shielded without stacking past its own shield; Leech Sword\u2019s overflow shield is capped at 36 total; Blinding Pendant triggers on burn, bleed, poison and proc true damage; Longyuan Sword rolls after the first action of every round (including round 1); Steady Attack banks its post-kill max-roll attack separately; Dual Axe refunds floor(50%) on odd rage bars; Mirror Armor caps at 50% and grants +10% Max HP at 8 stacks',
+      'Fixed: Ring of Burning Heart keeps its own burn (no longer shares Fire Arrow\u2019s) and splashes 60% ATK onto up to 4 enemies within 1 tile; Bow of Fire\u2019s Prairie Fire triggers nearby allies\u2019 fires in 2v2; Fire Arrow burns now tick \u00d71 \u2192 \u00d72 \u2192 \u00d73 \u2192 \u00d72; poison layers now expire instead of ticking 1 damage forever',
+      'Fixed: exclusive-only bonuses now require the arm in 2v2 \u2014 Lance\u2019s ally bonus on Project, Dagger-axe\u2019s 4-target Disarm, Double Halberds\u2019 +1 parry round, Wood Shield\u2019s +5% (also no longer doubled on the ally), Long Spear\u2019s Charge bonus, Iron Hammer\u2019s ally Rage, Longbow\u2019s extra arrows, Sledge Hammer\u2019s Collide stun, Recurve Bow\u2019s Guerrilla vs melee (Dagger-axe counts as melee)',
+      'Fixed: Leap Slash picks the enemy with the lowest HP (not lowest %); Jade Pendant\u2019s shield and skill guard expire after 10 rounds; Army Flag drops once per tile and same-team flags no longer stack; Two-handed Sword only heals from its own Whirlwind bleed within 2 tiles; Heavy Shield\u2019s stance bonus counts actual adjacent enemies',
+      'Fixed: win-rate series and round-40 HP% tie-breaks normalise by team size'
+    ]
+  },
+  {
     v: '3.0.32', label: 'Arena damage accounting & math fixes',
     notes: [
       'Damage breakdown now counts only damage actually removed from HP (after shields and caps, no overkill), so the category bars always add up to the total \u2014 damage absorbed by shields appears as its own \u201cShielded\u201d row, in the copied summary, and floats as \u201c\u2212N SHIELDED\u201d in the arena',

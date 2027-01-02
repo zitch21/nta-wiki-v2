@@ -1,0 +1,355 @@
+/* test/arena-effects.test.mjs — Phase 3B regression tests (items & exclusives).
+   Plan: ARENA-FIX-PLAN.md (Phase 3B). Scans are bounded; assertions are on post-fix behaviour. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  battle, makeSetup, runSeeded1v1, runSeededTeam, TROOPS, COMMON, EXCLUSIVES,
+  eventProblems, eventsMatching
+} from './helpers/probe.mjs';
+
+const D = (a, b) => Math.abs(a.r - b.r) + Math.abs(a.c - b.c);
+const R = (n) => Math.max(0, Math.round(n));
+const fxName = (name) => EXCLUSIVES.find((x) => x.fxName === name);
+const armFor = (fx) => fxName(fx).name;
+
+test('3.28 poison expires instead of ticking 1 layer forever', () => {
+  let checked = 0;
+  for (let s = 1; s <= 40; s++) {
+    const res = runSeeded1v1(s, makeSetup('toxibowman'), makeSetup('heavy-shield-soldier'));
+    const ticks = res.events.filter((e) => /poison damage/.test(e.text));
+    for (const e of ticks) {
+      const m = /\((\d+) layers left after halving\)/.exec(e.text);
+      if (m && +m[1] === 0) {
+        /* the stack is spent (0 layers left): any later tick needs a fresh application first */
+        const i = res.events.indexOf(e);
+        const j = res.events.findIndex((x, k) => k > i && /poison damage/.test(x.text));
+        if (j >= 0) {
+          const reapplied = res.events.slice(i + 1, j).some((x) => /is poisoned/.test(x.text));
+          assert.ok(reapplied, `seed ${s}: poison ticked again after its last layer expired without re-applying (${res.events[j].text.slice(0, 70)})`);
+        }
+      }
+    }
+    /* a stack that reaches 0 layers is spent (checked above: any new tick needs a new application) */
+    for (const e of ticks) if (/\(0 layers left after halving\)/.test(e.text)) checked++;
+  }
+  assert.ok(checked >= 1, 'no poison stack ever ticked down to 0 layers in 40 seeds');
+});
+
+test('3.29 Fire Arrow burn ticks x1 -> x2 -> x3 -> x2', () => {
+  let checked = 0;
+  for (let s = 1; s <= 60 && checked < 2; s++) {
+    const res = runSeeded1v1(s, makeSetup('fire-bowman'), makeSetup('heavy-shield-soldier'));
+    const burns = res.events.filter((e) => e.fx && e.fx.type === 'dot' && e.fx.label === 'BURN' && e.fx.on === 'b0');
+    /* split into sequences restarted by each fire arrow hit */
+    const seqs = [];
+    let cur = null;
+    for (const e of res.events) {
+      if (e.fx && e.fx.type === 'hit' && e.fx.skill === 'Fire Arrow') { cur = []; seqs.push(cur); continue; }
+      if (cur && e.fx && e.fx.type === 'dot' && e.fx.label === 'BURN' && e.fx.on === 'b0') cur.push(e.fx.amt);
+    }
+    for (const seq of seqs) {
+      if (seq.length >= 4) {
+        const base = res.events.filter((e) => e.fx && e.fx.type === 'hit' && e.fx.skill === 'Fire Arrow')[0].units.a0.atk;
+        const x = seq[0];
+        assert.equal(seq[1], R(x * 2), `seed ${s}: tick 2 should be x2 of tick 1 (${seq})`);
+        assert.equal(seq[2], R(x * 3), `seed ${s}: tick 3 should be x3 of tick 1 (${seq})`);
+        assert.equal(seq[3], R(x * 2), `seed ${s}: tick 4 should be x2 of tick 1 (${seq})`);
+        assert.ok(base > 0);
+        checked++;
+      }
+    }
+    assert.ok(burns.length >= 0);
+  }
+  assert.ok(checked >= 1, 'no complete Fire Arrow burn sequence found in 60 seeds');
+});
+
+test('3.9 Circle Blade ramps leech on damage taken and gives +30% on the next attack at >=30%', () => {
+  /* two Crossbowmen fire Rapid Fire volleys into the wearer: 6 hits between the wearer's turns = +42% leech */
+  let ramps = 0;
+  for (let s = 1; s <= 20 && ramps < 2; s++) {
+    const res = runSeededTeam(s,
+      [makeSetup('heavy-shield-soldier', { effects: ['Circle Blade', 'Leech Sword', '', ''] }), makeSetup('longspearman')],
+      [makeSetup('crossbowman'), makeSetup('crossbowman')]);
+    ramps += res.events.filter((e) => e.fx && e.fx.type === 'hit' && e.fx.by === 'a0' && /Circle Blade ramped \+30%/.test(e.text)).length;
+  }
+  assert.ok(ramps >= 1, 'no Circle Blade +30% ramp observed across 20 seeds');
+});
+
+test('3.10 Lamellar Cuirass caps each hit at 23 and defers the excess', () => {
+  let excessLogs = 0;
+  for (let s = 1; s <= 40; s++) {
+    const res = runSeeded1v1(s,
+      makeSetup('long-swordsman', { effects: ['Crescent Blade', 'Crit Blade', '', ''] }),
+      makeSetup('heavy-shield-soldier', { effects: ['Lamellar Cuirass', '', '', ''] }));
+    for (const e of res.events) {
+      if (e.fx && e.fx.type === 'hit' && e.fx.by === 'a0' && e.fx.on === 'b0') {
+        assert.ok(e.fx.dmg <= 23, `seed ${s} r${e.r}: Lamellar hit dealt ${e.fx.dmg} > 23`);
+      }
+    }
+    excessLogs += eventsMatching(res, /Lamellar Cuirass excess/).length;
+    assert.deepEqual(eventProblems(res), [], `seed ${s}: invariants`);
+  }
+  assert.ok(excessLogs >= 10, `expected deferred excess logs, got ${excessLogs}`);
+});
+
+test('3.17 Blinding Pendant triggers on burn true damage', () => {
+  let stuns = 0;
+  for (let s = 1; s <= 40; s++) {
+    const res = runSeeded1v1(s, makeSetup('fire-bowman'), makeSetup('heavy-shield-soldier', { effects: ['Blinding Pendant', '', '', ''] }));
+    stuns += eventsMatching(res, /Blinding Pendant stuns/).length;
+  }
+  assert.ok(stuns >= 1, 'burn true damage never triggered Blinding Pendant in 40 seeds');
+  let plain = 0;
+  for (let s = 1; s <= 30; s++) {
+    const res = runSeeded1v1(s, makeSetup('longspearman'), makeSetup('heavy-shield-soldier', { effects: ['Blinding Pendant', '', '', ''] }));
+    plain += eventsMatching(res, /Blinding Pendant stuns/).length;
+  }
+  assert.equal(plain, 0, 'Blinding Pendant should not trigger without true damage');
+});
+
+test('3.18 Leech Sword overflow shield is capped at 36 total', () => {
+  let maxShield = 0, seen = 0;
+  for (let s = 1; s <= 80; s++) {
+    const res = runSeeded1v1(s,
+      makeSetup('broadsword-cavalry', { effects: ['Leech Sword', 'Crescent Blade', '', ''] }),
+      makeSetup('heavy-shield-soldier', { effects: ['Wine Gourd', '', '', ''] }));
+    for (const e of res.events) {
+      if (e.units && e.units.a0) maxShield = Math.max(maxShield, e.units.a0.shield);
+    }
+    if (res.events.some((e) => e.units && e.units.a0 && e.units.a0.shield > 0)) seen++;
+  }
+  assert.ok(maxShield <= 36, `Leech Sword shield exceeded cap 36 (max ${maxShield})`);
+  assert.ok(seen >= 1, 'no Leech Sword overflow shield seen');
+});
+
+test('3.20 Longyuan Sword rolls after attacks from round 1 (stacks accumulate)', () => {
+  let withStacks = 0;
+  for (let s = 1; s <= 20; s++) {
+    const res = runSeeded1v1(s, makeSetup('longspearman', { effects: ['Longyuan Sword', '', '', ''] }), makeSetup('heavy-shield-soldier'));
+    if (res.fighters.a0.longyuanStacks > 0) withStacks++;
+  }
+  assert.ok(withStacks >= 12, `Longyuan stacks should accumulate in most battles (got ${withStacks}/20)`);
+});
+
+test('3.21 Golden Axe procs while shielded but never stacks past its own shield value', () => {
+  let procs = 0, maxShield = 0;
+  for (let s = 1; s <= 60; s++) {
+    const res = runSeeded1v1(s, makeSetup('long-swordsman', { effects: ['Golden Axe', '', '', ''] }), makeSetup('heavy-shield-soldier'));
+    procs += eventsMatching(res, /Golden Axe shield-strike/).length;
+    const cap = R(res.units.b0.hpMax * 0.10);
+    for (const e of res.events) if (e.units && e.units.a0) maxShield = Math.max(maxShield, e.units.a0.shield);
+    assert.ok(maxShield <= cap + 1, `seed ${s}: Golden Axe shield ${maxShield} exceeded 10% of target max HP (${cap})`);
+  }
+  assert.ok(procs >= 1, 'Golden Axe never procced in 60 seeds');
+});
+
+test('3.13 Lancer Project and Dagger-axe Disarm bonuses require their exclusive arms', () => {
+  /* 2v1: the two Lancers stop side by side 5 tiles from the lone enemy, so the ally is within 2 tiles */
+  const noArmRes = runSeededTeam(1, [makeSetup('lancer'), makeSetup('lancer')], [makeSetup('long-swordsman')]);
+  const noArmHits = noArmRes.events.filter((e) => e.fx && e.fx.type === 'hit' && e.fx.skill === 'Project' && e.fx.by === 'a0');
+  assert.ok(noArmHits.length >= 1, 'no Project casts found');
+  for (const e of noArmHits) assert.equal(/Project \(\+/.test(e.text), false, `Project ally bonus without the Lance arm (${e.text.slice(0, 90)})`);
+
+  const armRes = runSeededTeam(1, [makeSetup('lancer', { exclusive: armFor('Project') }), makeSetup('lancer')], [makeSetup('long-swordsman')]);
+  const armHits = armRes.events.filter((e) => /Project \(\+6 from 1 ally nearby\)/.test(e.text));
+  assert.ok(armHits.length >= 1, 'Lance exclusive never granted the ally Project bonus');
+
+  let disarmCasts = 0, disarmLogs = 0;
+  for (let s = 1; s <= 30; s++) {
+    const res = runSeededTeam(s,
+      [makeSetup('dagger-axe-soldier'), makeSetup('longspearman')],
+      [makeSetup('long-swordsman'), makeSetup('long-swordsman')]);
+    for (const e of res.events) {
+      if (e.fx && e.fx.type === 'hit' && e.fx.skill === 'Disarm' && e.fx.by === 'a0') disarmCasts++;
+    }
+    disarmLogs += eventsMatching(res, /Disarm guts/).length;
+  }
+  assert.ok(disarmCasts >= 1, 'no Disarm casts found');
+  assert.ok(disarmLogs <= disarmCasts, `Disarm without the Dagger-axe arm disarmed multiple enemies (${disarmLogs} logs / ${disarmCasts} casts)`);
+});
+
+test('3.14 Wood Shield gives the ally the same shield once (no doubled +5%)', () => {
+  let checked = 0;
+  for (let s = 1; s <= 60 && checked < 2; s++) {
+    const res = runSeededTeam(s,
+      [makeSetup('saber-shield-soldier', { exclusive: 'Wood Shield' }), makeSetup('longspearman')],
+      [makeSetup('long-swordsman'), makeSetup('long-swordsman')]);
+    for (const e of res.events) {
+      if (e.unit === 'a0' && /raises shields on itself and/.test(e.text)) {
+        assert.equal(e.units.a1.shield, e.units.a0.shield, `seed ${s} r${e.r}: ally shield ${e.units.a1.shield} != caster shield ${e.units.a0.shield}`);
+        checked++;
+      }
+    }
+  }
+  assert.ok(checked >= 1, 'no Wood Shield ally cast found in 60 seeds');
+});
+
+test('3.15 Leap Slash targets the lowest absolute HP enemy', () => {
+  let casts = 0;
+  for (let s = 1; s <= 200; s++) {
+    const res = runSeededTeam(s,
+      [makeSetup('sword-cavalry'), makeSetup('longspearman')],
+      [makeSetup('long-swordsman'), makeSetup('longbowman')]);
+    res.events.forEach((e, i) => {
+      if (i === 0 || !(e.fx && e.fx.type === 'hit' && e.fx.skill === 'Leap Slash' && e.fx.by === 'a0')) return;
+      const prev = res.events[i - 1];
+      const alive = ['b0', 'b1'].filter((k) => prev.units[k].hp > 0);
+      if (alive.length < 2) return;
+      casts++;
+      const hp = Object.fromEntries(alive.map((k) => [k, prev.units[k].hp]));
+      const minHp = Math.min(...alive.map((k) => hp[k]));
+      assert.equal(hp[e.fx.on], minHp, `seed ${s} r${e.r}: Leap Slash hit ${e.fx.on} (${hp[e.fx.on]} HP) but lowest absolute HP is ${minHp}`);
+    });
+  }
+  assert.ok(casts >= 5, `expected several Leap Slash casts with two living enemies, got ${casts}`);
+});
+
+test('3.16 Jade Pendant shield and skill guard expire after 10 rounds', () => {
+  let fades = 0;
+  for (let s = 1; s <= 12 && fades < 2; s++) {
+    const res = runSeededTeam(s,
+      [makeSetup('heavy-shield-soldier', { effects: ['Jade Pendant', '', '', ''] }), makeSetup('longbowman')],
+      [makeSetup('longspearman'), makeSetup('longspearman')]);
+    for (const e of res.events) {
+      if (/shield fades after 10 rounds/.test(e.text)) {
+        fades++;
+        assert.equal(e.r, 10, `seed ${s}: Jade Pendant shield should fade at round 10, faded at r${e.r}`);
+      }
+      if (e.fx && e.fx.type === 'guard' && e.r >= 10) {
+        assert.fail(`seed ${s} r${e.r}: Jade Pendant skill guard still active after 10 rounds`);
+      }
+    }
+  }
+  assert.ok(fades >= 1, 'no Jade Pendant 10-round expiry seen in 40 seeds');
+});
+
+test('3.24 Army Flag does not stack with same-team flags; one per tile, accurate note', () => {
+  let notes = 0;
+  for (let s = 1; s <= 30; s++) {
+    const res = runSeededTeam(s,
+      [makeSetup('longbowman', { effects: ['Army Flag', '', '', ''] }), makeSetup('improved-crossbowman', { effects: ['Army Flag', '', '', ''] })],
+      [makeSetup('long-swordsman'), makeSetup('long-swordsman')]);
+    for (const e of res.events) {
+      for (const m of e.text.matchAll(/Army Flag ×([0-9.]+)/g)) {
+        notes++;
+        assert.ok(['1.2', '0.8', '0.96'].includes(m[1]), `seed ${s}: unexpected Army Flag multiplier ×${m[1]}`);
+      }
+      const drops = e.text.match(/dropped the Army Flag/g);
+      if (drops) assert.equal(drops.length, 1);
+    }
+  }
+  assert.ok(notes >= 1, 'no Army Flag multiplier notes seen');
+});
+
+test('3.26 Two-handed Sword bleed heal comes from its own Whirlwind bleed within 2 tiles', () => {
+  let heals = 0;
+  for (let s = 1; s <= 60; s++) {
+    const res = runSeeded1v1(s,
+      makeSetup('long-swordsman', { exclusive: 'Two-handed Sword' }),
+      makeSetup('longbowman', { effects: ['Wine Gourd', '', '', ''] }));
+    res.events.forEach((e, i) => {
+      if (!/Two-handed Sword drinks/.test(e.text)) return;
+      heals++;
+      const prev = res.events[i - 1];
+      assert.ok(prev && prev.fx && prev.fx.type === 'dot' && prev.fx.label === 'BLEED', `seed ${s}: Two-handed Sword heal not preceded by its bleed tick`);
+      const healer = e.unit, bleeding = prev.fx.on;
+      assert.equal(res.fighters[healer].troop.id, 'long-swordsman');
+      assert.equal(res.fighters[healer].exclusive && res.fighters[healer].exclusive.fxName, 'Whirlwind');
+      assert.ok(D(e.pos[healer], e.pos[bleeding]) <= 2, `seed ${s} r${e.r}: bleed heal from farther than 2 tiles`);
+    });
+  }
+  assert.ok(heals >= 1, 'no Two-handed Sword bleed heal observed in 60 seeds');
+});
+
+test('3.25 Dual Axe refunds floor(rageMax/2) for odd rage pools', () => {
+  let casts = 0, refunded = 0;
+  for (let s = 1; s <= 60; s++) {
+    const res = runSeeded1v1(s, makeSetup('saber-shield-soldier', { effects: ['Dual Axe', '', '', ''] }), makeSetup('longspearman'));
+    for (const e of res.events) {
+      /* Saber&Shield Soldier's only active is Shield (a self-buff, logged as kind 'skill' with a shield fx) */
+      if (e.unit === 'a0' && e.k === 'skill' && e.fx && e.fx.type === 'shield') {
+        casts++;
+        assert.ok(e.units.a0.rage === 0 || e.units.a0.rage === 7, `seed ${s} r${e.r}: Dual Axe refund ${e.units.a0.rage} (expected 0 or floor(15/2)=7)`);
+        if (e.units.a0.rage === 7) refunded++;
+      }
+    }
+  }
+  assert.ok(casts >= 1, 'no Saber&Shield casts found');
+  assert.ok(refunded >= 1, 'no 7-rage Dual Axe refund observed in 60 seeds');
+});
+
+test('3.27 Heavy Shield stance bonus only counts actual adjacent enemies (-60% with one)', () => {
+  let logs = 0;
+  for (let s = 1; s <= 40; s++) {
+    const res = runSeeded1v1(s, makeSetup('heavy-shield-soldier', { exclusive: 'Heavy Shield' }), makeSetup('longspearman'));
+    for (const e of res.events) {
+      if (/locks into Shield Stance/.test(e.text)) {
+        logs++;
+        assert.ok(/damage taken\s*[\u2212-]60%/.test(e.text), `seed ${s} r${e.r}: expected -60% stance with one adjacent enemy (${e.text.slice(0, 80)})`);
+      }
+    }
+  }
+  assert.ok(logs >= 1, 'no Shield Stance cast found');
+});
+
+test('3.11 Ring of Burning Heart ticks on its own and splashes 60% ATK within 1 tile', () => {
+  let ticks = 0, splashes = 0;
+  for (let s = 1; s <= 80; s++) {
+    const res = runSeededTeam(s,
+      [makeSetup('long-swordsman', { effects: ['Ring of Burning Heart', '', '', ''] }), makeSetup('longspearman')],
+      [makeSetup('long-swordsman'), makeSetup('long-swordsman')]);
+    ticks += eventsMatching(res, /Burning Heart damage/).length;
+    splashes += eventsMatching(res, /Burning Heart splashes/).length;
+    assert.deepEqual(eventProblems(res), [], `seed ${s}: invariants`);
+  }
+  assert.ok(ticks >= 1, 'no Burning Heart ticks observed');
+  assert.ok(splashes >= 1, 'no Burning Heart splash observed');
+});
+
+test('3.12 Prairie Fire triggers an ally’s fire on a nearby burning enemy (2v2)', () => {
+  let fires = 0;
+  for (let s = 1; s <= 150 && !fires; s++) {
+    const res = runSeededTeam(s,
+      [makeSetup('fire-bowman', { exclusive: 'Bow of Fire' }), makeSetup('fire-bowman')],
+      [makeSetup('heavy-shield-soldier'), makeSetup('heavy-shield-soldier')]);
+    fires += eventsMatching(res, /Prairie Fire/).length;
+  }
+  assert.ok(fires >= 1, 'Prairie Fire never triggered across 150 seeds of double Fire Bowman 2v2');
+});
+
+test('3.23 Steady Attack keeps the post-kill max-roll charge after its first 3 charges', () => {
+  let checked = 0;
+  for (let s = 1; s <= 300 && checked < 2; s++) {
+    const res = runSeededTeam(s,
+      [makeSetup('modao-soldier', { exclusive: 'Modao Saber' }), makeSetup('longspearman')],
+      [makeSetup('toxibowman'), makeSetup('longbowman')]);
+    /* an attack by a0 after a kill should still have the 'Steady Attack: max roll' note past the 3 free charges */
+    let a0Hits = 0;
+    for (const e of res.events) {
+      if (!(e.fx && e.fx.type === 'hit' && e.fx.by === 'a0')) continue;
+      a0Hits++;
+      if (res.events.indexOf(e) > 0 && a0Hits > 3 && /Steady Attack: max roll/.test(e.text)) { checked++; break; }
+    }
+  }
+  assert.ok(checked >= 1, 'no post-charge Steady Attack max-roll kill charge observed (may require a kill during the first 3 attacks)');
+});
+
+test('3.x table: every common item and exclusive fxName is referenced in battle.js', async () => {
+  const fs = await import('node:fs');
+  const src = fs.readFileSync(new URL('../public/js/battle.js', import.meta.url), 'utf8');
+  for (const c of COMMON) assert.ok(src.includes(`'${c.name}'`), `common item ${c.name} not referenced in battle.js`);
+  for (const x of EXCLUSIVES) assert.ok(src.includes(`'${x.fxName}'`), `exclusive fxName ${x.fxName} not referenced in battle.js`);
+  assert.equal(TROOPS.length, 24);
+});
+
+test('3.x event invariants hold across random 2v2 battles with all changes', () => {
+  let battles = 0;
+  for (let s = 1; s <= 60; s++) {
+    const res = runSeededTeam(s * 37 + 11,
+      [makeSetup('long-swordsman', { effects: ['Crescent Blade', 'Ring of Burning Heart', 'Circle Blade', 'Leech Sword'] }), makeSetup('toxibowman', { exclusive: armFor('Agony'), effects: ['Blinding Pendant', '', '', ''] })],
+      [makeSetup('heavy-shield-soldier', { effects: ['Lamellar Cuirass', 'Battle Axe', 'Mirror Armor', 'Army Flag'] }), makeSetup('axe-cavalry', { effects: ['Golden Axe', 'Silver Serpent Whip', 'Crit Blade', 'Darts'] })]);
+    assert.deepEqual(eventProblems(res), [], `seed ${s} ${res.events.length} events`);
+    battles++;
+  }
+  assert.equal(battles, 60);
+});

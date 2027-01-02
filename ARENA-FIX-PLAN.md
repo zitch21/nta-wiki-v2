@@ -44,29 +44,29 @@ Every phase: `npm test` + `npm run check` green, version bump -> push -> verify 
 - [x] 3.7 Silver Serpent Whip: skills excluded; random nearest target in reach on basic attacks
 - [x] 3.8 Lethal Umbrella: no RNG roll during preview (roll once at battle start)
 
-## Phase 3B — Items & exclusives  (release 3.0.33)
-- [ ] 3.9 Circle Blade: +7% leech per damage taken (cap 60%), consume on next attack, +30% at >=30%
-- [ ] 3.10 Lamellar Cuirass: cap 23, cap whole hit incl. procs, deferred 50%/100% excess drain per turn
-- [ ] 3.11 Ring of Burning Heart: own burn state, clear intensity, 60% ATK splash within 1 tile for 3 rounds
-- [ ] 3.12 Prairie Fire (Bow of Fire): minimal 2v2 fire spread (D8); list idle in 1v1
-- [ ] 3.13 Exclusive gating in 2v2: Lancer Project bonus, Dagger-axe Disarm AoE; audit `f.exclusive` checks
-- [ ] 3.14 Wood Shield: ally gets `amt` once
-- [ ] 3.15 Leap Slash: lowest absolute HP
-- [ ] 3.16 Jade Pendant: 10-round expiry for shield + skill guard
-- [ ] 3.17 Blinding Pendant: shared `onTrueDamageTaken` from DoTs/procs too
-- [ ] 3.18 Leech Sword: total overflow shield cap 36; remove 80% leech clamp (D4)
-- [ ] 3.19 Mirror Armor: cap midpoint 12.5 stacks, +10% HP at 8 stacks
-- [ ] 3.20 Longyuan Sword: roll after first attack of every round incl. round 1
-- [ ] 3.21 Golden Axe: gate on own shield only; don't consume roll when blocked
-- [ ] 3.22 Shields absorb all damage (Mace/Billhook/Hook/Spiked/Sunfire); Mace uses pre-hit HP
-- [ ] 3.23 Steady Attack: kill during first 3 charges banks a kill charge
-- [ ] 3.24 Army Flag: one per tile, max multiplier (no stacking), accurate note
-- [ ] 3.25 Dual Axe refund `floor(rageMax * 0.5)`
-- [ ] 3.26 Two-handed Sword bleed heal: Whirlwind only, own side, within 2 tiles
-- [ ] 3.27 Latent: Heavy Shield `max(1, ...)`, `simulateTeamSeries` divisor, timeout HP% normalised per team size
-- [ ] 3.28 Poison 1-layer expiry (D2)
-- [ ] 3.29 Fire Arrow first tick at x1 then ramp (D5)
-- [ ] 3.30 Table-driven effect tests: `test/arena-effects.test.mjs` (42 commons, 26 exclusives, durations)
+## Phase 3B — Items & exclusives  (released 3.0.33)
+- [x] 3.9 Circle Blade: +7% leech per damage taken (cap 60%), consume on next attack, +30% at >=30%
+- [x] 3.10 Lamellar Cuirass: cap 23, cap whole hit incl. procs, deferred 50%/100% excess drain per turn
+- [x] 3.11 Ring of Burning Heart: own burn state, clear intensity, 60% ATK splash within 1 tile for 3 rounds
+- [x] 3.12 Prairie Fire (Bow of Fire): minimal 2v2 fire spread (D8); list idle in 1v1
+- [x] 3.13 Exclusive gating in 2v2: Lancer Project bonus, Dagger-axe Disarm AoE; audit `f.exclusive` checks
+- [x] 3.14 Wood Shield: ally gets `amt` once
+- [x] 3.15 Leap Slash: lowest absolute HP
+- [x] 3.16 Jade Pendant: 10-round expiry for shield + skill guard
+- [x] 3.17 Blinding Pendant: shared `onTrueDamageTaken` from DoTs/procs too
+- [x] 3.18 Leech Sword: total overflow shield cap 36; remove 80% leech clamp (D4)
+- [x] 3.19 Mirror Armor: cap midpoint 12.5 stacks, +10% HP at 8 stacks
+- [x] 3.20 Longyuan Sword: roll after first attack of every round incl. round 1
+- [x] 3.21 Golden Axe: gate on own shield only; don't consume roll when blocked
+- [x] 3.22 Shields absorb all damage (Mace/Billhook/Hook/Spiked/Sunfire); Mace uses pre-hit HP
+- [x] 3.23 Steady Attack: kill during first 3 charges banks a kill charge
+- [x] 3.24 Army Flag: one per tile, max multiplier (no stacking), accurate note
+- [x] 3.25 Dual Axe refund `floor(rageMax * 0.5)`
+- [x] 3.26 Two-handed Sword bleed heal: Whirlwind only, own side, within 2 tiles
+- [x] 3.27 Latent: Heavy Shield `max(1, ...)`, `simulateTeamSeries` divisor, timeout HP% normalised per team size
+- [x] 3.28 Poison 1-layer expiry (D2)
+- [x] 3.29 Fire Arrow first tick at x1 then ramp (D5)
+- [x] 3.30 Table-driven effect tests: `test/arena-effects.test.mjs` (42 commons, 26 exclusives, durations)
 
 ## Phase 4 — UI & visual fixes  (release 3.0.34)
 - [ ] 4.1 Board grid columns (`minmax(0,1fr) minmax(240px,340px)`)
