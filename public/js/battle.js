@@ -9,15 +9,20 @@
    1v1 simplifications (stated in the UI): multi-target/AoE collapses to the
    single target and ally effects sit idle. */
 
-import { db, state, esc, findTroop, findExclusive, allCommon } from './core.js?v=3.1.1';
-import { potState, seasonTotals } from './potential.js?v=3.1.1';
-import { effectCategory } from './advisor.js?v=3.1.1';
+import { db, state, esc, findTroop, findExclusive, allCommon } from './core.js?v=3.1.2';
+import { potState, seasonTotals } from './potential.js?v=3.1.2';
+import { effectCategory } from './advisor.js?v=3.1.2';
 
 /* ---------- helpers ---------- */
 const rng = Math.random;
 const roll = (chance) => rng() < chance;
 const mid = (s) => { const m = String(s || '').match(/(\d+)-(\d+)/); return m ? Math.round((+m[1] + +m[2]) / 2) : null; };
-const statMid = (s) => { const m = String(s || '').match(/\[(\d+)-(\d+)\]/); return m ? Math.round((+m[1] + +m[2]) / 2) : (Number(s) || 0); };
+const normRoll = (m) => (m === 'low' || m === 'max') ? m : 'avg';
+const numRoll = (r, mode) => mode === 'low' ? r[0] : mode === 'max' ? r[1] : (r[0] + r[1]) / 2; /* unrounded midpoint (percent fractions keep .225/.125/.075/.025/.175) */
+const intRoll = (r, mode) => mode === 'low' ? r[0] : mode === 'max' ? r[1] : Math.round((r[0] + r[1]) / 2);
+const pctRoll = (r, mode) => numRoll(r, mode) / 100;
+const bracketsOf = (s) => [...String(s || '').matchAll(/\[(\d+)-(\d+)\]/g)].map((m) => [+m[1], +m[2]]);
+const statRoll = (s, mode) => { const b = bracketsOf(s)[0]; return b ? intRoll(b, mode) : (Number(s) || 0); };
 const pctMid = (s) => { const n = mid(s); return n === null ? (parseFloat(s) || 0) / 100 : n / 100; };
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 const R = (n) => Math.max(0, Math.round(n));
@@ -68,14 +73,15 @@ export const IDLE_1V1 = {
 /* ------------------------------------------------------------
    Fighter construction (Lv.6)
    ------------------------------------------------------------ */
-export function buildFighter(setup, preview = false) {
+export function buildFighter(setup, preview = false, rollMode = 'avg') {
+  const mode = normRoll(rollMode);
   const t = findTroop(setup.troop);
   if (!t) return null;
   const lv = t.levels['6'];
   const atkRange = lv.atk ? String(lv.atk).split('-').map(Number) : null;
 
   const f = {
-    side: setup.side, troop: t, cls: t.cls,
+    side: setup.side, troop: t, cls: t.cls, rollMode: mode,
     name: t.name,
     hpMax: lv.hp, hp: lv.hp,
     atkBase: lv.atkAvg, atkCur: lv.atkAvg, atkAvgTroop: lv.atkAvg,
@@ -126,8 +132,8 @@ export function buildFighter(setup, preview = false) {
     const ex = findExclusive(setup.exclusive);
     if (ex && ex.cls === t.name) {
       f.exclusive = ex;
-      f.hpMax += statMid(ex.hp); f.hp += statMid(ex.hp);
-      f.atkBase += statMid(ex.atk);
+      f.hpMax += statRoll(ex.hp, mode); f.hp += statRoll(ex.hp, mode);
+      f.atkBase += statRoll(ex.atk, mode);
       if (ex.fxName === 'Meteor' || /ATK Range \+1/.test(ex.effect)) { /* handled by Meteor Hammer common below */ }
       if (ex.fxName === 'Dexterity') f.dexDodge = 0.30;
       if (ex.fxName === 'Steady Attack') f.steadyLeft = 3;
@@ -140,13 +146,51 @@ export function buildFighter(setup, preview = false) {
   for (const name of f.effects) {
     const it = allCommon().find((c) => c.name === name);
     if (!it) continue;
-    if (it.hp) { const h = statMid(it.hp); f.hpMax += h; f.hp += h; }
-    if (it.atk) f.atkBase += statMid(it.atk);
+    if (it.hp) { const h = statRoll(it.hp, mode); f.hpMax += h; f.hp += h; }
+    if (it.atk) f.atkBase += statRoll(it.atk, mode);
     f.sim[name] = true;
-    if (name === 'Lamellar Cuirass') { const lm = /no more than \[(\d+)-(\d+)\]/.exec(it.effect || ''); f.lamellarCap = lm ? Math.round((+lm[1] + +lm[2]) / 2) : 23; }
+    const rr = bracketsOf(it.effect);
+    if (name === 'Crit Blade') { f.critChance = pctRoll(rr[0], mode); f.critMult = pctRoll(rr[1], mode); }
+    else if (name === 'Cureblade') f.curebladeHeal = numRoll(rr[0], mode);
+    else if (name === 'Meteor Hammer') f.meteorIgnore = pctRoll(rr[0], mode);
+    else if (name === 'Dual Axe') f.dualChance = pctRoll(rr[0], mode);
+    else if (name === 'Crescent Blade') f.crescentBonus = 1 + pctRoll(rr[0], mode);
+    else if (name === 'Longyuan Sword') f.longyuanBonus = 1 + pctRoll(rr[0], mode);
+    else if (name === 'Chainmail') f.chainChance = pctRoll(rr[0], mode);
+    else if (name === 'Wine Gourd') f.winePct = pctRoll(rr[0], mode);
+    else if (name === 'DMG Reflection Armor') f.reflectChance = pctRoll(rr[0], mode);
+    else if (name === 'Copper Shield') f.copperPct = pctRoll(rr[0], mode);
+    else if (name === 'Golden Axe') f.goldenChance = pctRoll(rr[0], mode);
+    else if (name === 'Iron Shield') f.ironDr = pctRoll(rr[0], mode);
+    else if (name === 'Leech Sword') f.leechPct = pctRoll(rr[0], mode);
+    else if (name === 'Circle Blade') f.circlePct = pctRoll(rr[0], mode);
+    else if (name === 'Obsidian Armor') f.obsidianDr = pctRoll(rr[0], mode);
+    else if (name === 'Darts') f.dartsPct = pctRoll(rr[0], mode);
+    else if (name === 'Rattan Shield') f.rattanDr = pctRoll(rr[0], mode);
+    else if (name === 'Mace') f.macePct = pctRoll(rr[0], mode);
+    else if (name === 'Qiankun Saber') f.qiankunPct = pctRoll(rr[0], mode);
+    else if (name === 'Sunfire Armor') f.sunfireChance = pctRoll(rr[0], mode);
+    else if (name === 'Helmet of Calmness') f.helmetPct = pctRoll(rr[0], mode);
+    else if (name === 'Pure Gold Shield') f.pureGoldAmp = 1 + pctRoll(rr[0], mode);
+    else if (name === 'Silver Serpent Whip') f.whipBonus = 1 + pctRoll(rr[0], mode);
+    else if (name === 'Lamellar Cuirass') f.lamellarCap = intRoll(rr[0], mode);
+    else if (name === 'Hook Swords') f.hookChance = pctRoll(rr[0], mode);
+    else if (name === 'Mirror Armor') { f.mirrorStacks = numRoll(rr[0], mode); f.mirrorCap = 0.04 * f.mirrorStacks; }
+    else if (name === 'Battle Axe') f.battleAxeLeech = pctRoll(rr[0], mode);
+    else if (name === 'Jade Pendant') f.jadePct = pctRoll(rr[0], mode);
+    else if (name === 'Lethal Umbrella') f.umbrellaPct = pctRoll(rr[0], mode);
+    else if (name === 'Ring of Burning Heart') f.burningPct = pctRoll(rr[0], mode);
+    else if (name === 'Billhook') f.billhookPct = numRoll(rr[0], mode) * 0.06;
+    else if (name === 'Bloodrage Belt') f.bloodrageChance = pctRoll(rr[0], mode);
+    else if (name === 'Spiked Mace') f.spikedPct = pctRoll(rr[0], mode);
+    else if (name === 'Dodge Boots') f.dodgeChance = pctRoll(rr[0], mode);
+    else if (name === 'Flying Guillotine') f.guillotinePct = pctRoll(rr[0], mode);
+    else if (name === 'Hourglass') f.hourglassChance = pctRoll(rr[0], mode);
+    else if (name === 'Blinding Pendant') f.blindingChance = pctRoll(rr[0], mode);
+    else if (name === 'Darksteel Staff') f.darksteelPct = pctRoll(rr[0], mode);
   }
   if (f.sim['Meteor Hammer']) f.reach += 1;
-  if (f.sim['Helmet of Calmness']) { const h = Math.round(f.hpMax * 0.15); f.hpMax += h; f.hp += h; }
+  if (f.sim['Helmet of Calmness']) { const h = Math.round(f.hpMax * f.helmetPct); f.hpMax += h; f.hp += h; }
   if (f.sim['Lethal Umbrella']) { f.umbrellaDouble = preview ? 'dr' : (roll(0.5) ? 'atk' : 'dr'); }
   if (f.sim['Time Flag']) {
     const s = seasonTotals('Time Flag');
@@ -164,8 +208,8 @@ export function buildFighter(setup, preview = false) {
   }
   f.hp = Math.min(f.hp, f.hpMax);
   f.atkCur = f.atkBase;
-  if (f.sim['Longyuan Sword']) f.atkCur = f.atkBase = Math.round(f.atkBase * 1.15);
-  if (f.sim['Lethal Umbrella']) f.atkCur = f.atkBase = Math.round(f.atkBase * (f.umbrellaDouble === 'atk' ? 1.20 : 1.10));
+  if (f.sim['Longyuan Sword']) f.atkCur = f.atkBase = Math.round(f.atkBase * f.longyuanBonus);
+  if (f.sim['Lethal Umbrella']) { const up = f.umbrellaPct; f.atkCur = f.atkBase = Math.round(f.atkBase * (f.umbrellaDouble === 'atk' ? 1 + 2 * up : 1 + up)); }
   return f;
 }
 
@@ -217,9 +261,10 @@ const vis = (f) => ({
    ------------------------------------------------------------ */
 const clamp01 = (n) => Math.max(0, Math.min(1, n));
 
-export function simulateTeamBattle(setupsA, setupsB) {
+export function simulateTeamBattle(setupsA, setupsB, rollMode = 'avg') {
+  const mode = normRoll(rollMode);
   const mk = (s, team, i) => {
-    const f = buildFighter({ ...s, side: team });
+    const f = buildFighter({ ...s, side: team }, false, mode);
     if (!f) return null;
     f.team = team; f.unit = team + i; f.idx = i;
     f.hitOnce = {}; f.skillBlock = 0;
@@ -247,7 +292,7 @@ export function simulateTeamBattle(setupsA, setupsB) {
   const enemyFlags = (f) => flags.filter((fl) => fl.hp > 0 && fl.team !== f.team);
   /* dropped-flag HP comes from the Army Flag item text: "drops an Army Flag with [lo-hi] HP" */
   const flagHpRange = () => { const it = allCommon().find((c) => c.name === 'Army Flag'); const m = /(\d+)\s*-\s*(\d+)\s*\]?\s*HP/.exec((it && it.effect) || ''); return m ? { lo: +m[1], hi: +m[2] } : { lo: 2, hi: 4 }; };
-  const rollFlagHp = () => { const r = flagHpRange(); return Math.max(1, Math.round((r.lo + r.hi) / 2)); };
+  const rollFlagHp = () => { const r = flagHpRange(); return Math.max(1, intRoll([r.lo, r.hi], mode)); };
 
   const ev = [];
   let round = 0;
@@ -271,7 +316,7 @@ export function simulateTeamBattle(setupsA, setupsB) {
     if (!f.sim['Jade Pendant']) continue;
     const allies = alliesOf(f).sort((x, y) => dist(x.pos, f.pos) - dist(y.pos, f.pos)).slice(0, 3);
     for (const al of allies) {
-      grantShield(al, f.hpMax * 0.075, 10);
+      grantShield(al, f.hpMax * (f.jadePct ?? 0.075), 10);
       al.skillBlock = 1; al.skillBlockExp = 10;
     }
     if (allies.length) log(f, 'buff', `${f.name}'s Jade Pendant shields ${allies.map((u) => u.name).join(', ')} and guards them against one active skill.`, { fx: { type: 'shield', on: allies.map((u) => u.unit), amt: 0, label: 'JADE GUARD' } });
@@ -280,7 +325,7 @@ export function simulateTeamBattle(setupsA, setupsB) {
   /* ---------- shared helpers ---------- */
   function grantShield(f, amount, exp) {
     if (f.hp <= 0) return 0;
-    const amt = R(amount * (f.sim['Pure Gold Shield'] ? 1.35 : 1));
+    const amt = R(amount * (f.sim['Pure Gold Shield'] ? (f.pureGoldAmp || 1.35) : 1));
     f.shield += amt;
     if (exp) { f.shieldExp = round + exp; f.timedShield += amt; f.shieldExpRounds = exp; }
     if (f.exclusive && f.exclusive.fxName === 'Shield') f.rageFrozen = f.shield > 0;
@@ -421,7 +466,7 @@ export function simulateTeamBattle(setupsA, setupsB) {
   /* Blinding Pendant: any true damage dealt to the wearer may stun its source */
   function blindingCheck(victim, source) {
     if (!source || source.hp <= 0 || !victim.sim['Blinding Pendant']) return;
-    if (roll(0.225)) {
+    if (roll(victim.blindingChance ?? 0.225)) {
       source.stun = Math.max(source.stun, 1);
       log(victim, 'proc', `${victim.name}'s Blinding Pendant stuns ${source.name} for a round.`, { fx: { type: 'status', on: source.unit, label: 'STUN' } });
     }
@@ -432,13 +477,13 @@ export function simulateTeamBattle(setupsA, setupsB) {
     if (o.hp <= 0) return;
     if (o.sim['Battle Axe'] && !o.battleAxeOn && o.hp <= o.hpMax * 0.5) {
       o.battleAxeOn = true; recalcAtk(o);
-      log(o, 'buff', `${o.name} surges — Battle Axe grants +18 ATK and +20% leech at half HP.`, { fx: { type: 'buff', on: o.unit, label: 'ATK SURGE' } });
+      log(o, 'buff', `${o.name} surges — Battle Axe grants +18 ATK and +${R(o.battleAxeLeech * 100)}% leech at half HP.`, { fx: { type: 'buff', on: o.unit, label: 'ATK SURGE' } });
     }
     if (o.sim['Copper Shield'] && !o.copperUsed && o.hp <= o.hpMax * 0.5) {
       o.copperUsed = true;
-      grantShield(o, o.hpMax * 0.10);
+      grantShield(o, o.hpMax * (o.copperPct ?? 0.10));
       heal(o, o.hpMax * 0.30, 'Copper Shield save');
-      log(o, 'buff', `${o.name}'s Copper Shield flares — 10% shield and 30% HP restored.`, { fx: { type: 'shield', on: o.unit, amt: R(o.hpMax * 0.10) } });
+      log(o, 'buff', `${o.name}'s Copper Shield flares — ${R(o.copperPct * 100)}% shield and 30% HP restored.`, { fx: { type: 'shield', on: o.unit, amt: R(o.hpMax * (o.copperPct ?? 0.10)) } });
     }
   }
 
@@ -490,7 +535,7 @@ export function simulateTeamBattle(setupsA, setupsB) {
 
     /* dodge is decided first, so a miss never uses up one-time effects */
     const dex = Math.max(0, (o.dexDodge || 0) - 0.10 * Math.max(0, dd - 1));
-    const dodge = (f.sim['Meteor Hammer'] ? 0.5 : 1) * ((o.sim['Dodge Boots'] ? 0.225 : 0) + (o.dodgeBuff || 0) + dex);
+    const dodge = (f.sim['Meteor Hammer'] ? (1 - (f.meteorIgnore ?? 0.50)) : 1) * ((o.sim['Dodge Boots'] ? (o.dodgeChance ?? 0.225) : 0) + (o.dodgeBuff || 0) + dex);
     if (roll(dodge)) { log(o, 'miss', `${o.name} dodges the ${label || 'attack'}.`, { fx: { type: 'dodge', on: o.unit, by: f.unit } }); return false; }
 
     const steadyUseCharge = f.steadyLeft > 0;
@@ -516,9 +561,9 @@ export function simulateTeamBattle(setupsA, setupsB) {
     if (f.exclusive && f.exclusive.fxName === 'Guerrilla' && !isRanged(o)) { dmg *= 1.2; notes.push('Guerrilla +20% vs melee'); }
     const fm = flagMult(f);
     if (fm !== 1) { dmg *= fm; notes.push(`Army Flag \u00d7${fm === 1.2 ? '1.2' : fm === 0.8 ? '0.8' : Math.round(fm * 100) / 100}`); }
-    if (!isSkill && f.sim['Silver Serpent Whip']) { f.whipHit = f.whipHit || {}; if (!f.whipHit[o.unit]) { dmg *= 1.35; f.whipHit[o.unit] = true; notes.push('new target +35%'); } }
+    if (!isSkill && f.sim['Silver Serpent Whip']) { f.whipHit = f.whipHit || {}; if (!f.whipHit[o.unit]) { dmg *= (f.whipBonus || 1.35); f.whipHit[o.unit] = true; notes.push(`new target +${R(((f.whipBonus || 1.35) - 1) * 100)}%`); } }
     if (f.sim['Darksteel Staff'] && !f.hitOnce[o.unit]) {
-      const tr = Math.round(o.hpMax * 0.175);
+      const tr = Math.round(o.hpMax * (f.darksteelPct ?? 0.175));
       extraTrue += tr;
       const sh = grantShield(f, tr * 0.4);
       notes.push(`Darksteel first strike +${tr} true, ${sh} shield`);
@@ -526,7 +571,7 @@ export function simulateTeamBattle(setupsA, setupsB) {
     }
     if (f.cleave && f.exclusive && f.exclusive.fxName === 'Cleave' && !cleaveProc) { dmg *= 1.3; notes.push('Cleave fork: no proc → +30%'); }
     if (f.shattered && o.shield > 0) { dmg *= 1 + f.shattered; notes.push('Shattered Armor vs shield'); }
-    if (f.sim['Crescent Blade']) dmg *= 1.35;
+    if (f.sim['Crescent Blade']) dmg *= (f.crescentBonus || 1.35);
     const circleRamp = f.sim['Circle Blade'] && f.circleLeech >= 0.30;
     if (circleRamp) { dmg *= 1.3; notes.push('Circle Blade ramped +30%'); }
     if (f.cavalrySuffer && o.cls === 'Cavalry') {
@@ -536,22 +581,22 @@ export function simulateTeamBattle(setupsA, setupsB) {
     }
 
     let crit = false;
-    if (f.sim['Crit Blade'] && roll(0.30)) { dmg *= 1.65; crit = true; }
+    if (f.sim['Crit Blade'] && roll(f.critChance)) { dmg *= f.critMult; crit = true; }
 
-    let trueDmg = extraTrue + (f.sim['Darts'] ? dmg * 0.35 : 0);
-    let atkDmg = dmg - (f.sim['Darts'] ? dmg * 0.35 : 0);
+    let trueDmg = extraTrue + (f.sim['Darts'] ? dmg * (f.dartsPct ?? 0.35) : 0);
+    let atkDmg = dmg - (f.sim['Darts'] ? dmg * (f.dartsPct ?? 0.35) : 0);
 
     let dr = 0;
-    if (o.sim['Iron Shield'] && !isRanged(f)) dr += 0.225 * (o.hp < o.hpMax * 0.5 ? 2 : 1);
-    if (o.sim['Rattan Shield'] && isRanged(f)) dr += 0.45 * (o.hp < o.hpMax * 0.5 ? 0.5 : 1);
-    if (o.sim['Obsidian Armor']) dr += o.obsidianPhase === 1 ? 0.60 : 0;
+    if (o.sim['Iron Shield'] && !isRanged(f)) dr += (o.ironDr ?? 0.225) * (o.hp < o.hpMax * 0.5 ? 2 : 1);
+    if (o.sim['Rattan Shield'] && isRanged(f)) dr += (o.rattanDr ?? 0.45) * (o.hp < o.hpMax * 0.5 ? 0.5 : 1);
+    if (o.sim['Obsidian Armor']) dr += o.obsidianPhase === 1 ? (o.obsidianDr ?? 0.60) : 0;
     if (o.sim['Mirror Armor']) {
       o.mirrorSet = o.mirrorSet || {}; o.mirrorSet[f.unit] = 1;
       const mStacks = Object.keys(o.mirrorSet).length;
       if (mStacks >= 8 && !o.mirrorHpBoost) { const gain = Math.round(o.hpMax * 0.10); o.hpMax += gain; o.hp += gain; o.mirrorHpBoost = true; }
-      dr += Math.min(0.50, 0.04 * mStacks);
+      dr += Math.min(o.mirrorCap ?? 0.50, 0.04 * mStacks);
     }
-    if (o.sim['Lethal Umbrella']) dr += o.umbrellaDouble === 'dr' ? 0.20 : 0.10;
+    if (o.sim['Lethal Umbrella']) dr += (o.umbrellaPct ?? 0.10) * (o.umbrellaDouble === 'dr' ? 2 : 1);
     if (o.radiantDr) dr += o.radiantDr;
     if (o.stance > 0) dr += o.stanceDr;
     let pierce = 0;
@@ -564,17 +609,17 @@ export function simulateTeamBattle(setupsA, setupsB) {
       atkDmg = Math.max(0, atkDmg - 5);
       const rollsN = 1 + Math.floor(o.hpMax / 50);
       let shaved = 0;
-      for (let k = 0; k < rollsN; k++) if (roll(0.125)) shaved++;
+      for (let k = 0; k < rollsN; k++) if (roll(o.chainChance ?? 0.125)) shaved++;
       if (shaved) { atkDmg = Math.max(0, atkDmg - shaved); notes.push(`Chainmail shaves ${shaved} more`); }
     }
     if (o.sim['Obsidian Armor'] && o.obsidianPhase === 2) { atkDmg *= 1.5; trueDmg *= 1.5; }
     if (o.sim['Crescent Blade']) { atkDmg *= 2; trueDmg *= 2; }
 
-    if (f.sim['Flying Guillotine'] && o.hp / o.hpMax < 0.125) {
+    if (f.sim['Flying Guillotine'] && o.hp / o.hpMax < (f.guillotinePct ?? 0.125)) {
       const exD = R(o.hp);
       o.hp = 0; f.dmgDealt += exD; f.dmgBy.proc += exD; f.guillotineAtk += 1; f.atkCur += 1;
       checkDeaths();
-      log(f, 'skill', `${f.name} — FLYING GUILLOTINE executes ${o.name} (below 12.5% HP)!`, { fx: { type: 'exec', on: o.unit, by: f.unit } });
+      log(f, 'skill', `${f.name} — FLYING GUILLOTINE executes ${o.name} (below ${Math.round((f.guillotinePct ?? 0.125) * 1000) / 10}% HP)!`, { fx: { type: 'exec', on: o.unit, by: f.unit } });
       return true;
     }
 
@@ -612,35 +657,36 @@ export function simulateTeamBattle(setupsA, setupsB) {
       if (o.exclusive && o.exclusive.fxName === 'Guardian Sword') o.guardStacks = (o.guardStacks || 0) + 1;
     }
     if (trueDealt > 0) blindingCheck(o, f);
-    if (o.sim['Circle Blade'] && dealt > 0) o.circleLeech = Math.min(0.60, (o.circleLeech || 0) + 0.07);
+    if (o.sim['Circle Blade'] && dealt > 0) o.circleLeech = Math.min(0.60, (o.circleLeech || 0) + (o.circlePct ?? 0.07));
     if (o.hp <= 0 && f.exclusive && f.exclusive.fxName === 'Steady Attack') f.steadyKill = true;
 
     /* on-hit procs */
     if (f.sim['Cureblade'] && total > 0) {
-      heal(f, f.reach > 2 ? 3.5 : 7, 'Cureblade');
+      const cureAmt = (f.curebladeHeal ?? 7) / (f.reach > 2 ? 2 : 1);
+      heal(f, cureAmt, 'Cureblade');
       const ally = lowestHpAlly(f, 5);
-      if (ally && roll(0.40)) heal(ally, f.reach > 2 ? 3.5 : 7, `Cureblade (from ${f.name})`);
+      if (ally && roll(0.40)) heal(ally, cureAmt, `Cureblade (from ${f.name})`);
     }
-    if (f.sim['Golden Axe'] && dealt > 0 && roll(0.65)) {
+    if (f.sim['Golden Axe'] && dealt > 0 && roll(f.goldenChance ?? 0.65)) {
       const want = Math.round(o.hpMax * 0.10);
       const have = Math.max(0, f.goldenShield || 0);
       if (want > have) { const s = grantShield(f, want - have); f.goldenShield = have + s; notes.push(`Golden Axe shield-strike +${s} shield`); }
     }
-    if (f.sim['Mace'] && o.hp > 0 && preHitHp > 0) { const bite = lamHit(R(preHitHp * 0.03)); if (bite > 0) { procDamage(f, o, bite, 'proc', false); notes.push(`Mace bites ${bite}`); } }
-    if (f.sim['Billhook'] && o.hp > 0) { const bill = lamHit(R(o.atkCur * 0.36)); if (bill > 0) { procDamage(f, o, bill, 'proc', false); notes.push(`Billhook +${bill}`); } }
-    if (f.sim['Hook Swords'] && o.hp > 0 && roll(0.25)) {
+    if (f.sim['Mace'] && o.hp > 0 && preHitHp > 0) { const bite = lamHit(R(preHitHp * (f.macePct ?? 0.03))); if (bite > 0) { procDamage(f, o, bite, 'proc', false); notes.push(`Mace bites ${bite}`); } }
+    if (f.sim['Billhook'] && o.hp > 0) { const bill = lamHit(R(o.atkCur * (f.billhookPct ?? 0.36))); if (bill > 0) { procDamage(f, o, bill, 'proc', false); notes.push(`Billhook +${bill}`); } }
+    if (f.sim['Hook Swords'] && o.hp > 0 && roll(f.hookChance ?? 0.25)) {
       const hook = lamHit(R(2 + o.hpMax * (isRanged(f) ? 0.07 : 0.08)));
       if (hook > 0) { procDamage(f, o, hook, 'proc', true); notes.push(`Hook Swords +${hook} true`); }
     }
     if (lamExcess > 0) o.lamellarDebt = (o.lamellarDebt || 0) + lamExcess;
     if (isSkill && o.hp > 0 && f.sim['Ring of Burning Heart'] && roll(0.50)) {
-      o.heart = 3; o.heartDmg = R(f.atkCur * 0.30); o.heartSrc = f.unit; notes.push('Burning Heart ignites');
+      o.heart = 3; o.heartDmg = R(f.atkCur * (f.burningPct ?? 0.30)); o.heartSrc = f.unit; notes.push('Burning Heart ignites');
     }
     /* crowd procs that need other enemies */
     const around = (p, n) => enemiesOf(f).filter((u) => u.hp > 0 && u !== o && dist(u.pos, p) <= n);
     if (f.sim['Qiankun Saber'] && !isSkill) {
       for (const u of around(o.pos, 1).slice(0, 4)) {
-        const sp = R(f.atkCur * 0.45);
+        const sp = R(f.atkCur * (f.qiankunPct ?? 0.45));
         procDamage(f, u, sp, 'true', true);
         notes.push(`Qiankun splashes ${u.name} ${sp} true`);
       }
@@ -661,7 +707,7 @@ export function simulateTeamBattle(setupsA, setupsB) {
     }
 
     /* leech */
-    let leech = (f.sim['Leech Sword'] ? 0.30 : 0) + (f.battleAxeOn ? 0.20 : 0) + (f.thousandLeech || 0) + f.circleLeech;
+    let leech = (f.sim['Leech Sword'] ? (f.leechPct ?? 0.30) : 0) + (f.battleAxeOn ? (f.battleAxeLeech ?? 0.20) : 0) + (f.thousandLeech || 0) + f.circleLeech;
     if (leech > 0 && dealt > 0) {
       const drink = dealt * leech;
       const healed = heal(f, drink, 'leech', true);
@@ -676,16 +722,16 @@ export function simulateTeamBattle(setupsA, setupsB) {
     /* rage — basic attacks build Rage; active skills do not give it back */
     if (total > 0) {
       gainRage(o, 1);
-      if (o.sim['Bloodrage Belt'] && roll(0.40)) gainRage(o, 1);
+      if (o.sim['Bloodrage Belt'] && roll(o.bloodrageChance ?? 0.40)) gainRage(o, 1);
     }
 
     const kindTxt = isSkill ? 'ACTIVE' : (crit ? 'CRIT' : 'attacks');
     log(f, isSkill ? 'skill' : (crit ? 'crit' : 'basic'),
-      `${f.name} ${kindTxt}${label ? ' — ' + label : ''}: ${atkDealt} dmg${trueDealt ? ` + ${trueDealt} true` : ''} → ${o.name} at ${R(Math.max(0, o.hp))}/${R(o.hpMax)} HP${notes.length ? ' (' + notes.join(', ') + ')' : ''}${crit ? ' · crit ×1.65' : ''}`,
+      `${f.name} ${kindTxt}${label ? ' — ' + label : ''}: ${atkDealt} dmg${trueDealt ? ` + ${trueDealt} true` : ''} → ${o.name} at ${R(Math.max(0, o.hp))}/${R(o.hpMax)} HP${notes.length ? ' (' + notes.join(', ') + ')' : ''}${crit ? ` · crit ×${f.critMult}` : ''}`,
       { fx: { type: 'hit', by: f.unit, on: o.unit, dmg: dealt, absorbed, crit, skill: isSkill ? activeSkill : null, shout: (isSkill && skillShoutPending) ? activeSkill : null, killed: o.hp <= 0, motion: isSkill ? (SKILL_MOTION[activeSkill] || basicMotion(f)) : basicMotion(f) } });
     if (isSkill) skillShoutPending = false;
     afterHpLoss(o);
-    if (total > 0 && o.sim['DMG Reflection Armor'] && roll(0.30)) {
+    if (total > 0 && o.sim['DMG Reflection Armor'] && roll(o.reflectChance ?? 0.30)) {
       const refl = 5 + Math.floor(o.hpMax / 50);
       procDamage(o, f, refl, 'thorns', true);
       log(o, 'proc', `${o.name}'s thorns reflect ${refl} true damage.`, { fx: { type: 'dot', on: f.unit, amt: refl, label: 'THORNS' } });
@@ -707,7 +753,7 @@ export function simulateTeamBattle(setupsA, setupsB) {
       const nova = around(o.pos, 2).slice(0, 8);
       const fnova = enemyFlags(f).filter((fl) => dist(fl.pos, o.pos) <= 2);
       if (nova.length) {
-        const nvAmt = R(f.atkCur * 0.75);
+        const nvAmt = R(f.atkCur * (f.spikedPct ?? 0.75));
         for (const u of nova) procDamage(f, u, nvAmt, 'true', true);
         checkDeaths();
         log(f, 'proc', `${f.name}'s Spiked Mace detonates ${o.name}'s death across the pile.`, { fx: { type: 'dot', on: nova.map((u) => u.unit), amt: nvAmt, label: 'SPIKED MACE' } });
@@ -749,7 +795,7 @@ export function simulateTeamBattle(setupsA, setupsB) {
     activeSkill = name;
     skillShoutPending = true;
     f.rage = 0;
-    if (f.sim['Dual Axe'] && roll(0.35)) f.rage = Math.floor(f.rageMax * 0.5);
+    if (f.sim['Dual Axe'] && roll(f.dualChance ?? 0.35)) f.rage = Math.floor(f.rageMax * 0.5);
     if (f.sim['Bloodrage Belt']) heal(f, f.hpMax * 0.04 + f.atkCur * 0.40, 'Bloodrage Belt');
 
     const inRange = (n) => enemiesOf(f).filter((u) => dist(u.pos, f.pos) <= n);
@@ -1072,7 +1118,7 @@ export function simulateTeamBattle(setupsA, setupsB) {
       activeSkill = f.active.name;
       skillShoutPending = true;
       f.rage = 0;
-      if (f.sim['Dual Axe'] && roll(0.35)) f.rage = Math.floor(f.rageMax * 0.5);
+      if (f.sim['Dual Axe'] && roll(f.dualChance ?? 0.35)) f.rage = Math.floor(f.rageMax * 0.5);
       if (f.sim['Bloodrage Belt']) heal(f, f.hpMax * 0.04 + f.atkCur * 0.40, 'Bloodrage Belt');
       hitFlag(f, fl, { kind: 'skill', label: f.active.name });
       activeSkill = null;
@@ -1128,7 +1174,7 @@ export function simulateTeamBattle(setupsA, setupsB) {
       if (f.drawReload) f.reload = true;
     }
     longyuanProc(f); /* Longyuan Sword: 30% chance of +1% ATK after the first action each round (incl. round 1) */
-    if (f.hp > 0 && f.sim['Hourglass'] && roll(0.15)) {
+    if (f.hp > 0 && f.sim['Hourglass'] && roll(f.hourglassChance ?? 0.15)) {
       log(f, 'proc', `${f.name}'s Hourglass grants a second action!`);
       const t = basicTarget(f);
       if (t && dist(t.pos, f.pos) <= f.reach) { attackOnce(f, t, 1.0, { isSkill: false }); if (f.drawReload) f.reload = true; }
@@ -1211,8 +1257,8 @@ export function simulateTeamBattle(setupsA, setupsB) {
       f.shield = Math.max(0, f.shield - f.timedShield); f.timedShield = 0; f.shieldExp = 0; f.rageFrozen = false; f.shieldExpRounds = 0;
     }
     if (f.skillBlock > 0 && f.skillBlockExp && round >= f.skillBlockExp) { f.skillBlock = 0; f.skillBlockExp = 0; }
-    if (f.sim['Wine Gourd']) heal(f, f.hpMax * 0.025, 'Wine Gourd');
-    if (f.sim['Sunfire Armor'] && roll(0.35)) {
+    if (f.sim['Wine Gourd']) heal(f, f.hpMax * (f.winePct ?? 0.025), 'Wine Gourd');
+    if (f.sim['Sunfire Armor'] && roll(f.sunfireChance ?? 0.35)) {
       const adj = enemiesOf(f).filter((u) => dist(u.pos, f.pos) === 1).slice(0, 4);
       const fadj = enemyFlags(f).filter((fl) => dist(fl.pos, f.pos) === 1);
       if (adj.length || fadj.length) {
@@ -1284,8 +1330,8 @@ export function simulateTeamBattle(setupsA, setupsB) {
 }
 
 /* 1v1 wrapper: keeps the Versus quick-sim dialog's legacy shape (a/b fields) */
-export function simulateBattle(setupA, setupB) {
-  const res = simulateTeamBattle([setupA], [setupB]);
+export function simulateBattle(setupA, setupB, rollMode = 'avg') {
+  const res = simulateTeamBattle([setupA], [setupB], rollMode);
   if (!res) return null;
   for (const e of res.events) {
     e.a = e.units.a0; e.b = e.units.b0;
@@ -1300,10 +1346,10 @@ export function simulateBattle(setupA, setupB) {
 }
 
 /* win-rate series for teams */
-export function simulateTeamSeries(setupsA, setupsB, runs) {
+export function simulateTeamSeries(setupsA, setupsB, runs, rollMode = 'avg') {
   const stats = { runs: 0, a: 0, b: 0, draw: 0, rounds: 0, hpA: 0, hpB: 0 };
   for (let i = 0; i < runs; i++) {
-    const res = simulateTeamBattle(setupsA, setupsB);
+    const res = simulateTeamBattle(setupsA, setupsB, rollMode);
     if (!res) return null;
     stats.runs++;
     if (res.winner === 'a') stats.a++;
@@ -1318,8 +1364,8 @@ export function simulateTeamSeries(setupsA, setupsB, runs) {
 }
 
 /* 1v1 series (Versus dialog legacy) */
-export function simulateSeries(setupA, setupB, runs) {
-  return simulateTeamSeries([setupA], [setupB], runs);
+export function simulateSeries(setupA, setupB, runs, rollMode = 'avg') {
+  return simulateTeamSeries([setupA], [setupB], runs, rollMode);
 }
 
 /* ------------------------------------------------------------
@@ -1355,11 +1401,11 @@ export function battleEffectOptions(side, slot) {
   return `<option value="">\u2014 Empty \u2014</option>${groups}`;
 }
 
-export function battleSideHtml(key, bt, showIdle = true) {
+export function battleSideHtml(key, bt, showIdle = true, rollMode = 'avg') {
   const sideLabel = `Fighter ${key[0].toUpperCase()}${key[1] ? ' ' + (Number(key[1]) + 1) : ''}`;
   const side = bt[key];
   const t = findTroop(side.troop);
-  const f = buildFighter({ ...side, side: key }, true);
+  const f = buildFighter({ ...side, side: key }, true, rollMode);
   const labels = side.exclusive ? ['Innate 1', 'Innate 2', 'Smelted 1', 'Smelted 2'] : ['Common 1', 'Common 2', 'Common 3', 'Common 4'];
   const stacksRow = t && t.name === 'Sword&Shield Soldier' ? `
       <label class="bt__stacks"><span>Trainee Warrior stacks</span>

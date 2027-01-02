@@ -3,14 +3,14 @@
    Supports 1v1, 2v2 and 3v3 team battles (ally effects live).
    Phase 1 extras: pause/resume, keyboard controls, win-rate series,
    share links, damage-source breakdown, copy summary. */
-import { db, state, esc, toast, troopPic, findTroop, findExclusive, allCommon } from './core.js?v=3.1.1';
-import { simulateTeamBattle, simulateTeamSeries, battleSideHtml, battleSetupHtml, applyBattleChange, battleDefaults } from './battle.js?v=3.1.1';
+import { db, state, esc, toast, troopPic, findTroop, findExclusive, allCommon } from './core.js?v=3.1.2';
+import { simulateTeamBattle, simulateTeamSeries, battleSideHtml, battleSetupHtml, applyBattleChange, battleDefaults } from './battle.js?v=3.1.2';
 
 /* must match the CSS: .arena__board cells (fluid — positions come from tile offsets) */
 const R = (n) => Math.max(0, Math.round(n));
 const CATS = [['basic', 'Basic'], ['crit', 'Crit'], ['true', 'True'], ['poison', 'Poison'], ['burn', 'Burn'], ['bleed', 'Bleed'], ['thorns', 'Thorns'], ['proc', 'Procs']];
 
-/* ---------- state: { mode: 1|2|3, a: [side, side, side], b: [side, side, side] } ---------- */
+/* ---------- state: { mode: 1|2|3, roll: 'low'|'avg'|'max', a: [side, side, side], b: [side, side, side] } ---------- */
 let btState = null;
 let autoRun = false;
 
@@ -23,17 +23,20 @@ function teamDefaults() {
   const b1 = next(base.b.troop), b2 = next(b1);
   return {
     mode: 1,
+    roll: 'avg',
     a: [base.a, blankSide(a1), blankSide(a2)],
     b: [base.b, blankSide(b1), blankSide(b2)]
   };
 }
 
-/* ---------- share links: #/arena?m=3&a=…&ax=…&af=…&as=…&a2=…&a3=…&b=…&b3=… ---------- */
+/* ---------- share links: #/arena?m=3&roll=low|max&a=…&ax=…&af=…&as=…&a2=…&a3=…&b=…&b3=… (roll omitted for Average) ---------- */
 export function applyArenaParams(params) {
   if (!params || !(params.has('a') || params.has('b'))) return;
   if (!btState) btState = teamDefaults();
   const m = Number(params.get('m'));
   btState.mode = m === 2 || m === 3 ? m : 1;
+  const r = params.get('roll');
+  btState.roll = r === 'low' || r === 'max' ? r : 'avg';
   const validFx = (v) => allCommon().some((i) => i.name === v) ? v : '';
   const read = (key, xk, fk, sk, idx) => {
     const s = btState[key][idx];
@@ -67,6 +70,7 @@ export function arenaHash() {
   const enc = encodeURIComponent;
   const parts = [];
   if (btState.mode > 1) parts.push('m=' + btState.mode);
+  if (btState.roll === 'low' || btState.roll === 'max') parts.push('roll=' + btState.roll);
   const unit = (key, xk, fk, sk, s, idx) => {
     const suf = idx === 0 ? '' : String(idx + 1);
     parts.push(`${key}${suf}=${enc(s.troop)}`);
@@ -98,7 +102,8 @@ export function viewArena() {
 /* ---------- setup ---------- */
 function setupHtml(bt) {
   const mode = bt.mode;
-  const panel = (key, idx) => battleSideHtml(key, { [key]: bt[key[0]][idx] }, mode === 1);
+  const rollMode = bt.roll === 'low' || bt.roll === 'max' ? bt.roll : 'avg';
+  const panel = (key, idx) => battleSideHtml(key, { [key]: bt[key[0]][idx] }, mode === 1, rollMode);
   const teamCol = (key) => mode === 1 ? panel(key + '0', 0)
     : `<div class="bt__teamcol">${Array.from({ length: mode }, (_, idx) => panel(key + idx, idx)).join('')}</div>`;
   return `<div class="bt__mode">
@@ -108,6 +113,15 @@ function setupHtml(bt) {
         <button type="button" class="chip" data-ar-mode="2" aria-pressed="${mode === 2}">2v2 team battle</button>
         <button type="button" class="chip" data-ar-mode="3" aria-pressed="${mode === 3}">3v3 team battle</button>
       </span>
+    </div>
+    <div class="bt__mode">
+      <span class="kicker">Equipment rolls</span>
+      <span class="bt__speed">
+        <button type="button" class="chip" data-ar-roll="low" aria-pressed="${rollMode === 'low'}">Low</button>
+        <button type="button" class="chip" data-ar-roll="avg" aria-pressed="${rollMode === 'avg'}">Average</button>
+        <button type="button" class="chip" data-ar-roll="max" aria-pressed="${rollMode === 'max'}">Max</button>
+      </span>
+      <span class="muted small">${rollMode === 'low' ? 'lowest rolls on every item' : rollMode === 'max' ? 'highest rolls on every item' : 'midpoint rolls (default)'}</span>
     </div>
     <div class="bt__grid ${mode > 1 ? 'bt__grid--team' : ''}">
       ${teamCol('a')}
@@ -295,7 +309,7 @@ export function initArena(root) {
   function start() {
     if (arCancel) arCancel();
     removeKeys();
-    const res = simulateTeamBattle(btState.a.slice(0, btState.mode), btState.b.slice(0, btState.mode));
+    const res = simulateTeamBattle(btState.a.slice(0, btState.mode), btState.b.slice(0, btState.mode), btState.roll || 'avg');
     if (!res) { toast('Pick troops first'); return; }
     play(res);
   }
@@ -783,7 +797,7 @@ export function initArena(root) {
       seriesOut.textContent = `running ${n} battles\u2026`;
       await new Promise((r2) => setTimeout(r2, 30));
       try {
-        const st = simulateTeamSeries(btState.a.slice(0, btState.mode), btState.b.slice(0, btState.mode), n);
+        const st = simulateTeamSeries(btState.a.slice(0, btState.mode), btState.b.slice(0, btState.mode), n, btState.roll || 'avg');
         if (seriesOut.isConnected) {
           if (!st) seriesOut.textContent = 'Pick troops first.';
           else seriesOut.innerHTML = seriesHtml(st, res);
@@ -804,8 +818,9 @@ export function initArena(root) {
       const redTeam = btState.a.slice(0, btState.mode).map(load).join(' & ');
       const blueTeam = btState.b.slice(0, btState.mode).map(load).join(' & ');
       const label = btState.mode === 2 ? '2v2' : btState.mode === 3 ? '3v3' : '1v1';
+      const roll = btState.roll === 'low' || btState.roll === 'max' ? btState.roll : 'avg';
       return [
-        `NTA Battle Arena (${label}) \u2014 ${redTeam} vs ${blueTeam}`,
+        `NTA Battle Arena (${label}${roll !== 'avg' ? ` \u00b7 ${roll === 'low' ? 'Low' : 'Max'} rolls` : ''}) \u2014 ${redTeam} vs ${blueTeam}`,
         res.winner === 'draw' ? `Result: DRAW \u00b7 ${res.rounds} rounds` : `Result: ${res.winner === 'a' ? 'Red' : 'Blue'} (${res.survivors.join(', ')}) wins \u00b7 ${res.rounds} rounds`,
         `Damage: Red ${res.teams.a.dmg} (${cat(res.teams.a.dmgBy) || 'none'})${res.teams.a.absorbed ? ` \u00b7 shielded ${R(res.teams.a.absorbed)}` : ''} \u00b7 Blue ${res.teams.b.dmg} (${cat(res.teams.b.dmgBy) || 'none'})${res.teams.b.absorbed ? ` \u00b7 shielded ${R(res.teams.b.absorbed)}` : ''}`,
         shareUrl()
@@ -869,6 +884,13 @@ export function initArena(root) {
   body.addEventListener('click', (e) => {
     if (body.dataset.phase !== 'setup') return;
     if (e.target.closest('[data-bt-run]')) { start(); return; }
+    const rollBtn = e.target.closest('[data-ar-roll]');
+    if (rollBtn) {
+      const r = rollBtn.dataset.arRoll;
+      btState.roll = r === 'low' || r === 'max' ? r : 'avg';
+      renderSetup(`[data-ar-roll="${btState.roll}"]`);
+      return;
+    }
     const mode = e.target.closest('[data-ar-mode]');
     if (mode) {
       btState.mode = Number(mode.dataset.arMode);

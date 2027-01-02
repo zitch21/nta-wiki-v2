@@ -3,6 +3,14 @@
 
 export const RELEASES = [
   {
+    v: '3.1.2', label: 'Equipment roll modes: Low / Average / Max',
+    notes: [
+      'Arena setup now has an Equipment rolls selector \u2014 Low, Average (default midpoint) or Max \u2014 applied to every fighter on both sides in 1v1, 2v2 and 3v3; share links carry roll=low|max (Average omitted) and the setup preview updates immediately',
+      'Every [lo-hi] range in equipment.json is now read per mode: common hp/atk stat lines and every effect range (Crit Blade 20%/150% \u2192 30%/165% \u2192 40%/180%, Dodge Boots 10/22.5/35%, Iron Shield/Rattan/Lamellar/Leech Sword, Lethal Umbrella, Mirror Armor, Silver Serpent Whip, Battle Axe, Hook Swords, Billhook, Army Flag [2-4] HP = 2/3/4, etc.) plus exclusive hp/atk stat lines; fixed non-bracket numbers and exclusive passive/active formulas stay fixed',
+      'Average reproduces the previous midpoint behaviour exactly (verified against a 124-battle seeded fingerprint); win-rate series, playback, copy summary and flag HP all use the selected mode; tests: 77 passing with per-item Low/Average/Max checks, stat-line tables for all 42 commons + 26 exclusives, behaviour checks (Crit Blade log, Iron Shield DR, Army Flag HP) and share-link/preview round trips'
+    ]
+  },
+  {
     v: '3.1.1', label: 'Army Flag dropped object with HP bar',
     notes: [
       'Army Flag now drops as a real object on the fallen holder\u2019s tile with its own HP bar: [2-4] HP from the item roll (Average 3 in this phase), one flag per tile, removed at 0 HP, and its \u00b120% 2-tile damage aura applies only while alive',
