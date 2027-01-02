@@ -9,9 +9,9 @@
    1v1 simplifications (stated in the UI): multi-target/AoE collapses to the
    single target and ally effects sit idle. */
 
-import { db, state, esc, findTroop, findExclusive, allCommon } from './core.js?v=3.1.3';
-import { potState, seasonTotals } from './potential.js?v=3.1.3';
-import { effectCategory } from './advisor.js?v=3.1.3';
+import { db, state, esc, findTroop, findExclusive, allCommon } from './core.js?v=3.1.4';
+import { potState, seasonTotals } from './potential.js?v=3.1.4';
+import { effectCategory } from './advisor.js?v=3.1.4';
 
 /* ---------- helpers ---------- */
 const rng = Math.random;
@@ -386,32 +386,77 @@ export function simulateTeamBattle(setupsA, setupsB, rollMode = 'avg') {
     legal.sort((x, y) => (dist(x, f.pos) - dist(y, f.pos)) || (Math.abs(x.r - f.pos.r) - Math.abs(y.r - f.pos.r)) || sideCmp(x) - sideCmp(y));
     return legal[0];
   }
+  /* Detour around blockers: BFS over legal tiles (living units, dropped flags and the
+     deadlock flag all block) to the closest tile within `wanted` of any living enemy. */
+  function detourPath(f, wanted) {
+    const key = (p) => p.r + ',' + p.c;
+    const start = { r: f.pos.r, c: f.pos.c };
+    const prev = new Map([[key(start), null]]);
+    const q = [start];
+    for (let i = 0; i < q.length; i++) {
+      const cur = q[i];
+      if ((cur.r !== start.r || cur.c !== start.c) && enemiesOf(f).some((e) => dist(cur, e.pos) <= wanted)) {
+        const steps = [];
+        let p = cur;
+        while (p && !(p.r === start.r && p.c === start.c)) { steps.unshift({ r: p.r, c: p.c }); p = prev.get(key(p)); }
+        return steps;
+      }
+      for (const [dr, dc] of DIRS4) {
+        const np = { r: cur.r + dr, c: cur.c + dc };
+        const k = key(np);
+        if (prev.has(k) || !legalTile(np, f)) continue;
+        prev.set(k, cur);
+        q.push(np);
+      }
+    }
+    return null;
+  }
+  const marchPlans = new Map(); /* unit -> remaining detour steps (survives across turns) */
   function march(f, budget, wanted) {
     const field = distField(enemiesOf(f).map((u) => u.pos), flags.map((fl) => fl.pos));
     const key = (p) => p.r + ',' + p.c;
     let moved = 0;
     const startC = f.pos.c, startR = f.pos.r;
     const path = [];
+    let plan = marchPlans.get(f.unit) || null;
     while (moved < budget && nearestEnemy(f) && dist(f.pos, nearestEnemy(f).pos) > wanted) {
+      if (plan && plan.length) {
+        const nxt = plan[0];
+        if (legalTile(nxt, f) && dist(nxt, f.pos) === 1) {
+          plan.shift();
+          f.pos = { r: nxt.r, c: nxt.c }; moved++;
+          path.push({ r: nxt.r, c: nxt.c });
+          continue;
+        }
+        plan = null; /* stale/blocked detour: recompute from the current tile */
+      }
       const curD = field[key(f.pos)];
-      if (curD === undefined) break;
       let best = null, bestScore = null;
-      for (const [dr, dc] of DIRS4) {
-        const cand = { r: f.pos.r + dr, c: f.pos.c + dc };
-        if (!legalTile(cand, f)) continue;
-        const cd = field[key(cand)];
-        if (cd === undefined || cd >= curD) continue;
-        const sameRow = cand.r === f.pos.r ? 0 : 1;
-        const toward = f.side === 'a' ? 11 - cand.c : cand.c;
-        const score = [cd, sameRow, toward];
-        if (!bestScore || score[0] < bestScore[0] || (score[0] === bestScore[0] && (score[1] < bestScore[1] || (score[1] === bestScore[1] && score[2] < bestScore[2])))) {
-          best = cand; bestScore = score;
+      if (curD !== undefined) {
+        for (const [dr, dc] of DIRS4) {
+          const cand = { r: f.pos.r + dr, c: f.pos.c + dc };
+          if (!legalTile(cand, f)) continue;
+          const cd = field[key(cand)];
+          if (cd === undefined || cd >= curD) continue;
+          const sameRow = cand.r === f.pos.r ? 0 : 1;
+          const toward = f.side === 'a' ? 11 - cand.c : cand.c;
+          const score = [cd, sameRow, toward];
+          if (!bestScore || score[0] < bestScore[0] || (score[0] === bestScore[0] && (score[1] < bestScore[1] || (score[1] === bestScore[1] && score[2] < bestScore[2])))) {
+            best = cand; bestScore = score;
+          }
         }
       }
-      if (!best) break;
+      if (!best) {
+        /* no legal step toward the enemy: route around allies / dropped flags instead of idling */
+        const detour = detourPath(f, wanted);
+        if (!detour || !detour.length) break;
+        plan = detour;
+        continue;
+      }
       f.pos = best; moved++;
       path.push({ r: best.r, c: best.c });
     }
+    if (plan && plan.length) marchPlans.set(f.unit, plan); else marchPlans.delete(f.unit);
     if (!moved) return null;
     const manhattan = Math.abs(f.pos.r - startR) + Math.abs(f.pos.c - startC);
     const nearFlag = path.some((p) => Math.abs(p.r - FLAG.r) + Math.abs(p.c - FLAG.c) === 1);

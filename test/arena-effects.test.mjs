@@ -207,9 +207,10 @@ test('3.15 Leap Slash targets the lowest absolute HP enemy', () => {
 test('3.16 Jade Pendant shield and skill guard expire after 10 rounds', () => {
   let fades = 0;
   for (let s = 1; s <= 12 && fades < 2; s++) {
+    /* two durable tanks keep the battle alive past round 10 so the 10-round shield can fade */
     const res = runSeededTeam(s,
-      [makeSetup('heavy-shield-soldier', { effects: ['Jade Pendant', '', '', ''] }), makeSetup('longbowman')],
-      [makeSetup('longspearman'), makeSetup('longspearman')]);
+      [makeSetup('heavy-shield-soldier', { effects: ['Jade Pendant', '', '', ''] }), makeSetup('improved-crossbowman')],
+      [makeSetup('heavy-shield-soldier'), makeSetup('heavy-shield-soldier')]);
     for (const e of res.events) {
       if (/shield fades after 10 rounds/.test(e.text)) {
         fades++;
@@ -220,7 +221,7 @@ test('3.16 Jade Pendant shield and skill guard expire after 10 rounds', () => {
       }
     }
   }
-  assert.ok(fades >= 1, 'no Jade Pendant 10-round expiry seen in 40 seeds');
+  assert.ok(fades >= 1, 'no Jade Pendant 10-round expiry seen in 12 seeds');
 });
 
 test('3.24 Army Flag does not stack with same-team flags; one per tile, accurate note', () => {

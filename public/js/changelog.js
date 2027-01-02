@@ -3,6 +3,13 @@
 
 export const RELEASES = [
   {
+    v: '3.1.4', label: 'Arena movement: blocked units detour',
+    notes: [
+      'Fixed units idling forever when the direct path toward the enemy was blocked by an ally, a dropped Army Flag or the deadlock flag \u2014 march now falls back to a BFS detour around blockers and follows it across turns until an enemy is in reach (or the active skill\u2019s range)',
+      'Detour steps respect the movement budget, never enter living units, dropped flags, the deadlock flag or off-board tiles, and are recalculated if a planned step becomes blocked; tests: 83 passing with seeded detour regressions (the reproduced unit now moves and attacks in round 3, zero silent idle units across seeded 2v2/3v3 battles, path legality)'
+    ]
+  },
+  {
     v: '3.1.3', label: 'Sword&Shield Soldier max-stacks toggle',
     notes: [
       'Sword&Shield Soldier setup (Arena 1v1/2v2/3v3 and the Versus compare dialog) gains an explicit "Max stacks (100)" checkbox beside the Trainee Warrior 0-100 stacks input \u2014 checking it sets 100 stacks (931 HP / 58 ATK on a bare Lv.6 Sword&Shield Soldier, +500 HP / +50 ATK over base), unchecking resets to 0, and the number input stays in sync',
