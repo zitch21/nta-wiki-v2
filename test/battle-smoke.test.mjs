@@ -111,8 +111,8 @@ test('battle smoke: 2v2 team battles terminate cleanly', () => {
     assert.deepEqual(Object.keys(res.units).sort(), ['a0', 'a1', 'b0', 'b1'], `2v2 #${i}: four units`);
     assert.deepEqual(
       res.events[0].pos,
-      { a0: { r: 5, c: 1 }, a1: { r: 6, c: 1 }, b0: { r: 6, c: 11 }, b1: { r: 7, c: 11 } },
-      `2v2 #${i}: start placement unchanged`
+      { a0: { r: 6, c: 1 }, a1: { r: 6, c: 1 }, b0: { r: 6, c: 11 }, b1: { r: 6, c: 11 } },
+      `2v2 #${i}: teams start stacked on their edge tiles`
     );
     n++;
   }
@@ -121,7 +121,7 @@ test('battle smoke: 2v2 team battles terminate cleanly', () => {
 
 test('battle smoke: 3v3 team battles terminate cleanly', () => {
   const t0 = elapsed();
-  const expectedStart = { a0: { r: 5, c: 1 }, a1: { r: 6, c: 1 }, a2: { r: 7, c: 1 }, b0: { r: 6, c: 11 }, b1: { r: 7, c: 11 }, b2: { r: 8, c: 11 } };
+  const expectedStart = { a0: { r: 6, c: 1 }, a1: { r: 6, c: 1 }, a2: { r: 6, c: 1 }, b0: { r: 6, c: 11 }, b1: { r: 6, c: 11 }, b2: { r: 6, c: 11 } };
   let n = 0;
   for (let i = 0; i < 24; i++) {
     const a0 = TROOPS[i % TROOPS.length];
@@ -142,7 +142,7 @@ test('battle smoke: 3v3 team battles terminate cleanly', () => {
     assert.equal(start.k, 'start', `3v3 #${i}: first event is start`);
     assert.deepEqual(start.pos, expectedStart, `3v3 #${i}: start placement`);
     const startTiles = new Set(Object.values(start.pos).map((p) => `${p.r},${p.c}`));
-    assert.equal(startTiles.size, 6, `3v3 #${i}: no two start tiles shared`);
+    assert.equal(startTiles.size, 2, `3v3 #${i}: teams start stacked on two edge tiles`);
     assert.match(
       start.text,
       /^Red edge: .*\. Blue edge: .* — 10 tiles apart, the deadlock flag owns the centre tile\. The Red team acts first\.$/,

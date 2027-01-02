@@ -118,9 +118,10 @@ test('3.5 Cleave uses the Lv.6 value and is halved when the owner ATK Range is m
   const check = (effects, expectHalf) => {
     let events = 0;
     for (let s = 1; s <= 80 && events < 3; s++) {
+      /* 3 enemies + a ranged ally keep the pack adjacent so Cleave splash lands */
       const res = runSeededTeam(s,
-        [makeSetup('axe-cavalry', { effects }), makeSetup('longspearman')],
-        [makeSetup('long-swordsman'), makeSetup('long-swordsman')]);
+        [makeSetup('axe-cavalry', { effects }), makeSetup('longbowman')],
+        [makeSetup('long-swordsman'), makeSetup('long-swordsman'), makeSetup('long-swordsman')]);
       for (const e of res.events) {
         if (e.unit !== 'a0') continue;
         const m = /Cleave hits [^]+? (\d+)/.exec(e.text);

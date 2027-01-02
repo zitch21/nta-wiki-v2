@@ -1,15 +1,15 @@
 /* app.js · router, global events, search, boot */
 import {
   db, state, loadData, esc, pixelIcon, findTroop, allCommon, allExclusive, persistFavorites, toast
-} from './core.js?v=3.1.4';
-import { viewHome, viewTroops, viewTroop, troopTable, viewMissing, initDossierTools } from './views-troops.js?v=3.1.4';
-import { viewEquipment, initArmory } from './views-armory.js?v=3.1.4';
-import { viewForge, initForge, applyForgeParams } from './views-forge.js?v=3.1.4';
-import { viewCompare, initCompare, applyCompareParams, stopCompare } from './views-compare.js?v=3.1.4';
-import { viewArena, initArena, applyArenaParams, stopArena } from './views-arena.js?v=3.1.4';
-import { initTactics } from './tactics.js?v=3.1.4';
-import { initSettings } from './settings.js?v=3.1.4';
-import { RELEASES } from './changelog.js?v=3.1.4';
+} from './core.js?v=3.1.5';
+import { viewHome, viewTroops, viewTroop, troopTable, viewMissing, initDossierTools } from './views-troops.js?v=3.1.5';
+import { viewEquipment, initArmory } from './views-armory.js?v=3.1.5';
+import { viewForge, initForge, applyForgeParams } from './views-forge.js?v=3.1.5';
+import { viewCompare, initCompare, applyCompareParams, stopCompare } from './views-compare.js?v=3.1.5';
+import { viewArena, initArena, applyArenaParams, stopArena } from './views-arena.js?v=3.1.5';
+import { initTactics } from './tactics.js?v=3.1.5';
+import { initSettings } from './settings.js?v=3.1.5';
+import { RELEASES } from './changelog.js?v=3.1.5';
 
 const app = document.getElementById('app');
 const searchInput = document.getElementById('q');

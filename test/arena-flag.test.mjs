@@ -109,19 +109,13 @@ test('3.25 Army Flag takes 1 HP per hit from basic attacks and AoE, dies at 0', 
   let hits = 0;
   let breaks = 0;
   const kinds = new Set();
-  /* mixed attackers (Whirlwind skill, Qiankun proc, Sunfire proc) vs durable flagged tanks:
-     flags drop mid-fight, get splashed by AoE/procs and basic fallbacks, and are destroyed */
-  const flagHitA = () => [
-    makeSetup('long-swordsman'),
-    makeSetup('long-swordsman', { effects: ['Qiankun Saber', '', '', ''] }),
-    makeSetup('hammer-shield-soldier', { effects: ['Sunfire Armor', '', '', ''] })
-  ];
-  const flagHitB = () => [
-    makeSetup('heavy-shield-soldier', { effects: ['Army Flag', '', '', ''] }),
-    makeSetup('sword-shield-soldier', { effects: ['Army Flag', '', '', ''] }),
-    makeSetup('heavy-shield-soldier', { effects: ['Army Flag', '', '', ''] })
-  ];
-  for (let s = 1; s <= 20; s++) {
+  /* mixed attackers (Whirlwind skills, Qiankun and Sunfire procs) vs flagged Sword&Shield
+     tanks: flags drop mid-fight, get splashed by AoE/procs and basic fallbacks, and are destroyed */
+  const flagHitA = () => [0, 1, 2].map(() =>
+    makeSetup('long-swordsman', { effects: ['Qiankun Saber', 'Sunfire Armor', '', ''] }));
+  const flagHitB = () => [0, 1, 2].map(() =>
+    makeSetup('sword-shield-soldier', { effects: ['Army Flag', '', '', ''] }));
+  for (let s = 1; s <= 50; s++) {
     const res = runSeededTeam(s, flagHitA(), flagHitB());
     checkResult(res, { label: `3.25 flag hit seed ${s}` });
     /* also proves flag damage never inflates teams.*.dmg / dmgBy */
@@ -167,9 +161,10 @@ test('3.25 Army Flag takes 1 HP per hit from basic attacks and AoE, dies at 0', 
       }
     }
   }
-  assert.ok(hits >= 30, `expected >= 30 flag hits in seeds 1..20, got ${hits}`);
+  assert.ok(hits >= 40, `expected >= 40 flag hits in seeds 1..50, got ${hits}`);
   assert.ok(kinds.has('skill'), `expected skill/AoE flag hits, kinds: ${[...kinds]}`);
   assert.ok(kinds.has('basic'), `expected basic flag hits, kinds: ${[...kinds]}`);
+  assert.ok(kinds.has('proc'), `expected proc/AoE flag hits, kinds: ${[...kinds]}`);
   assert.ok(breaks >= 5, `expected >= 5 flagbreak events, got ${breaks}`);
 });
 

@@ -3,6 +3,14 @@
 
 export const RELEASES = [
   {
+    v: '3.1.5', label: 'Arena stacked start + Shieldman-first order',
+    notes: [
+      'All fighters on a team now begin stacked on their own edge tile \u2014 Red (6,1), Blue (6,11) \u2014 in 1v1, 2v2 and 3v3; stacked units stay together until each moves out on its turn, then normal one-unit-per-tile and no-passing rules apply (if an Army Flag drops under the stack they can still leave; other units cannot enter)',
+      'Turn order inside each round: Shieldman (tank) soldiers take their full action first in their team, then the remaining allies, with slot order kept inside both groups; Red team block acts first, then the Blue team block (multiple Shieldmen act in slot order)',
+      'Tests: 86 passing with new stacked-start and tank-first regressions (placement/unstacking snapshots, Red tank \u2192 Red allies \u2192 Blue tank \u2192 Blue allies move order, multiple-tank slot order, stacked-tile flag exception in invariants) and retuned seeded setups'
+    ]
+  },
+  {
     v: '3.1.4', label: 'Arena movement: blocked units detour',
     notes: [
       'Fixed units idling forever when the direct path toward the enemy was blocked by an ally, a dropped Army Flag or the deadlock flag \u2014 march now falls back to a BFS detour around blockers and follows it across turns until an enemy is in reach (or the active skill\u2019s range)',

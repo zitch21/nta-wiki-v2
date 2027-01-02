@@ -9,9 +9,9 @@
    1v1 simplifications (stated in the UI): multi-target/AoE collapses to the
    single target and ally effects sit idle. */
 
-import { db, state, esc, findTroop, findExclusive, allCommon } from './core.js?v=3.1.4';
-import { potState, seasonTotals } from './potential.js?v=3.1.4';
-import { effectCategory } from './advisor.js?v=3.1.4';
+import { db, state, esc, findTroop, findExclusive, allCommon } from './core.js?v=3.1.5';
+import { potState, seasonTotals } from './potential.js?v=3.1.5';
+import { effectCategory } from './advisor.js?v=3.1.5';
 
 /* ---------- helpers ---------- */
 const rng = Math.random;
@@ -257,7 +257,9 @@ const vis = (f) => ({
 /* ------------------------------------------------------------
    The team battle engine (1v1, 2v2 and 3v3).
    Teams: Red = 'a' (units a0[, a1[, a2]]), Blue = 'b' (units b0[, b1[, b2]]).
-   Turn order: Red team first (slot order), then Blue team.
+   Placement: each team starts stacked on its edge tile — Red (6,1), Blue (6,11).
+   Turn order: Red team first, then Blue team; inside each team Shieldman
+   (tank) soldiers act first, then the remaining allies (slot order within each group).
    ------------------------------------------------------------ */
 const clamp01 = (n) => Math.max(0, Math.min(1, n));
 
@@ -278,13 +280,10 @@ export function simulateTeamBattle(setupsA, setupsB, rollMode = 'avg') {
   const enemiesOf = (f) => (f.team === 'a' ? B : A).filter((u) => u.hp > 0);
   const alliesOf = (f) => (f.team === 'a' ? A : B).filter((u) => u !== f && u.hp > 0);
 
-  /* placement: opposite edges; a single unit takes the middle row; a pair stacks
-     on adjacent rows so both converge on the centre chokepoint like a real formation;
-     a trio spreads across three adjacent rows (Red 5/6/7, Blue 6/7/8) */
-  const aRows = A.length === 1 ? [6] : A.length === 2 ? [5, 6] : [5, 6, 7];
-  const bRows = B.length === 1 ? [6] : B.length === 2 ? [6, 7] : [6, 7, 8];
-  A.forEach((f, i) => { f.pos = { r: aRows[i] || 6, c: 1 }; });
-  B.forEach((f, i) => { f.pos = { r: bRows[i] || 6, c: 11 }; });
+  /* placement: every team starts stacked on its own edge tile — Red (6,1), Blue (6,11);
+     the stack stays together until each unit moves out on its turn */
+  A.forEach((f) => { f.pos = { r: 6, c: 1 }; });
+  B.forEach((f) => { f.pos = { r: 6, c: 11 }; });
   const flags = []; /* dropped Army Flags: { id, pos: {r,c}, team, hp, hpMax } */
   let flagSeq = 0;
   const flagSnap = () => flags.map((fl) => ({ id: fl.id, r: fl.pos.r, c: fl.pos.c, team: fl.team, hp: R(fl.hp), hpMax: R(fl.hpMax) }));
@@ -1327,7 +1326,10 @@ export function simulateTeamBattle(setupsA, setupsB, rollMode = 'avg') {
   }
 
   /* ---------- main loop ---------- */
-  const order = () => [...A, ...B];
+  /* turn order: Shieldman (tank) soldiers act first in their team, then the rest in
+     slot order; Red team block first, then Blue team block */
+  const teamOrder = (units) => [...units.filter((u) => u.cls === 'Shieldman'), ...units.filter((u) => u.cls !== 'Shieldman')];
+  const order = () => [...teamOrder(A), ...teamOrder(B)];
   while (round < 40 && aliveIn('a').length && aliveIn('b').length) {
     round++;
     for (const f of order()) roundStart(f);

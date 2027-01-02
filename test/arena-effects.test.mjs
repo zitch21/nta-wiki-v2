@@ -307,15 +307,15 @@ test('3.11 Ring of Burning Heart ticks on its own and splashes 60% ATK within 1 
   assert.ok(splashes >= 1, 'no Burning Heart splash observed');
 });
 
-test('3.12 Prairie Fire triggers an ally’s fire on a nearby burning enemy (2v2)', () => {
+test('3.12 Prairie Fire triggers an ally’s fire on a nearby burning enemy (3v3)', () => {
   let fires = 0;
-  for (let s = 1; s <= 150 && !fires; s++) {
+  for (let s = 1; s <= 60 && !fires; s++) {
     const res = runSeededTeam(s,
-      [makeSetup('fire-bowman', { exclusive: 'Bow of Fire' }), makeSetup('fire-bowman')],
-      [makeSetup('heavy-shield-soldier'), makeSetup('heavy-shield-soldier')]);
+      [makeSetup('fire-bowman', { exclusive: 'Bow of Fire' }), makeSetup('fire-bowman'), makeSetup('heavy-shield-soldier')],
+      [makeSetup('heavy-shield-soldier'), makeSetup('heavy-shield-soldier'), makeSetup('heavy-shield-soldier')]);
     fires += eventsMatching(res, /Prairie Fire/).length;
   }
-  assert.ok(fires >= 1, 'Prairie Fire never triggered across 150 seeds of double Fire Bowman 2v2');
+  assert.ok(fires >= 1, 'Prairie Fire never triggered across 60 seeds of 3v3 double Fire Bowman');
 });
 
 test('3.23 Steady Attack keeps the post-kill max-roll charge after its first 3 charges', () => {

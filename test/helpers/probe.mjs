@@ -115,7 +115,14 @@ export function eventProblems(res) {
       if (u.rage < 0 || u.rage > u.rageMax) add(`#${i}: ${k} rage ${u.rage}/${u.rageMax}`);
       if (u.hp > 0 && p) {
         const key = p.r + ',' + p.c;
-        if (seen.has(key)) add(`#${i}: living units ${seen.get(key)} and ${k} share tile ${key}`);
+        /* units start stacked on their own edge tile (Red 6,1 / Blue 6,11) and stay
+           stacked until each moves out; anywhere else one living unit per tile */
+        const startKey = k[0] === 'a' ? '6,1' : '6,11';
+        if (seen.has(key)) {
+          const other = seen.get(key);
+          const bothAtOwnStart = key === startKey && key === (other[0] === 'a' ? '6,1' : '6,11');
+          if (!bothAtOwnStart) add(`#${i}: living units ${other} and ${k} share tile ${key}`);
+        }
         seen.set(key, k);
       }
     }
@@ -147,13 +154,15 @@ export function eventProblems(res) {
       for (const id of flagIds) if (goneFlagIds.has(id)) add(`#${i}: flag ${id} reappeared after being destroyed`);
       for (const id of liveFlagIds) if (!flagIds.has(id)) goneFlagIds.add(id);
       liveFlagIds = flagIds;
-      /* no living unit may stand on a flag tile */
+      /* no living unit may stand on a flag tile, except stacked units on their own
+         start tile if a flag dropped under them before they moved out */
       for (const k of keys) {
         const u = e.units && e.units[k];
         const p = e.pos && e.pos[k];
         if (!u || !p || !(u.hp > 0)) continue;
         const tile = p.r + ',' + p.c;
-        if (flagTiles.has(tile)) add(`#${i}: living unit ${k} shares tile ${tile} with a flag`);
+        const ownStart = (tile === '6,1' && k[0] === 'a') || (tile === '6,11' && k[0] === 'b');
+        if (flagTiles.has(tile) && !ownStart) add(`#${i}: living unit ${k} shares tile ${tile} with a flag`);
       }
     }
   }

@@ -1,7 +1,7 @@
 # NTA Wiki · Field Codex
 
 [![Live site](https://img.shields.io/badge/Live-zitch21.github.io%2Fnta-wiki--v2-2ea44f?logo=githubpages&logoColor=white)](https://zitch21.github.io/nta-wiki-v2/)
-[![Version](https://img.shields.io/badge/version-3.1.4-blue)](https://github.com/zitch21/nta-wiki-v2/releases)
+[![Version](https://img.shields.io/badge/version-3.1.5-blue)](https://github.com/zitch21/nta-wiki-v2/releases)
 [![Node](https://img.shields.io/badge/node-%3E%3D16-339933?logo=nodedotjs&logoColor=white)](package.json)
 [![Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)](package.json)
 [![Vanilla JS](https://img.shields.io/badge/vanilla-JS-f7df1e?logo=javascript&logoColor=black)](public/js)
@@ -60,8 +60,8 @@ Plain HTML, CSS and ES modules. No build step, no framework, no dependencies.
 
 The arena simulates the game's combat from the same data the wiki documents — Lv.6 stats, rage bars, actives at their Lv.6 values and the real strike ranges from the tactics grids.
 
-- **The board** — an 11×11 field with the **deadlock flag on the centre tile** (nobody steps on it). Fighters start on opposite edges 10 tiles apart.
-- **Turn order** — the **Red side (left) always acts first**, slot by slot, then the Blue side (right). Internal team ids stay `a` (Red) and `b` (Blue).
+- **The board** — an 11×11 field with the **deadlock flag on the centre tile** (nobody steps on it). Both teams start **stacked on their own edge tile** — Red on `(6,1)`, Blue on `(6,11)` — 10 tiles apart, and stay stacked until each unit moves out on its turn (after leaving, one unit per tile and no passing through units/flags).
+- **Turn order** — the **Red side (left) acts first**, then the Blue side (right). Inside each team, **Shieldman-class tanks act first**, then the remaining allies (slot order within each group). Internal team ids stay `a` (Red) and `b` (Blue).
 - **Army Flag** — when its holder falls, an Army Flag drops on that tile with **[2-4] HP** (Average roll 3; each hit removes 1 HP). The flag tile blocks movement, its ±20% damage aura (allies +20%, enemies −20% within 2 tiles) works only while it lives, only one flag can occupy a tile, and any attack — basic, skill or AoE — can destroy it.
 - **Movement** — each unit marches its **Movement tiles** (4-directional steps, Manhattan distance exactly like the tactics board), keeping to its lane and routing around the flag until the enemy is inside its attack range or its active's strike range. Tokens walk tile-by-tile in N/E/S/W steps.
 - **1v1, 2v2 or 3v3** — ally effects are live with teammates in 2v2 and 3v3 (up to two allies): Army Flag auras, Jade Pendant guards, Inspire, escort shields, Cureblade / Helmet ally heals, Earthshaker Rage, formation-scaled Project, Prairie Fire. Crowd effects (Qiankun splash, Cleave, Spiked Mace kill-novas, Sunfire scorch) hit real packs with focus-fire targeting.
