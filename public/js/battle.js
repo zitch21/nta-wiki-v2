@@ -9,9 +9,9 @@
    1v1 simplifications (stated in the UI): multi-target/AoE collapses to the
    single target and ally effects sit idle. */
 
-import { db, state, esc, findTroop, findExclusive, allCommon } from './core.js?v=3.1.10';
-import { potState, seasonTotals } from './potential.js?v=3.1.10';
-import { effectCategory } from './advisor.js?v=3.1.10';
+import { db, state, esc, findTroop, findExclusive, allCommon } from './core.js?v=3.1.11';
+import { potState, seasonTotals } from './potential.js?v=3.1.11';
+import { effectCategory } from './advisor.js?v=3.1.11';
 
 /* ---------- helpers ---------- */
 const rng = Math.random;
@@ -327,7 +327,9 @@ export function simulateTeamBattle(setupsA, setupsB, rollMode = 'avg') {
     const amt = R(amount * (f.sim['Pure Gold Shield'] ? (f.pureGoldAmp || 1.35) : 1));
     f.shield += amt;
     if (exp) { f.shieldExp = round + exp; f.timedShield += amt; f.shieldExpRounds = exp; }
-    if (f.exclusive && f.exclusive.fxName === 'Shield') f.rageFrozen = f.shield > 0;
+    /* Rage freeze belongs to the Shield SKILL cast only ("while self has this Shield") —
+       never to other shield sources (Jade Pendant, Pure Gold, Darksteel, Golden Axe…).
+       castSkill sets f.rageFrozen = true at cast time; depletion/expiry clears it. */
     return amt;
   }
   function heal(f, amount, why, silent) {
@@ -511,8 +513,10 @@ export function simulateTeamBattle(setupsA, setupsB, rollMode = 'avg') {
     f.longyuanRound = round;
     if (roll(0.30)) { f.longyuanStacks++; recalcAtk(f); }
   }
-  /* credit damage-over-time to whoever applied it — shields absorb it, HP loss capped at remaining HP */
-  function creditDot(unit, type, amount, victim) {
+  /* credit damage-over-time to whoever applied it — shields absorb it, HP loss capped at remaining HP.
+     deferAfterHpLoss: roundStart ticks log the tick line first, then trigger the half-HP
+     comebacks, so the event stream shows the HP crossing before the save (1.6). */
+  function creditDot(unit, type, amount, victim, deferAfterHpLoss = false) {
     const src = every().find((u) => u.unit === unit);
     if (!(victim.hp > 0) || !(amount > 0)) return 0;
     let left = R(amount), absorbed = 0;
@@ -526,6 +530,9 @@ export function simulateTeamBattle(setupsA, setupsB, rollMode = 'avg') {
     const dealt = Math.min(left, Math.max(0, victim.hp));
     victim.hp -= left;
     if (src) { src.dmgDealt += dealt; src.dmgBy[type] += dealt; src.absorbed += absorbed; }
+    /* 1.6: half-HP comebacks (Battle Axe / Copper Shield) trigger at EVERY HP-loss site —
+       DoT ticks included, at the moment of the loss, not after the rest of roundStart */
+    if (dealt > 0 && !deferAfterHpLoss) afterHpLoss(victim);
     return dealt;
   }
   /* Blinding Pendant: any true damage dealt to the wearer may stun its source */
@@ -700,6 +707,7 @@ export function simulateTeamBattle(setupsA, setupsB, rollMode = 'avg') {
     /* split the (capped) hit between the ATK and true components */
     const atkPost = Math.min(rawAtk, total);
     const truePost = total - atkPost;
+    const capped = total; /* pre-shield capped hit — the atk/true split ratio stays fixed by it (3.0.32: split AFTER shields, proportionally) */
     let absorbed = 0;
     if (o.shield > 0) {
       absorbed = Math.min(o.shield, total);
@@ -715,7 +723,9 @@ export function simulateTeamBattle(setupsA, setupsB, rollMode = 'avg') {
     o.hp = Math.min(o.hp, o.hpMax);
     let atkDealt = 0, trueDealt = 0;
     if (total > 0) {
-      atkDealt = Math.round(dealt * (atkPost / total));
+      /* split the actual HP loss by the PRE-shield capped components — a shield absorb must
+         never push the true share negative or inflate the ATK share past the damage dealt */
+      atkDealt = capped > 0 ? Math.round(dealt * (atkPost / capped)) : 0;
       trueDealt = dealt - atkDealt;
       f.dmgDealt += dealt;
       f.dmgBy[crit ? 'crit' : 'basic'] += atkDealt;
@@ -802,7 +812,7 @@ export function simulateTeamBattle(setupsA, setupsB, rollMode = 'avg') {
       procDamage(o, f, refl, 'thorns', true);
       log(o, 'proc', `${o.name}'s thorns reflect ${refl} true damage.`, { fx: { type: 'dot', on: f.unit, amt: refl, label: 'THORNS' } });
     }
-    if (f.hp <= 0) { checkDeaths(); return true; } /* 1.3: thorns killed the attacker */
+    if (f.hp <= 0) { checkDeaths(); return false; } /* 1.3: thorns killed the attacker — report a non-landed hit so NO skill rider (poison/burn/bleed/procs) is applied by a dead unit */
 
     /* Improved Crossbow exclusive: knock the target back a tile at max range */
     if (!isSkill && f.exclusive && f.exclusive.fxName === 'Anchor' && dd === f.reach && o.stance <= 0 && o.hp > 0) {
@@ -1052,7 +1062,9 @@ export function simulateTeamBattle(setupsA, setupsB, rollMode = 'avg') {
         lockTo(f, t);
         const before = t.hp;
         attackOnce(f, t, 1.25, { isSkill: true, label: 'Guardian Sword' });
-        const dealt = Math.max(0, before - t.hp);
+        /* actual HP lost — raw t.hp goes negative on a lethal hit, so clamp before the delta
+           (overkill must never inflate the 80%-of-DMG shield) */
+        const dealt = Math.max(0, before - Math.max(0, t.hp));
         if (dealt > 0) {
           grantShield(f, dealt * 0.80, 3);
           log(f, 'skill', `${f.name}'s Guardian Sword grants a shield worth 80% of the damage dealt.`, { fx: { type: 'shield', on: f.unit, amt: R(f.shield) } });
@@ -1089,7 +1101,7 @@ export function simulateTeamBattle(setupsA, setupsB, rollMode = 'avg') {
         const lost = t.hpMax - t.hp;
         const landed = attackOnce(f, t, 1.25, { isSkill: true, label: `Leap Slash (+${R(lost * 0.10)} from 10% of lost HP)` });
         if (landed && t.hp > 0) { procDamage(f, t, R(lost * 0.10), 'proc', false); checkDeaths(); }
-        if (f.exclusive && f.exclusive.fxName === 'Leap Slash' && t.hp <= 0 && roll(0.85)) {
+        if (f.hp > 0 && f.exclusive && f.exclusive.fxName === 'Leap Slash' && t.hp <= 0 && roll(0.85)) {
           const nxt = enemiesOf(f).filter((u) => u !== t && u.hp > 0).sort((a, b) => dist(a.pos, f.pos) - dist(b.pos, f.pos))[0];
           if (nxt) { const land2 = landNear(f, nxt, 1); if (dist(land2, nxt.pos) <= 1) { f.pos = land2; attackOnce(f, nxt, 1.25, { isSkill: true, label: 'Leap Slash · 85% chain slash' }); } }
         }
@@ -1272,15 +1284,19 @@ export function simulateTeamBattle(setupsA, setupsB, rollMode = 'avg') {
   function roundStart(f) {
     if (f.hp <= 0) return;
     if (f.poison > 0) {
-      const d = f.poison; const pd = creditDot(f.poisonSrc, 'poison', d, f);
+      const d = f.poison; const pd = creditDot(f.poisonSrc, 'poison', d, f, true);
       f.poison = f.poison <= 1 ? 0 : Math.ceil(f.poison / 2);
       if (pd > 0) blindingCheck(f, every().find((u) => u.unit === f.poisonSrc));
       log(f, 'dot', `${f.name} takes ${d} poison damage (${f.poison} layers left after halving).`, { fx: { type: 'dot', on: f.unit, amt: d, label: 'POISON' } });
+      if (pd > 0) afterHpLoss(f); /* 1.6 at the HP-loss moment — logged after the tick so the crossing is visible */
     }
+    /* 1.1: a lethal DoT ends roundStart at once — no later DoT block (burn/bleed/heart) may
+       tick, log, advance intensity, run Prairie Fire or heal a Two-handed Sword off a corpse */
+    if (f.hp <= 0) { checkDeaths(); return; }
     if (f.burnDmg > 0 && f.burn > 0) {
       /* Fire Arrow (D5): tick with the CURRENT intensity, then upgrade/degrade for the next tick: x1 -> x2 -> x3 -> x2 */
       const dmg = f.burnDmg * (f.burnIntensity || 1);
-      const bd = creditDot(f.burnSrc, 'burn', dmg, f);
+      const bd = creditDot(f.burnSrc, 'burn', dmg, f, true);
       if (bd > 0) blindingCheck(f, every().find((u) => u.unit === f.burnSrc));
       if (f.burnIntensity) {
         f.burnIntensity = f.burnPeak ? Math.max(1, f.burnIntensity - 1) : Math.min(3, f.burnIntensity + 1);
@@ -1288,33 +1304,39 @@ export function simulateTeamBattle(setupsA, setupsB, rollMode = 'avg') {
       }
       f.burn--;
       log(f, 'dot', `${f.name} burns for ${R(dmg)} true damage${f.burnIntensity ? ` (Intensity ×${f.burnIntensity})` : ''} — ${f.burn} round(s) left.`, { fx: { type: 'dot', on: f.unit, amt: R(dmg), label: 'BURN' } });
+      if (bd > 0) afterHpLoss(f); /* 1.6 at the HP-loss moment — logged after the tick so the crossing is visible */
       const pf = every().find((u) => u.unit === f.burnSrc);
       if (pf && pf.hp > 0 && pf.exclusive && pf.exclusive.fxName === 'Prairie Fire') {
         for (const al of alliesOf(pf).filter((u) => dist(u.pos, pf.pos) <= 2)) {
           for (const pu of enemiesOf(al).filter((x) => x !== f && x.hp > 0 && x.burn > 0 && x.burnSrc === al.unit).slice(0, 2)) {
             const pd = pu.burnDmg * (pu.burnIntensity || 1);
-            const pdm = creditDot(al.unit, 'burn', pd, pu);
+            const pdm = creditDot(al.unit, 'burn', pd, pu, true);
             log(al, 'dot', `${al.name}'s fire is roused by Prairie Fire — ${pu.name} burns for ${R(pd)} true damage.`, { fx: { type: 'dot', on: pu.unit, amt: R(pd), label: 'PRAIRIE FIRE' } });
-            if (pdm > 0) blindingCheck(pu, al);
+            if (pdm > 0) { blindingCheck(pu, al); afterHpLoss(pu); }
           }
         }
       }
     }
+    if (f.hp <= 0) { checkDeaths(); return; }
     if (f.bleedDmg > 0 && f.bleed > 0) {
-      const bld = creditDot(f.bleedSrc, 'bleed', f.bleedDmg, f);
+      const bld = creditDot(f.bleedSrc, 'bleed', f.bleedDmg, f, true);
       if (bld > 0) blindingCheck(f, every().find((u) => u.unit === f.bleedSrc));
       f.bleed--;
       log(f, 'dot', `${f.name} bleeds for ${R(f.bleedDmg)} true damage — ${f.bleed} round(s) left.`, { fx: { type: 'dot', on: f.unit, amt: R(f.bleedDmg), label: 'BLEED' } });
+      if (bld > 0) afterHpLoss(f); /* 1.6 at the HP-loss moment — logged after the tick so the crossing is visible */
       const healer = every().find((u) => u.unit === f.bleedSrc && u.hp > 0 && u.exclusive && u.exclusive.fxName === 'Whirlwind' && dist(u.pos, f.pos) <= 2);
-      if (healer) heal(healer, f.bleedDmg * 0.40, 'Two-handed Sword drinks 40% of the bleed');
+      if (healer && bld > 0) heal(healer, f.bleedDmg * 0.40, 'Two-handed Sword drinks 40% of the bleed'); /* only a real (dealt) tick feeds the heal */
     }
+    if (f.hp <= 0) { checkDeaths(); return; }
     if (f.heart > 0 && f.heartDmg > 0) {
-      const hd = creditDot(f.heartSrc, 'burn', f.heartDmg, f);
+      const hd = creditDot(f.heartSrc, 'burn', f.heartDmg, f, true);
       f.heart--;
       log(f, 'dot', `${f.name} takes ${f.heartDmg} Burning Heart damage${f.heart ? ` — ${f.heart} round(s) left` : ''}.`, { fx: { type: 'dot', on: f.unit, amt: f.heartDmg, label: 'BURNING HEART' } });
+      if (hd > 0) afterHpLoss(f); /* 1.6 at the HP-loss moment — logged after the tick so the crossing is visible */
       if (hd > 0) {
         const hsrc = every().find((u) => u.unit === f.heartSrc);
-        if (hsrc) {
+        /* a dead Burning Heart source must not keep splashing (or be credited damage) */
+        if (hsrc && hsrc.hp > 0) {
           blindingCheck(f, hsrc);
           const splDmg = R(hsrc.atkCur * 0.60);
           const adj = enemiesOf(hsrc).filter((u) => u !== f && u.hp > 0 && dist(u.pos, f.pos) <= 1).slice(0, 4);

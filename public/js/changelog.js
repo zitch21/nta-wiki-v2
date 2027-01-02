@@ -3,6 +3,16 @@
 
 export const RELEASES = [
   {
+    v: '3.1.11', label: 'Arena engine audit fixes (Phase 1 high-severity round)',
+    notes: [
+      'Shield-absorbed hits split dmgBy atk/true by the pre-shield capped total \u2014 no negative true damage or inflated ATK shares',
+      'Dead units stay dead mid-action: a thorns-killed attacker applies no skill riders (poison/Destruction/Leap Slash chain), and a lethal round-start DoT stops the rest of roundStart (no corpse burn/bleed/heart ticks, no Prairie Fire, no Two-handed Sword heal off a corpse)',
+      'Burning Heart no longer splashes from a dead holder; DoT ticks now trigger Battle Axe / Copper Shield half-HP comebacks at the moment HP crosses 50%',
+      'Wood Shield only freezes Rage for its own Shield skill (Jade Pendant/ally shields no longer do); Guardian Sword shields 80% of actual damage dealt, never overkill',
+      'Tests: 100 passing (new E1\u2013E6/E13 regressions in the damage, effects and lifecycle suites, all red-green verified against the pre-fix engine)'
+    ]
+  },
+  {
     v: '3.1.10', label: 'Leap Slash: lowest-HP targeting restored',
     notes: [
       'Corrected 3.1.9: Sword Cavalry\u2019s Leap Slash targets the enemy with the lowest absolute HP within 5 tiles again (both cast and lane pre-check); the lock still moves to that Leap Slash target even if the leap is dodged',

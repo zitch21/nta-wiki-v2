@@ -1,5 +1,7 @@
-/* test/arena-effects.test.mjs — Phase 3B regression tests (items & exclusives).
-   Plan: ARENA-FIX-PLAN.md (Phase 3B). Scans are bounded; assertions are on post-fix behaviour. */
+/* test/arena-effects.test.mjs — Arena regression tests: items & exclusives (Phase 3B) plus
+   Phase 1 engine fixes E5 (Wood Shield Rage freeze), E6 (Guardian Sword overkill) and
+   E13 (dead Burning Heart source splash).
+   Plan: ARENA-FIX-PLAN.md. Scans are bounded; assertions are on post-fix behaviour. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -395,4 +397,94 @@ test('3.x event invariants hold across random 2v2 battles with all changes', () 
     battles++;
   }
   assert.equal(battles, 60);
+});
+
+test('3.31 Wood Shield only freezes Rage for its own Shield skill, not ally shields (Jade Pendant)', () => {
+  let incChecked = 0, frozenChecked = 0;
+  for (let s = 1; s <= 15; s++) {
+    const res = runSeededTeam(s,
+      [makeSetup('heavy-shield-soldier', { effects: ['Jade Pendant', '', '', ''] }), makeSetup('saber-shield-soldier', { exclusive: 'Wood Shield' })],
+      [makeSetup('heavy-shield-soldier'), makeSetup('heavy-shield-soldier')]);
+    const castIdx = res.events.findIndex((e) => e.unit === 'a1' && /raises (shields|a shield)/.test(e.text));
+    assert.ok(castIdx >= 0, `seed ${s}: Wood Shield Saber never cast Shield`);
+    assert.ok(res.events[castIdx].r <= 10, `seed ${s}: first Shield cast at round ${res.events[castIdx].r} (expected <= 10 — the Jade Pendant ally shield must not freeze Rage)`);
+    /* before the cast the Jade Pendant shield (not the Shield skill) is up: basics must build Rage */
+    let inc = 0;
+    for (let i = 1; i < castIdx; i++) {
+      const e = res.events[i], prev = res.events[i - 1];
+      if (!(e.k === 'basic' && e.unit === 'a1')) continue;
+      if (!(e.units.a1.shield > 0)) continue;
+      assert.ok(e.units.a1.rage > prev.units.a1.rage, `seed ${s} r${e.r}: a1 basic while Jade-shielded did not raise Rage (${prev.units.a1.rage} -> ${e.units.a1.rage})`);
+      inc++; incChecked++;
+    }
+    assert.ok(inc >= 1, `seed ${s}: no a1 basic attack while the Jade shield was up before its Shield cast`);
+    /* after the cast the skill's own shield still freezes Rage while it holds */
+    let expired = false;
+    for (let i = castIdx + 1; i < res.events.length; i++) {
+      const e = res.events[i], prev = res.events[i - 1];
+      if (/shield fades after/.test(e.text)) { expired = true; continue; }
+      if (expired) continue;
+      if (!(e.k === 'basic' && e.unit === 'a1')) continue;
+      if (!(e.units.a1.shield > 0)) continue;
+      assert.ok(e.units.a1.rage <= prev.units.a1.rage, `seed ${s} r${e.r}: a1 basic while its own Shield held raised Rage (${prev.units.a1.rage} -> ${e.units.a1.rage})`);
+      frozenChecked++;
+    }
+  }
+  assert.ok(incChecked >= 1, 'no Jade-shielded basic Rage gain observed');
+  assert.ok(frozenChecked >= 1, 'no post-cast frozen-Rage basic observed');
+});
+
+test('3.32 Guardian Sword shields for 80% of damage dealt, never overkill', () => {
+  const lineups = [
+    ['stacks 100 vs Heavy Shield', makeSetup('sword-shield-soldier', { exclusive: 'Sword&Shield', stacks: 100 }), makeSetup('heavy-shield-soldier')],
+    ['Longyuan/Crescent/Crit vs Heavy Shield', makeSetup('sword-shield-soldier', { exclusive: 'Sword&Shield', effects: ['Longyuan Sword', 'Crescent Blade', 'Crit Blade', ''] }), makeSetup('heavy-shield-soldier')]
+  ];
+  for (const [label, setupA, setupB] of lineups) {
+    let checked = 0, kills = 0;
+    for (let s = 1; s <= 15; s++) {
+      const res = runSeeded1v1(s, setupA, setupB);
+      for (let i = 1; i < res.events.length; i++) {
+        const e = res.events[i];
+        if (!/Guardian Sword grants a shield/.test(e.text)) continue;
+        let hit = null;
+        for (let j = i - 1; j >= 0; j--) {
+          const h = res.events[j];
+          if (h.fx && h.fx.type === 'hit' && h.fx.by === e.unit && h.fx.skill === 'Guardian Sword') { hit = h; break; }
+          if (h.r < e.r - 1) break;
+        }
+        assert.ok(hit, `seed ${s} r${e.r}: Guardian Sword shield log without a paired hit [${label}]`);
+        const prev = res.events[i - 1];
+        const delta = e.units[e.unit].shield - prev.units[e.unit].shield;
+        const bound = Math.ceil(hit.fx.dmg * 0.8);
+        assert.ok(delta <= bound, `seed ${s} r${e.r}: Guardian Sword shield +${delta} exceeds 80% of ${hit.fx.dmg} dmg dealt (killed=${hit.fx.killed}, max ${bound}) [${label}]`);
+        checked++;
+        if (hit.fx.killed) kills++;
+      }
+    }
+    assert.ok(checked >= 1, `no Guardian Sword casts found [${label}]`);
+    assert.ok(kills >= 1, `no lethal Guardian Sword cast exercised the overkill path [${label}]`);
+  }
+});
+
+test('3.33 a dead Ring of Burning Heart holder stops splashing', () => {
+  let splashes = 0, deadHolders = 0;
+  for (let s = 1; s <= 40; s++) {
+    const res = runSeededTeam(s,
+      [makeSetup('axe-shield-soldier', { effects: ['Ring of Burning Heart', '', '', ''] }), makeSetup('toxibowman'), makeSetup('toxibowman')],
+      [makeSetup('dagger-axe-soldier'), makeSetup('dagger-axe-soldier'), makeSetup('dagger-axe-soldier')]);
+    let ignited = false, diedAfterIgnite = false;
+    res.events.forEach((e, i) => {
+      if (/Burning Heart ignites/.test(e.text) && e.fx && e.fx.by === 'a0') ignited = true;
+      if (ignited && e.units.a0.hp <= 0) diedAfterIgnite = true;
+      if (/Burning Heart splashes/.test(e.text)) {
+        splashes++;
+        const prev = res.events[i - 1];
+        assert.ok(prev && prev.units[e.unit] && prev.units[e.unit].hp > 0,
+          `seed ${s} r${e.r}: ${e.unit} splashed Burning Heart at ${prev && prev.units[e.unit] ? prev.units[e.unit].hp : '?'} HP (${e.text.slice(0, 80)})`);
+      }
+    });
+    if (diedAfterIgnite) deadHolders++;
+  }
+  assert.ok(deadHolders >= 3, `expected the Burning Heart holder to die after igniting in >= 3 battles, got ${deadHolders}`);
+  assert.ok(splashes >= 1, 'no Burning Heart splash observed across 40 seeds');
 });

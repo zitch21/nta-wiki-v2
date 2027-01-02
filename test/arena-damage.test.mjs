@@ -1,4 +1,6 @@
-/* test/arena-damage.test.mjs — Phase 3A regression tests (damage math & accounting).
+/* test/arena-damage.test.mjs — Phase 3A regression tests (damage math & accounting),
+   plus 3.34/3.35 for the 2027-01-02 audit finding E1 (shield-absorbed hits split
+   dmgBy atk/true by the pre-shield capped total).
    Plan: ARENA-FIX-PLAN.md (Phase 3A). */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -214,6 +216,77 @@ test('3.8 Lethal Umbrella preview is deterministic (+10% branch) while battle ro
   const rolled = new Set(Array.from({ length: 40 }, () => battle.buildFighter({ ...setup }).atkCur));
   assert.equal(rolled.size, 2, `battle roll should produce the +10% and +20% branches, got ${[...rolled]}`);
   assert.deepEqual([...rolled].sort((a, b) => a - b), [lo, hi]);
+});
+
+test('3.34 Shield-absorbed hits split dmgBy atk/true by the pre-shield capped total (E1)', () => {
+  /* pre-fix repro: seed 1 r3 logged `30 dmg + -28 true`, fx {dmg:2, absorbed:28}, teams.a.dmgBy.true = -28 */
+  const res = runSeeded1v1(1, makeSetup('longspearman'),
+    makeSetup('saber-shield-soldier', { exclusive: 'Wood Shield', effects: ['Darksteel Staff', '', '', ''] }));
+  assert.ok(res.teams.a.dmgBy.true >= 0, `teams.a.dmgBy.true must not be negative (got ${res.teams.a.dmgBy.true}; pre-fix was -28)`);
+  assert.equal(res.teams.a.dmg, sumBy(res.teams.a));
+
+  let absorbedChecked = 0, r3Hit = null;
+  res.events.forEach((e, i) => {
+    assert.equal(/\+ -\d+ true/.test(e.text), false, `r${e.r}: negative true component in log: ${e.text}`);
+    if (!(e.fx && e.fx.type === 'hit' && e.fx.absorbed > 0)) return;
+    absorbedChecked++;
+    assert.ok(Number.isInteger(e.fx.dmg) && e.fx.dmg >= 0, `r${e.r}: absorbed hit fx.dmg must be >= 0 (got ${e.fx.dmg})`);
+    const m = /: (-?\d+) dmg(?: \+ (-?\d+) true)? →/.exec(e.text);
+    assert.ok(m, `r${e.r}: unexpected hit text format: ${e.text}`);
+    assert.ok(+m[1] >= 0, `r${e.r}: atk component negative: ${e.text}`);
+    assert.ok(m[2] === undefined || +m[2] >= 0, `r${e.r}: logged true component negative: ${e.text}`);
+    assert.equal(+m[1] + (m[2] !== undefined ? +m[2] : 0), e.fx.dmg, `r${e.r}: logged components must sum to fx.dmg (${e.text})`);
+    if (i > 0) {
+      const prev = res.events[i - 1];
+      const delta = prev.units[e.fx.on].hp - e.units[e.fx.on].hp;
+      assert.equal(e.fx.dmg, delta, `r${e.r}: fx.dmg ${e.fx.dmg} != HP delta ${delta} (${e.text.slice(0, 90)})`);
+    }
+    if (e.r === 3 && e.fx.by === 'a0') r3Hit = e;
+  });
+  assert.ok(absorbedChecked >= 1, 'expected at least one shield-absorbed hit in the repro battle');
+  assert.ok(r3Hit, 'expected the r3 Longspearman hit absorbed by the shield');
+});
+
+test('3.35 Shield-heavy seed scan: dmgBy components >= 0, totals reconcile, no negative-true logs', () => {
+  const matchups = [
+    ['Wood Shield + Darksteel Staff', makeSetup('longspearman'), makeSetup('saber-shield-soldier', { exclusive: 'Wood Shield', effects: ['Darksteel Staff', '', '', ''] })],
+    ['Wood Shield + Pure Gold Shield', makeSetup('longspearman'), makeSetup('saber-shield-soldier', { exclusive: 'Wood Shield', effects: ['Pure Gold Shield', '', '', ''] })],
+    ['Wood Shield + Jade Pendant + Darts', makeSetup('longspearman', { effects: ['Darts', '', '', ''] }), makeSetup('saber-shield-soldier', { exclusive: 'Wood Shield', effects: ['Jade Pendant', 'Pure Gold Shield', '', ''] })],
+    ['Darksteel + Darts attacker', makeSetup('longspearman', { effects: ['Darksteel Staff', 'Darts', '', ''] }), makeSetup('saber-shield-soldier', { exclusive: 'Wood Shield', effects: ['Pure Gold Shield', '', '', ''] })],
+    ['Jade Pendant + Pure Gold Shield', makeSetup('longspearman'), makeSetup('saber-shield-soldier', { exclusive: 'Jade Pendant', effects: ['Pure Gold Shield', 'Darksteel Staff', '', ''] })]
+  ];
+  let absorbedHits = 0, shieldedBattles = 0;
+  for (const [name, A, B] of matchups) {
+    for (let s = 1; s <= 40; s++) {
+      const res = runSeeded1v1(s, A, B);
+      let absorbedHere = false;
+      for (const t of ['a', 'b']) {
+        for (const [k, v] of Object.entries(res.teams[t].dmgBy)) {
+          assert.ok(Number.isFinite(v) && v >= 0, `${name} seed ${s} team ${t}: dmgBy.${k} = ${v} must be >= 0`);
+        }
+        assert.equal(res.teams[t].dmg, sumBy(res.teams[t]), `${name} seed ${s} team ${t}: dmg ${res.teams[t].dmg} !== sum(dmgBy) ${sumBy(res.teams[t])}`);
+      }
+      res.events.forEach((e, i) => {
+        assert.equal(/\+ -\d+ true/.test(e.text), false, `${name} seed ${s} r${e.r}: negative true in log: ${e.text}`);
+        if (!(e.fx && e.fx.type === 'hit' && e.fx.absorbed > 0)) return;
+        absorbedHere = true; absorbedHits++;
+        assert.ok(Number.isInteger(e.fx.dmg) && e.fx.dmg >= 0, `${name} seed ${s} r${e.r}: absorbed hit fx.dmg ${e.fx.dmg} must be >= 0`);
+        const m = /: (-?\d+) dmg(?: \+ (-?\d+) true)? →/.exec(e.text);
+        assert.ok(m, `${name} seed ${s} r${e.r}: unexpected hit text: ${e.text}`);
+        assert.ok(+m[1] >= 0, `${name} seed ${s} r${e.r}: atk component negative: ${e.text}`);
+        assert.ok(m[2] === undefined || +m[2] >= 0, `${name} seed ${s} r${e.r}: logged true component negative: ${e.text}`);
+        assert.equal(+m[1] + (m[2] !== undefined ? +m[2] : 0), e.fx.dmg, `${name} seed ${s} r${e.r}: components must sum to fx.dmg (${e.text})`);
+        if (i > 0) {
+          const prev = res.events[i - 1];
+          const delta = prev.units[e.fx.on].hp - e.units[e.fx.on].hp;
+          assert.equal(e.fx.dmg, delta, `${name} seed ${s} r${e.r}: fx.dmg ${e.fx.dmg} != HP delta ${delta} (${e.text.slice(0, 90)})`);
+        }
+      });
+      if (absorbedHere) shieldedBattles++;
+    }
+  }
+  assert.ok(shieldedBattles >= 40, `expected many shielded battles, got ${shieldedBattles}`);
+  assert.ok(absorbedHits >= 100, `expected many absorbed hits, got ${absorbedHits}`);
 });
 
 test('3A structural: eventProblems holds (incl. dmg === sum dmgBy) across random 1v1 battles', () => {

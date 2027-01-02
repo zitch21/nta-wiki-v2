@@ -2,11 +2,14 @@
    death handling, integral HP, dead-attacker guard, turn-based durations,
    shield expiry, Battle Axe / Copper Shield timing, Draw, destruction/flag,
    IDLE_1V1 cleanup, and D1 (Rage on a dodged basic attack).
+   1.11–1.13: 2027-01-02 audit fixes E2/E3/E4 (thorns-killed attacker applies no skill
+   riders; roundStart stops after a lethal DoT; creditDot triggers afterHpLoss at the
+   HP-loss moment, logged after the tick line so the crossing stays visible).
    Plan: ARENA-FIX-PLAN.md (Phase 1). */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  battle, makeSetup, runSeeded1v1, TROOPS, EXCLUSIVES,
+  battle, makeSetup, runSeeded1v1, runSeededTeam, TROOPS, EXCLUSIVES,
   eventProblems, eventsMatching, mulberry32, randomSetup
 } from './helpers/probe.mjs';
 
@@ -235,4 +238,123 @@ test('D1 a basic attack still builds Rage when dodged', () => {
     });
   }
   assert.ok(seen >= 1, 'no dodged basic attack found in 60 seeds');
+});
+
+test('1.11 a thorns-killed attacker applies no skill riders (poison, Destruction)', () => {
+  /* audit E2: attackOnce used to return true when thorns killed the attacker, so castSkill
+     kept applying riders from a 0-HP unit. Pre-fix: 8 of these 40 seeds logged poison +
+     "Destruction adds N true damage" from the dead Toxibowman (seeds 3,4,5,7,10,20,27,34). */
+  const dest = EXCLUSIVES.find((x) => x.fxName === 'Destruction');
+  assert.ok(dest, 'Destruction exclusive missing from data');
+  let lethal = 0, deadRiderEvents = 0;
+  for (let s = 1; s <= 40; s++) {
+    const res = runSeeded1v1(s,
+      makeSetup('toxibowman', { exclusive: dest.name }),
+      makeSetup('heavy-shield-soldier', { effects: ['DMG Reflection Armor', '', '', ''] }));
+    const i = res.events.findIndex((e) => e.fx && e.fx.type === 'dot' && e.fx.label === 'THORNS' && e.fx.on === 'a0' && e.units.a0.hp === 0);
+    if (i < 0) continue;
+    lethal++;
+    /* after the attacker dies it may only ever be the unit of a note log (e.g. its Army Flag
+       dropping); any basic/crit/skill/proc/dot/status/buff/heal from it is a dead actor */
+    const bad = res.events.slice(i + 1).filter((e) => e.unit === 'a0' && e.k !== 'note');
+    deadRiderEvents += bad.length;
+    assert.deepEqual(bad.map((e) => e.k), [], `seed ${s}: thorns killed a0 at #${i} r${res.events[i].r} but the dead unit still acted: ${bad.map((e) => e.text.slice(0, 60)).join(' | ')}`);
+  }
+  assert.ok(lethal >= 2, `expected at least 2 lethal-thorns battles in 40 seeds, got ${lethal}`);
+  assert.equal(deadRiderEvents, 0, 'no dead-attacker rider events expected');
+});
+
+test('1.12 roundStart stops after a lethal DoT — no corpse ticks, no corpse-fed Two-handed Sword heal', () => {
+  /* audit E3: poison could kill a unit and the burn/bleed/heart blocks still ticked on the
+     corpse; the Two-handed Sword heal drank 40% of a bleed tick that dealt 0.
+     Pre-fix: lineup a had 5 corpse-dot battles in seeds 1..30; lineup b had 4 in seeds 1..70. */
+  const lineups = [
+    ['toxi/fire vs hunters', 30, (s) => runSeededTeam(s,
+      [makeSetup('toxibowman'), makeSetup('toxibowman'), makeSetup('fire-bowman')],
+      [makeSetup('hunter'), makeSetup('hunter'), makeSetup('hunter')])],
+    ['Two-handed Sword vs tanks', 70, (s) => runSeededTeam(s,
+      [makeSetup('long-swordsman', { exclusive: 'Two-handed Sword' }), makeSetup('toxibowman'), makeSetup('toxibowman')],
+      [makeSetup('heavy-shield-soldier'), makeSetup('heavy-shield-soldier'), makeSetup('heavy-shield-soldier')])]
+  ];
+  let lethalPoison = 0, healsChecked = 0;
+  for (const [name, seeds, run] of lineups) {
+    for (let s = 1; s <= seeds; s++) {
+      const res = run(s);
+      /* no DoT event may target a unit that was already at 0 HP in the previous snapshot */
+      for (let i = 1; i < res.events.length; i++) {
+        const e = res.events[i], p = res.events[i - 1];
+        if (e.k !== 'dot' || !e.fx || e.fx.type !== 'dot') continue;
+        const on = Array.isArray(e.fx.on) ? e.fx.on : [e.fx.on];
+        for (const k of on) {
+          assert.equal(p.units[k] && p.units[k].hp === 0, false,
+            `${name} seed ${s} r${e.r}: DoT ticked on dead ${k}: ${e.text.slice(0, 80)}`);
+        }
+      }
+      /* every Two-handed Sword heal must be backed by a real (dealt) bleed tick on a living victim */
+      for (let i = 0; i < res.events.length; i++) {
+        const e = res.events[i];
+        if (!/Two-handed Sword drinks/.test(e.text || '')) continue;
+        healsChecked++;
+        let backed = false;
+        for (let j = i - 1; j >= Math.max(0, i - 3); j--) {
+          const d = res.events[j];
+          if (d.k !== 'dot' || !d.fx || d.fx.label !== 'BLEED' || d.r !== e.r) continue;
+          const vic = Array.isArray(d.fx.on) ? d.fx.on[0] : d.fx.on;
+          if (j > 0 && res.events[j - 1].units[vic] && res.events[j - 1].units[vic].hp > 0) backed = true;
+        }
+        assert.ok(backed, `${name} seed ${s} r${e.r}: Two-handed Sword heal not backed by a real bleed tick: ${e.text.slice(0, 80)}`);
+      }
+      /* non-vacuous: the scans still contain lethal poison ticks (9/30 and 5/70 when calibrated) */
+      const lp = res.events.some((e, i) => i > 0 && e.fx && e.fx.label === 'POISON'
+        && res.events[i - 1].units[e.fx.on] && res.events[i - 1].units[e.fx.on].hp > 0
+        && e.units[e.fx.on] && e.units[e.fx.on].hp === 0);
+      if (lp) lethalPoison++;
+    }
+  }
+  assert.ok(lethalPoison >= 5, `expected at least 5 lethal-poison battles across the scans, got ${lethalPoison}`);
+  assert.ok(healsChecked >= 100, `expected at least 100 Two-handed Sword heals across the scans, got ${healsChecked}`);
+});
+
+test('1.13 Copper Shield / Battle Axe flare at the DoT HP-loss moment, logged after the tick', () => {
+  /* audit E4: creditDot never called afterHpLoss, so a DoT tick crossing 50% did not flare
+     Copper Shield until after ALL later DoTs (pre-fix: bleed damage landed between the
+     crossing poison tick and the flare — 3 violations in lineup a, 40 in lineup b). */
+  const FLARE = /Copper Shield (save|flares)|surges — Battle Axe/;
+  const scans = [
+    ['poison crossing', ['b0'], 40,
+      () => [makeSetup('toxibowman'), makeSetup('toxibowman'), makeSetup('long-swordsman')],
+      () => [makeSetup('heavy-shield-soldier', { effects: ['Copper Shield', '', '', ''] }), makeSetup('heavy-shield-soldier'), makeSetup('heavy-shield-soldier')]],
+    ['Prairie Fire crossing', ['a0', 'a1'], 40,
+      () => [makeSetup('heavy-shield-soldier', { effects: ['Copper Shield', 'Battle Axe', '', ''] }), makeSetup('heavy-shield-soldier', { effects: ['Copper Shield', 'Battle Axe', '', ''] }), makeSetup('heavy-shield-soldier')],
+      () => [makeSetup('fire-bowman', { exclusive: 'Bow of Fire' }), makeSetup('fire-bowman'), makeSetup('heavy-shield-soldier')]]
+  ];
+  for (const [name, watched, seeds, A, B] of scans) {
+    let dotCross = 0, attackCross = 0, flares = 0;
+    for (let s = 1; s <= seeds; s++) {
+      const res = runSeededTeam(s, A(), B());
+      flares += res.events.filter((e) => watched.includes(e.unit) && FLARE.test(e.text || '')).length;
+      for (const u of watched) {
+        const flareIdx = res.events.findIndex((e) => e.unit === u && FLARE.test(e.text || ''));
+        for (let i = 1; i < res.events.length; i++) {
+          if (flareIdx >= 0 && i >= flareIdx) break; /* one-time saves: only the first crossing matters */
+          const e = res.events[i], p = res.events[i - 1];
+          const cu = e.units[u], pu = p.units[u];
+          if (!cu || !pu || pu.hp <= pu.hpMax * 0.5 || cu.hp > cu.hpMax * 0.5 || cu.hp === 0) continue;
+          if (FLARE.test(e.text || '')) continue;
+          if (e.k === 'dot') dotCross++; else attackCross++;
+          /* nothing may reduce the unit's HP between the crossing and its flare sequence */
+          let firstDrop = -1;
+          for (let j = i + 1; j < res.events.length; j++) {
+            if (res.events[j].unit === u && FLARE.test(res.events[j].text || '')) break;
+            const ju = res.events[j].units[u], jp = res.events[j - 1].units[u];
+            if (ju && jp && ju.hp < jp.hp) { firstDrop = j; break; }
+          }
+          assert.equal(firstDrop, -1, `${name} seed ${s} r${e.r}: ${u} crossed 50% at #${i} (${e.k}) but took more damage at #${firstDrop} before the Copper Shield/Battle Axe flare`);
+        }
+      }
+    }
+    assert.ok(dotCross >= 3, `${name}: expected at least 3 DoT crossings, got ${dotCross}`);
+    assert.ok(attackCross >= 3, `${name}: expected at least 3 attack crossings, got ${attackCross}`);
+    assert.ok(flares >= 3, `${name}: expected at least 3 flare events, got ${flares}`);
+  }
 });
