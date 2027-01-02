@@ -3,6 +3,17 @@
 
 export const RELEASES = [
   {
+    v: '3.0.31', label: 'Arena movement & targeting fixes',
+    notes: [
+      'Fixed Collide (Heavy Cavalry): it now charges exactly 2 tiles in a straight cardinal line toward the target and hits only enemies in that lane \u2014 before it slid 3\u20135 tiles diagonally, skipped tiles and could strike from up to 5 tiles away; Sledge Hammer\u2019s stun now requires the exclusive itself',
+      'Fixed Anchor knockback (Improved Crossbow): pushes the target exactly 1 tile and simply stops if the tile behind is blocked \u2014 it no longer jumps over other units or the flag',
+      'Fixed Equestrian Archery: chases at most 4 tiles, stops when boxed in, and no longer logs a \u201cdrifts back\u201d when already at the board edge',
+      'Fixed Hourglass: the second action only attacks an enemy inside the unit\u2019s reach (no more out-of-range basic attacks after a knockback or charge)',
+      'Fixed Charge, Leap Slash and Unbridled Dance: if there is no legal landing tile next to the target the skill fizzles without spending Rage and the unit falls back to a basic attack; Leap Slash\u2019s kill-chain slash only hits within reach',
+      'Fixed the \u201cswinging around the deadlock flag\u201d note: it now only appears on marches that actually detour around the centre tile'
+    ]
+  },
+  {
     v: '3.0.30', label: 'Arena lifecycle & timing fixes',
     notes: [
       'Fixed: units killed by poison, burn or bleed at round start could be healed back to life by Wine Gourd, Helmet of Calmness or Copper Shield \u2014 dead units now stay dead and can no longer trigger Sunfire or other effects',

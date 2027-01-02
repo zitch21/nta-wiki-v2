@@ -9,9 +9,9 @@
    1v1 simplifications (stated in the UI): multi-target/AoE collapses to the
    single target and ally effects sit idle. */
 
-import { db, state, esc, findTroop, findExclusive, allCommon } from './core.js?v=3.0.30';
-import { potState, seasonTotals } from './potential.js?v=3.0.30';
-import { effectCategory } from './advisor.js?v=3.0.30';
+import { db, state, esc, findTroop, findExclusive, allCommon } from './core.js?v=3.0.31';
+import { potState, seasonTotals } from './potential.js?v=3.0.31';
+import { effectCategory } from './advisor.js?v=3.0.31';
 
 /* ---------- helpers ---------- */
 const rng = Math.random;
@@ -337,8 +337,9 @@ export function simulateTeamBattle(setupsA, setupsB) {
       path.push({ r: best.r, c: best.c });
     }
     if (!moved) return null;
-    const crossedFlagCol = (startC < FLAG.c && f.pos.c >= FLAG.c) || (startC > FLAG.c && f.pos.c <= FLAG.c);
-    const detoured = f.pos.r !== startR || crossedFlagCol;
+    const manhattan = Math.abs(f.pos.r - startR) + Math.abs(f.pos.c - startC);
+    const nearFlag = path.some((p) => Math.abs(p.r - FLAG.r) + Math.abs(p.c - FLAG.c) === 1);
+    const detoured = path.length > manhattan || nearFlag;
     return { text: ` — ${moved} tile${moved === 1 ? '' : 's'}${detoured ? ', swinging around the deadlock flag' : ''}`, path };
   }
   function dropFlag(o) {
@@ -560,9 +561,11 @@ export function simulateTeamBattle(setupsA, setupsB) {
     /* Improved Crossbow exclusive: knock the target back a tile at max range */
     if (!isSkill && f.exclusive && f.exclusive.fxName === 'Anchor' && dd === f.reach && o.stance <= 0 && o.hp > 0) {
       const away = f.side === 'a' ? 1 : -1;
-      let nc = o.pos.c + away;
-      while (nc >= 1 && nc <= 11 && (onFlag({ r: o.pos.r, c: nc }) || occupied({ r: o.pos.r, c: nc }, o))) nc += away;
-      if (nc >= 1 && nc <= 11) { o.pos.c = nc; log(f, 'move', `${f.name}'s Anchor knocks ${o.name} back a tile.`, { fx: { type: 'text', on: o.unit, label: 'KNOCKED BACK' } }); }
+      const np = { r: o.pos.r, c: o.pos.c + away };
+      if (onBoard(np) && !onFlag(np) && !occupied(np, o)) {
+        o.pos.c = np.c;
+        log(f, 'move', `${f.name}'s Anchor knocks ${o.name} back a tile.`, { fx: { type: 'text', on: o.unit, label: 'KNOCKED BACK' } });
+      }
     }
 
     /* Spiked Mace: kill nova */
@@ -582,11 +585,31 @@ export function simulateTeamBattle(setupsA, setupsB) {
   /* ---------- actives (Lv.6 vals, real strike ranges, team targeting) ---------- */
   let activeSkill = null; /* name of the skill currently being cast (set by castSkill) */
   let skillShoutPending = false; /* the skill-name callout fires once per cast */
+  /* true when the skill's dash/charge has no legal landing -> fizzle without spending rage.
+     Target picks MUST mirror the switch cases below — keep in sync. */
+  function skillLaneBlocked(f) {
+    const sk = f.active; if (!sk) return false;
+    const in5 = () => enemiesOf(f).filter((u) => dist(u.pos, f.pos) <= 5);
+    switch (sk.name) {
+      case 'Charge': { const c = in5(); if (!c.length) return true;
+        const t = c.sort((x, y) => dist(y.pos, f.pos) - dist(x.pos, f.pos))[0];
+        return dist(landNear(f, t, 1), t.pos) > 1; }
+      case 'Leap Slash': { const c = in5(); if (!c.length) return true;
+        const t = c.sort((x, y) => x.hp / x.hpMax - y.hp / y.hpMax)[0];
+        return dist(landNear(f, t, 1), t.pos) > 1; }
+      case 'Unbridled Dance': { const t = focus(f); if (!t) return true;
+        const d = Math.min(2, Math.max(1, dist(f.pos, t.pos) - 1));
+        return dist(landNear(f, t, d), t.pos) > 2; }
+      case 'Collide': { const t = focus(f); return !t || dist(t.pos, f.pos) > 2; }
+      default: return false;
+    }
+  }
   function castSkill(f) {
     const sk = f.active;
     const v = sk.vals ? sk.vals.map((x) => x[1]) : [];
     const P = (i) => pctMid(v[i]);
     const name = sk.name;
+    if (skillLaneBlocked(f)) return 'fizzle';
     activeSkill = name;
     skillShoutPending = true;
     f.rage = 0;
@@ -644,7 +667,6 @@ export function simulateTeamBattle(setupsA, setupsB) {
       }
       case 'Unbridled Dance': {
         const t = focus(f); if (!t) break;
-        if (dist(t.pos, f.pos) > 6) { attackOnce(f, t, 1.0, { isSkill: false }); break; }
         f.pos = landNear(f, t, Math.min(2, Math.max(1, dist(f.pos, t.pos) - 1)));
         const hits = enemiesOf(f).filter((u) => dist(u.pos, f.pos) <= 2).slice(0, 8);
         for (const u of hits) {
@@ -793,7 +815,7 @@ export function simulateTeamBattle(setupsA, setupsB) {
         if (landed && t.hp > 0) { t.hp -= R(lost * 0.10); f.dmgDealt += R(lost * 0.10); f.dmgBy.proc += R(lost * 0.10); afterHpLoss(t); checkDeaths(); }
         if (f.exclusive && f.exclusive.fxName === 'Leap Slash' && t.hp <= 0 && roll(0.85)) {
           const nxt = enemiesOf(f).filter((u) => u !== t && u.hp > 0).sort((a, b) => dist(a.pos, f.pos) - dist(b.pos, f.pos))[0];
-          if (nxt) { f.pos = landNear(f, nxt, 1); attackOnce(f, nxt, 1.25, { isSkill: true, label: 'Leap Slash · 85% chain slash' }); }
+          if (nxt) { const land2 = landNear(f, nxt, 1); if (dist(land2, nxt.pos) <= 1) { f.pos = land2; attackOnce(f, nxt, 1.25, { isSkill: true, label: 'Leap Slash · 85% chain slash' }); } }
         }
         break;
       }
@@ -820,37 +842,44 @@ export function simulateTeamBattle(setupsA, setupsB) {
       }
       case 'Collide': {
         const t = focus(f); if (!t) break;
-        if (dist(t.pos, f.pos) > 2) { attackOnce(f, t, 1.0, { isSkill: true, label: 'Collide' }); break; }
-        const dr = Math.sign(t.pos.r - f.pos.r), dc = Math.sign(t.pos.c - f.pos.c) || (f.side === 'a' ? 1 : -1);
+        /* one cardinal axis toward the target: same column -> vertical, same row -> horizontal, diagonal -> larger |delta| (tie: horizontal) */
+        const dR = t.pos.r - f.pos.r, dC = t.pos.c - f.pos.c;
+        const dir = (dR === 0 && dC === 0) ? { r: 0, c: f.side === 'a' ? 1 : -1 }
+          : (Math.abs(dC) >= Math.abs(dR) ? { r: 0, c: Math.sign(dC) } : { r: Math.sign(dR), c: 0 });
+        const origin = { ...f.pos };
         const hits = [];
         for (let i = 1; i <= 2; i++) {
-          const p = { r: f.pos.r + dr * i, c: f.pos.c + dc * i };
-          const u = enemiesOf(f).find((x) => x.pos.r === p.r && x.pos.c === p.c);
+          const p = { r: origin.r + dir.r * i, c: origin.c + dir.c * i };
+          const u = enemiesOf(f).find((x) => x.hp > 0 && x.pos.r === p.r && x.pos.c === p.c);
           if (u) hits.push(u);
-          if (legalTile(p, f)) f.pos = p;
+          if (!legalTile(p, f)) break; /* off-board / flag / any living unit's tile stops the charge */
+          f.pos = p;
         }
-        for (const u of (hits.length ? hits : [t])) {
+        for (const u of hits) {
           const landed = attackOnce(f, u, 1.0, { isSkill: true, label: 'Collide (breaks shields and stances)' });
           if (!landed) continue; /* a dodged Collide neither shatters, breaks nor stuns */
           if (u.shield > 0) { u.shield = 0; u.timedShield = 0; u.shieldExp = 0; u.rageFrozen = false; log(f, 'skill', `${f.name}'s Collide shatters ${u.name}'s shield.`); }
           if (u.stance > 0) { u.stance = 0; u.stanceDr = 0; log(f, 'skill', `${f.name}'s Collide breaks ${u.name}'s Shield Stance.`); }
-          if (f.exclusive && u.hp > 0) { u.stun = Math.max(u.stun, 1); log(f, 'skill', `${u.name} is stunned by the collision.`, { fx: { type: 'status', on: u.unit, label: 'STUN' } }); }
+          if (f.exclusive && f.exclusive.fxName === 'Collider' && u.hp > 0) { u.stun = Math.max(u.stun, 1); log(f, 'skill', `${u.name} is stunned by the collision.`, { fx: { type: 'status', on: u.unit, label: 'STUN' } }); }
         }
+        if (!hits.length) log(f, 'note', `${f.name}'s Collide plows into open ground — no one in the lane.`);
         break;
       }
       case 'Equestrian Archery': {
         let fired = 0;
+        let budget = Math.min(4, f.move);
         for (let i = 0; i < 4; i++) {
-          if (nearestEnemy(f) && dist(nearestEnemy(f).pos, f.pos) > f.reach && f.move > 0) {
+          const t0 = nearestEnemy(f);
+          if (t0 && dist(t0.pos, f.pos) > f.reach && budget > 0) {
             const mv = march(f, 1, f.reach);
-            if (mv) log(f, 'move', `${f.name} rides forward${mv.text}.`, { path: mv.path });
+            if (mv) { budget--; log(f, 'move', `${f.name} rides forward${mv.text}.`, { path: mv.path }); } else budget = 0;
           }
           const t = nearestEnemy(f);
           if (!t || dist(t.pos, f.pos) > f.reach) break;
           attackOnce(f, t, i === 0 ? 1.0 : 0.80, { isSkill: true, label: `Equestrian Archery · shot ${i + 1}` });
           fired++;
           const away = f.side === 'a' ? -1 : 1;
-          const cand = { r: f.pos.r, c: clamp(f.pos.c + away, 1, 11) };
+          const cand = { r: f.pos.r, c: f.pos.c + away };
           if (legalTile(cand, f) && nearestEnemy(f) && dist(cand, nearestEnemy(f).pos) <= f.reach) {
             f.pos = cand;
             log(f, 'move', `${f.name} drifts back a tile while nocking the next arrow.`);
@@ -899,8 +928,13 @@ export function simulateTeamBattle(setupsA, setupsB) {
     const near3 = nearestEnemy(f);
     if (near3 && dist(near3.pos, f.pos) > f.reach && !canSkill) return;
 
-    if (canSkill) castSkill(f);
-    else {
+    if (canSkill) {
+      if (castSkill(f) === 'fizzle') {
+        log(f, 'note', `${f.name}'s ${f.active.name} finds no lane — the charge is blocked.`);
+        const ft = focus(f);
+        if (ft && dist(ft.pos, f.pos) <= f.reach) { attackOnce(f, ft, 1.0, { isSkill: false }); if (f.drawReload) f.reload = true; }
+      }
+    } else {
       const t = focus(f);
       if (t) attackOnce(f, t, 1.0, { isSkill: false });
       if (f.drawReload) f.reload = true;
@@ -908,8 +942,7 @@ export function simulateTeamBattle(setupsA, setupsB) {
     if (f.hp > 0 && f.sim['Hourglass'] && roll(0.15)) {
       log(f, 'proc', `${f.name}'s Hourglass grants a second action!`);
       const t = focus(f);
-      if (t) attackOnce(f, t, 1.0, { isSkill: false });
-      if (f.drawReload) f.reload = true;
+      if (t && dist(t.pos, f.pos) <= f.reach) { attackOnce(f, t, 1.0, { isSkill: false }); if (f.drawReload) f.reload = true; }
     }
   }
 

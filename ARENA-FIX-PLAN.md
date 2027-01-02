@@ -23,16 +23,16 @@ Every phase: `npm test` + `npm run check` green, version bump -> push -> verify 
 - [x] 1.10 `IDLE_1V1`: drop Sunfire Armor + Army Flag; keep Jade Pendant / Qiankun / Spiked Mace
 - [x] 1.11 Regression tests: `test/arena-lifecycle.test.mjs`
 
-## Phase 2 — Movement, tiles & targeting  (release 3.0.31)
-- [ ] 2.1 Collide rewrite (origin snapshot, no diagonal fallback, <=2 legal steps, hit only on path, no out-of-range fallback)
-- [ ] 2.2 Anchor knockback: exactly 1 tile away, blocked = no move
-- [ ] 2.3 Equestrian Archery: drift-back only on real move; chase budget <=4; no false edge log
-- [ ] 2.4 Hourglass second action requires target in reach
-- [ ] 2.5 "Swinging around the deadlock flag" only on real detour
-- [ ] 2.6 `landNear` failure (Charge/Leap/Dance) fizzles cleanly (no hit from range, no rage spent)
-- [ ] 2.7 Remove unreachable Unbridled Dance >6 `isSkill:false` fallback
-- [ ] 2.8 Stab diagonal kept (D9) — document in handoff
-- [ ] 2.9 Regression tests: `test/arena-movement.test.mjs` + fuzz invariants (no out-of-range basic hits, paths legal)
+## Phase 2 — Movement, tiles & targeting  (released 3.0.31)
+- [x] 2.1 Collide rewrite (origin snapshot, no diagonal fallback, <=2 legal steps, hit only on path, no out-of-range fallback)
+- [x] 2.2 Anchor knockback: exactly 1 tile away, blocked = no move
+- [x] 2.3 Equestrian Archery: drift-back only on real move; chase budget <=4; no false edge log
+- [x] 2.4 Hourglass second action requires target in reach
+- [x] 2.5 "Swinging around the deadlock flag" only on real detour
+- [x] 2.6 `landNear` failure (Charge/Leap/Dance) fizzles cleanly (no hit from range, no rage spent)
+- [x] 2.7 Remove unreachable Unbridled Dance >6 `isSkill:false` fallback
+- [x] 2.8 Stab diagonal kept (D9) — document in handoff
+- [x] 2.9 Regression tests: `test/arena-movement.test.mjs` + fuzz invariants (no out-of-range basic hits, paths legal)
 
 ## Phase 3A — Damage math & accounting  (release 3.0.32)
 - [ ] 3.1 `dmgBy` = actual HP damage; separate `absorbed` total in breakdown ("Shielded")
