@@ -3,6 +3,13 @@
 
 export const RELEASES = [
   {
+    v: '3.1.10', label: 'Leap Slash: lowest-HP targeting restored',
+    notes: [
+      'Corrected 3.1.9: Sword Cavalry\u2019s Leap Slash targets the enemy with the lowest absolute HP within 5 tiles again (both cast and lane pre-check); the lock still moves to that Leap Slash target even if the leap is dodged',
+      'Tests: 92 passing with Leap Slash lowest-HP regressions restored in both the effects and target-lock suites'
+    ]
+  },
+  {
     v: '3.1.9', label: 'Leap Slash targets the farthest enemy in range',
     notes: [
       'Sword Cavalry\u2019s Leap Slash now always leaps to the farthest enemy within 5 tiles (was lowest HP) in both its cast and lane pre-check, and the target lock moves to that enemy even if the leap is dodged',

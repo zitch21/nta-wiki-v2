@@ -9,9 +9,9 @@
    1v1 simplifications (stated in the UI): multi-target/AoE collapses to the
    single target and ally effects sit idle. */
 
-import { db, state, esc, findTroop, findExclusive, allCommon } from './core.js?v=3.1.9';
-import { potState, seasonTotals } from './potential.js?v=3.1.9';
-import { effectCategory } from './advisor.js?v=3.1.9';
+import { db, state, esc, findTroop, findExclusive, allCommon } from './core.js?v=3.1.10';
+import { potState, seasonTotals } from './potential.js?v=3.1.10';
+import { effectCategory } from './advisor.js?v=3.1.10';
 
 /* ---------- helpers ---------- */
 const rng = Math.random;
@@ -843,7 +843,7 @@ export function simulateTeamBattle(setupsA, setupsB, rollMode = 'avg') {
         const t = c.sort((x, y) => dist(y.pos, f.pos) - dist(x.pos, f.pos))[0];
         return dist(landNear(f, t, 1), t.pos) > 1; }
       case 'Leap Slash': { const c = in5(); if (!c.length) return true;
-        const t = c.sort((x, y) => dist(y.pos, f.pos) - dist(x.pos, f.pos))[0];
+        const t = c.sort((x, y) => x.hp - y.hp)[0];
         return dist(landNear(f, t, 1), t.pos) > 1; }
       case 'Unbridled Dance': { const t = primaryTarget(f, f.reach); if (!t) return true;
         const d = Math.min(2, Math.max(1, dist(f.pos, t.pos) - 1));
@@ -1083,7 +1083,7 @@ export function simulateTeamBattle(setupsA, setupsB, rollMode = 'avg') {
       }
       case 'Leap Slash': {
         const cand = inRange(5); if (!cand.length) break;
-        const t = cand.sort((x, y) => dist(y.pos, f.pos) - dist(x.pos, f.pos))[0];
+        const t = cand.sort((x, y) => x.hp - y.hp)[0];
         lockTo(f, t);
         f.pos = landNear(f, t, 1);
         const lost = t.hpMax - t.hp;
