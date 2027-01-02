@@ -9,9 +9,9 @@
    1v1 simplifications (stated in the UI): multi-target/AoE collapses to the
    single target and ally effects sit idle. */
 
-import { db, state, esc, findTroop, findExclusive, allCommon } from './core.js?v=3.0.28';
-import { potState, seasonTotals } from './potential.js?v=3.0.28';
-import { effectCategory } from './advisor.js?v=3.0.28';
+import { db, state, esc, findTroop, findExclusive, allCommon } from './core.js?v=3.0.29';
+import { potState, seasonTotals } from './potential.js?v=3.0.29';
+import { effectCategory } from './advisor.js?v=3.0.29';
 
 /* ---------- helpers ---------- */
 const rng = Math.random;
@@ -80,7 +80,7 @@ export function buildFighter(setup) {
     side: setup.side, troop: t, cls: t.cls,
     name: t.name,
     hpMax: lv.hp, hp: lv.hp,
-    atkBase: lv.atkAvg, atkCur: lv.atkAvg,
+    atkBase: lv.atkAvg, atkCur: lv.atkAvg, atkAvgTroop: lv.atkAvg,
     atkRoll: atkRange && atkRange.length === 2 ? atkRange : null, /* Modao's Erratic swing */
     rageStart: t.rage[0] || 0, rageMax: t.rage[1] || 0,
     rage: t.rage[0] || 0,
@@ -89,7 +89,7 @@ export function buildFighter(setup) {
     exclusive: null, effects: [...(setup.effects || [])].filter(Boolean),
     stacks: setup.stacks || 0,
     /* runtime state */
-    shield: 0, poison: 0, burn: 0, burnDmg: 0, bleed: 0, bleedDmg: 0,
+    shield: 0, timedShield: 0, poison: 0, burn: 0, burnDmg: 0, bleed: 0, bleedDmg: 0,
     stun: 0, silence: 0, stance: 0, stanceDr: 0, reload: false,
     disarm: 0, inspire: 0, block: 0, parry: 0, chopStacks: 0, chopTarget: null,
     dodgeBuff: 0, dodgeTurns: 0, guardStacks: 0, steadyLeft: 0, steadyKill: false,
@@ -263,7 +263,7 @@ export function simulateTeamBattle(setupsA, setupsB) {
   function grantShield(f, amount, exp) {
     const amt = R(amount * (f.sim['Pure Gold Shield'] ? 1.35 : 1));
     f.shield += amt;
-    if (exp) f.shieldExp = round + exp;
+    if (exp) { f.shieldExp = round + exp; f.timedShield += amt; }
     if (f.exclusive && f.exclusive.fxName === 'Shield') f.rageFrozen = f.shield > 0;
     return amt;
   }
@@ -347,19 +347,43 @@ export function simulateTeamBattle(setupsA, setupsB) {
     for (const u of every()) if (u.hp <= 0 && !u.flagDropped) { u.flagDropped = true; dropFlag(u); }
   };
 
-  /* ---------- damage pipeline ---------- */
-  function attackOnce(f, o, mult, { isSkill = false, extraTrue = 0, label = '' } = {}) {
-    if (o.hp <= 0) return;
-    const dd = dist(f.pos, o.pos);
-    if (!isSkill && o.parry > 0 && roll(o.parryChance)) { log(o, 'proc', `${o.name} parries the ${label || 'attack'}.`, { fx: { type: 'parry', on: o.unit, by: f.unit } }); return; }
-    if (o.block > 0) { o.block--; log(o, 'proc', `${o.name} blocks the ${label || 'attack'} completely — the charge's guard negates it.`, { fx: { type: 'block', on: o.unit, by: f.unit } }); return; }
-    if (isSkill && o.skillBlock > 0) { o.skillBlock--; log(o, 'proc', `${o.name}'s Jade Pendant guard absorbs the active skill.`, { fx: { type: 'guard', on: o.unit, by: f.unit } }); return; }
+  /* current ATK from base, ramps and timed buffs/debuffs */
+  function recalcAtk(f) {
+    let mult = 1;
+    if (f.disarm > 0) mult *= 0.20;
+    if (f.inspire > 0) mult *= 1.15;
+    f.atkCur = Math.max(1, Math.round(f.atkBase * (1 + 0.01 * (f.longyuanStacks || 0)) * mult)) + (f.guillotineAtk || 0) + (f.battleAxeOn ? 18 : 0);
+  }
+  /* credit damage-over-time to whoever applied it (capped at the HP actually left) */
+  function creditDot(unit, type, amount, victim) {
+    const src = every().find((u) => u.unit === unit);
+    const dealt = R(Math.min(amount, Math.max(0, victim.hp)));
+    if (src) { src.dmgDealt += dealt; src.dmgBy[type] += dealt; }
+  }
 
-    let base = f.atkCur;
-    if (f.erratic) base = R(f.erratic.lo + rng() * (f.erratic.hi - f.erratic.lo));
-    if (f.atkRoll) base = R(f.atkRoll[0] + rng() * (f.atkRoll[1] - f.atkRoll[0]));
+  /* ---------- damage pipeline ---------- */
+  /* returns true when the attack connects, false when parried, blocked or dodged */
+  function attackOnce(f, o, mult, { isSkill = false, extraTrue = 0, label = '' } = {}) {
+    if (o.hp <= 0) return false;
+    const dd = dist(f.pos, o.pos);
+    if (!isSkill && o.parry > 0 && roll(o.parryChance)) { log(o, 'proc', `${o.name} parries the ${label || 'attack'}.`, { fx: { type: 'parry', on: o.unit, by: f.unit } }); return false; }
+    if (o.block > 0) { o.block--; log(o, 'proc', `${o.name} blocks the ${label || 'attack'} completely — the charge's guard negates it.`, { fx: { type: 'block', on: o.unit, by: f.unit } }); return false; }
+    if (isSkill && o.skillBlock > 0) { o.skillBlock--; log(o, 'proc', `${o.name}'s Jade Pendant guard absorbs the active skill.`, { fx: { type: 'guard', on: o.unit, by: f.unit } }); return false; }
+
+    /* dodge is decided first, so a miss never uses up one-time effects */
+    const dex = Math.max(0, (o.dexDodge || 0) - 0.10 * Math.max(0, dd - 1));
+    const dodge = (f.sim['Meteor Hammer'] ? 0.5 : 1) * ((o.sim['Dodge Boots'] ? 0.225 : 0) + (o.dodgeBuff || 0) + dex);
+    if (roll(dodge)) { log(o, 'miss', `${o.name} dodges the ${label || 'attack'}.`, { fx: { type: 'dodge', on: o.unit, by: f.unit } }); return false; }
+
     const steady = f.exclusive && f.exclusive.fxName === 'Steady Attack' && f.atkRoll && (f.steadyLeft > 0 || f.steadyKill);
-    if (steady) { base = f.atkRoll[1]; if (f.steadyLeft > 0) f.steadyLeft--; f.steadyKill = false; }
+    if (steady) { if (f.steadyLeft > 0) f.steadyLeft--; f.steadyKill = false; }
+    let base = f.atkCur;
+    /* random-swing troops: roll the range, then carry over flat ATK bonuses and buffs/debuffs */
+    const range = f.atkRoll || (f.erratic ? [f.erratic.lo, f.erratic.hi] : null);
+    if (range) {
+      const raw = steady ? range[1] : range[0] + rng() * (range[1] - range[0]);
+      base = Math.max(1, R((raw + f.atkBase - f.atkAvgTroop) * (f.atkCur / f.atkBase)));
+    }
     const cleaveProc = f.cleave ? roll(0.50) : false;
     let dmg = base * mult;
 
@@ -385,17 +409,12 @@ export function simulateTeamBattle(setupsA, setupsB) {
     if (f.shattered && o.shield > 0) { dmg *= 1 + f.shattered; notes.push('Shattered Armor vs shield'); }
     if (f.sim['Crescent Blade']) dmg *= 1.35;
     if (f.circleBonus) { dmg *= 1.3; f.circleBonus = false; notes.push('Circle Blade ramped +30%'); }
-    if (f.inspire > 0) dmg *= 1.15;
 
     let crit = false;
     if (f.sim['Crit Blade'] && roll(0.30)) { dmg *= 1.65; crit = true; }
 
     let trueDmg = extraTrue + (f.sim['Darts'] ? dmg * 0.35 : 0);
     let atkDmg = dmg - (f.sim['Darts'] ? dmg * 0.35 : 0);
-
-    const dex = Math.max(0, (o.dexDodge || 0) - 0.10 * Math.max(0, dd - 1));
-    const dodge = (f.sim['Meteor Hammer'] ? 0.5 : 1) * ((o.sim['Dodge Boots'] ? 0.225 : 0) + (o.dodgeBuff || 0) + dex);
-    if (roll(dodge)) { log(o, 'miss', `${o.name} dodges the ${label || 'attack'}.`, { fx: { type: 'dodge', on: o.unit, by: f.unit } }); return; }
 
     let dr = 0;
     if (o.sim['Iron Shield'] && !isRanged(f)) dr += 0.225 * (o.hp < o.hpMax * 0.5 ? 2 : 1);
@@ -426,7 +445,7 @@ export function simulateTeamBattle(setupsA, setupsB) {
       f.dmgBy.proc += R(o.hp);
       o.hp = 0; f.guillotineAtk += 1; f.atkCur += 1;
       checkDeaths();
-      return;
+      return true;
     }
 
     let total = R(atkDmg) + R(trueDmg);
@@ -435,8 +454,9 @@ export function simulateTeamBattle(setupsA, setupsB) {
     if (o.shield > 0) {
       const absorbed = Math.min(o.shield, total);
       o.shield -= absorbed; total -= absorbed;
+      o.timedShield = Math.max(0, o.timedShield - absorbed);
       if (absorbed > 0) notes.push(`${R(absorbed)} absorbed by shield`);
-      if (o.rageFrozen && o.shield <= 0) o.rageFrozen = false;
+      if (o.rageFrozen && (o.shield <= 0 || (o.shieldExp && o.timedShield <= 0))) o.rageFrozen = false;
     }
     o.hp -= total;
     o.hp = Math.min(o.hp, o.hpMax);
@@ -462,7 +482,7 @@ export function simulateTeamBattle(setupsA, setupsB) {
       o.hp -= hook; f.dmgDealt += hook; f.dmgBy.proc += hook; notes.push(`Hook Swords +${hook} true`);
     }
     if (isSkill && f.sim['Ring of Burning Heart'] && roll(0.50)) {
-      o.burn = 3; o.burnDmg = R(f.atkCur * 0.30); notes.push('Burning Heart ignites');
+      o.burn = 3; o.burnDmg = R(f.atkCur * 0.30); o.burnSrc = f.unit; notes.push('Burning Heart ignites');
     }
     /* crowd procs that need other enemies */
     const around = (p, n) => enemiesOf(f).filter((u) => u.hp > 0 && u !== o && dist(u.pos, p) <= n);
@@ -495,8 +515,8 @@ export function simulateTeamBattle(setupsA, setupsB) {
       if (drink - healed > 0 && f.sim['Leech Sword']) grantShield(f, Math.min(R(drink - healed), 36));
     }
 
-    /* rage */
-    gainRage(f, 2 + (f.sim['Dual Axe'] ? 1 : 0));
+    /* rage — basic attacks build Rage; active skills do not give it back */
+    if (!isSkill) gainRage(f, 2 + (f.sim['Dual Axe'] ? 1 : 0));
     if (total > 0) {
       gainRage(o, 1);
       if (o.sim['Bloodrage Belt'] && roll(0.40)) gainRage(o, 1);
@@ -517,9 +537,9 @@ export function simulateTeamBattle(setupsA, setupsB) {
     /* Improved Crossbow exclusive: knock the target back a tile at max range */
     if (!isSkill && f.exclusive && f.exclusive.fxName === 'Anchor' && dd === f.reach && o.stance <= 0 && o.hp > 0) {
       const away = f.side === 'a' ? 1 : -1;
-      let nc = clamp(o.pos.c + away, 1, 11);
-      while (nc !== o.pos.c && (onFlag({ r: o.pos.r, c: nc }) || occupied({ r: o.pos.r, c: nc }, o))) nc = clamp(nc + away, 1, 11);
-      if (nc !== o.pos.c) { o.pos.c = nc; log(f, 'move', `${f.name}'s Anchor knocks ${o.name} back a tile.`, { fx: { type: 'text', on: o.unit, label: 'KNOCKED BACK' } }); }
+      let nc = o.pos.c + away;
+      while (nc >= 1 && nc <= 11 && (onFlag({ r: o.pos.r, c: nc }) || occupied({ r: o.pos.r, c: nc }, o))) nc += away;
+      if (nc >= 1 && nc <= 11) { o.pos.c = nc; log(f, 'move', `${f.name}'s Anchor knocks ${o.name} back a tile.`, { fx: { type: 'text', on: o.unit, label: 'KNOCKED BACK' } }); }
     }
 
     /* Spiked Mace: kill nova */
@@ -534,6 +554,7 @@ export function simulateTeamBattle(setupsA, setupsB) {
       }
     }
     checkDeaths();
+    return true;
   }
 
   /* ---------- actives (Lv.6 vals, real strike ranges, team targeting) ---------- */
@@ -561,10 +582,10 @@ export function simulateTeamBattle(setupsA, setupsB) {
         const line = [];
         for (let i = 1; i <= len; i++) line.push({ r: f.pos.r + dr * i, c: f.pos.c + dc * i });
         const hits = inRange(99).filter((u) => line.some((p) => p.r === u.pos.r && p.c === u.pos.c)).slice(0, 4);
-        for (const u of (hits.length ? hits : [t])) attackOnce(f, u, 1.5, { isSkill: true, label: 'Stab' });
+        let cnt = 0;
+        for (const u of (hits.length ? hits : [t])) if (attackOnce(f, u, 1.5, { isSkill: true, label: 'Stab' })) cnt++;
         heal(f, (f.hpMax - f.hp) * 0.30, 'Stab heals 30% of lost HP');
-        if (f.exclusive && f.exclusive.fxName === 'Stab') {
-          const cnt = hits.length || 1;
+        if (f.exclusive && f.exclusive.fxName === 'Stab' && cnt > 0) {
           f.dodgeBuff = Math.min(0.60, 0.15 * cnt); f.dodgeTurns = 3;
           log(f, 'buff', `${f.name} gains ${Math.round(f.dodgeBuff * 100)}% Dodge for 3 rounds (${cnt} target${cnt === 1 ? '' : 's'} hit).`, { fx: { type: 'buff', on: f.unit, label: 'DODGE +' + Math.round(f.dodgeBuff * 100) + '%' } });
         }
@@ -583,19 +604,20 @@ export function simulateTeamBattle(setupsA, setupsB) {
         const t = focus(f); if (!t) break;
         const hits = [t, ...enemiesOf(f).filter((u) => u !== t && dist(u.pos, t.pos) <= 1)].slice(0, 4);
         for (const u of hits) {
-          attackOnce(f, u, 1.25, { isSkill: true, label: 'Disarm' });
-          if (u.hp > 0) { u.disarm = 3; log(f, 'skill', `${f.name}'s Disarm guts ${u.name}'s ATK by 80% for 3 rounds.`, { fx: { type: 'status', on: u.unit, label: 'DISARM' } }); }
+          const landed = attackOnce(f, u, 1.25, { isSkill: true, label: 'Disarm' });
+          if (landed && u.hp > 0) { u.disarm = 3; recalcAtk(u); log(f, 'skill', `${f.name}'s Disarm guts ${u.name}'s ATK by 80% for 3 rounds.`, { fx: { type: 'status', on: u.unit, label: 'DISARM' } }); }
         }
         break;
       }
       case 'Whirlwind': {
         const hits = inRange(2).slice(0, 12);
         if (!hits.length) break;
+        const bled = [];
         for (const u of hits) {
-          attackOnce(f, u, 0.70, { isSkill: true, label: 'Whirlwind' });
-          if (u.hp > 0) { u.bleed = 3; u.bleedDmg = R(f.atkCur * 0.70); u.bleedHealSide = f.side; }
+          const landed = attackOnce(f, u, 0.70, { isSkill: true, label: 'Whirlwind' });
+          if (landed && u.hp > 0) { u.bleed = 3; u.bleedDmg = R(f.atkCur * 0.70); u.bleedHealSide = f.side; u.bleedSrc = f.unit; bled.push(u); }
         }
-        log(f, 'skill', `${f.name}'s Whirlwind bleeds ${hits.map((u) => u.name).join(' and ')} for ${R(f.atkCur * 0.70)} true per round (3 rounds).`, { fx: { type: 'status', on: hits.map((u) => u.unit), label: 'BLEED' } });
+        if (bled.length) log(f, 'skill', `${f.name}'s Whirlwind bleeds ${bled.map((u) => u.name).join(' and ')} for ${R(f.atkCur * 0.70)} true per round (3 rounds).`, { fx: { type: 'status', on: bled.map((u) => u.unit), label: 'BLEED' } });
         break;
       }
       case 'Unbridled Dance': {
@@ -631,20 +653,21 @@ export function simulateTeamBattle(setupsA, setupsB) {
         let pool = cand;
         if (f.exclusive && f.exclusive.fxName === 'Torment') { const fresh = cand.filter((u) => !(u.stun > 0)); if (fresh.length) pool = fresh; }
         const t = pool[Math.floor(rng() * pool.length)];
-        attackOnce(f, t, 1.0, { isSkill: true, label: 'Poison Arrow' });
-        if (t.hp > 0) {
-          t.poison += 6;
+        const landed = attackOnce(f, t, 1.0, { isSkill: true, label: 'Poison Arrow' });
+        /* a dodged arrow carries no riders: no poison, no Agony, no Torment */
+        if (landed && t.hp > 0) {
+          t.poison += 6; t.poisonSrc = f.unit;
           if (f.exclusive && f.exclusive.fxName === 'Agony') { t.poison += R(f.atkCur); t.healCut = 0.90; t.healCutTurns = 3; }
           log(f, 'skill', `${t.name} is poisoned — ${f.exclusive && f.exclusive.fxName === 'Agony' ? (6 + R(f.atkCur)) : 6} layers, halving after each trigger.`, { fx: { type: 'status', on: t.unit, label: 'POISON' } });
         }
-        if (t.hp > 0 && f.exclusive && f.exclusive.fxName === 'Torment' && roll(0.72)) {
+        if (landed && t.hp > 0 && f.exclusive && f.exclusive.fxName === 'Torment' && roll(0.72)) {
           t.stun = Math.max(t.stun, 1);
           log(f, 'skill', `${f.name}'s Torment paralyzes ${t.name} for a round!`, { fx: { type: 'status', on: t.unit, label: 'PARALYZED' } });
         }
-        if (t.hp > 0 && f.exclusive && f.exclusive.fxName === 'Agony') {
+        if (landed && t.hp > 0 && f.exclusive && f.exclusive.fxName === 'Agony') {
           log(f, 'skill', `${t.name}'s healing is cut by 90% for 3 rounds.`, { fx: { type: 'status', on: t.unit, label: 'HEAL CUT' } });
         }
-        if (f.exclusive && f.exclusive.fxName === 'Destruction') {
+        if (landed && f.exclusive && f.exclusive.fxName === 'Destruction') {
           const ex = R(f.atkCur * 1.5);
           if (t.hp > 0) { t.hp -= ex; f.dmgDealt += ex; f.dmgBy.true += ex; }
           const spl = R(ex * 0.5);
@@ -655,10 +678,10 @@ export function simulateTeamBattle(setupsA, setupsB) {
         break;
       }
       case 'Inspire': {
-        f.inspire = 3;
+        f.inspire = 3; recalcAtk(f);
         const nAllies = f.exclusive && f.exclusive.fxName === 'Inspire' ? 2 : 1;
         const allies = alliesOf(f).filter((u) => dist(u.pos, f.pos) <= f.reach).sort((a, b) => (a.hp / a.hpMax) - (b.hp / b.hpMax)).slice(0, nAllies);
-        for (const al of allies) al.inspire = 3;
+        for (const al of allies) { al.inspire = 3; recalcAtk(al); }
         const on = [f.unit, ...allies.map((u) => u.unit)];
         log(f, 'skill', allies.length ? `${f.name} Inspires itself and ${allies.map((a) => a.name).join(' and ')} — ATK +15% for 3 rounds.` : `${f.name} Inspires itself — ATK +15% for 3 rounds.`, { fx: { type: 'buff', on, label: 'INSPIRE' } });
         break;
@@ -666,8 +689,8 @@ export function simulateTeamBattle(setupsA, setupsB) {
       case 'Fire Arrow': {
         const cand = inRange(7); if (!cand.length) break;
         const t = cand.sort((x, y) => dist(x.pos, f.pos) - dist(y.pos, f.pos))[0];
-        attackOnce(f, t, 0.80, { isSkill: true, label: 'Fire Arrow' });
-        if (t.hp > 0) { t.burn = 4; t.burnIntensity = 1; t.burnDmg = R(f.atkCur * 0.80); }
+        const landed = attackOnce(f, t, 0.80, { isSkill: true, label: 'Fire Arrow' });
+        if (landed && t.hp > 0) { t.burn = 4; t.burnIntensity = 1; t.burnPeak = false; t.burnDmg = R(f.atkCur * 0.80); t.burnSrc = f.unit; }
         break;
       }
       case 'Shield': {
@@ -688,16 +711,16 @@ export function simulateTeamBattle(setupsA, setupsB) {
         const t = cand.sort((x, y) => dist(y.pos, f.pos) - dist(x.pos, f.pos))[0];
         f.block = 1;
         f.pos = landNear(f, t, 1);
-        attackOnce(f, t, 1.25, { isSkill: true, label: 'Charge' });
-        if (f.exclusive) { const ex = R(f.hpMax * 0.05); t.hp -= ex; f.dmgDealt += ex; f.dmgBy.proc += ex; }
+        const landed = attackOnce(f, t, 1.25, { isSkill: true, label: 'Charge' });
+        if (landed && f.exclusive && t.hp > 0) { const ex = R(f.hpMax * 0.05); t.hp -= ex; f.dmgDealt += ex; f.dmgBy.proc += ex; checkDeaths(); }
         log(f, 'move', `${f.name} charges in — braced: the next incoming attack will be blocked.`, { fx: { type: 'buff', on: f.unit, label: 'BRACE' } });
         break;
       }
       case 'Earthshaker': {
         const hits = inRange(2).slice(0, 12);
         for (const u of hits) {
-          attackOnce(f, u, 0.70, { isSkill: true, label: 'Earthshaker' });
-          if (u.hp > 0) { u.silence = 2; log(f, 'skill', `${u.name} is silenced for 2 rounds.`, { fx: { type: 'status', on: u.unit, label: 'SILENCE' } }); }
+          const landed = attackOnce(f, u, 0.70, { isSkill: true, label: 'Earthshaker' });
+          if (landed && u.hp > 0) { u.silence = 2; log(f, 'skill', `${u.name} is silenced for 2 rounds.`, { fx: { type: 'status', on: u.unit, label: 'SILENCE' } }); }
         }
         if (f.exclusive) for (const al of alliesOf(f).filter((u) => u.rage < u.rageMax / 2 && dist(u.pos, f.pos) <= 2)) {
           gainRage(al, 1);
@@ -710,16 +733,19 @@ export function simulateTeamBattle(setupsA, setupsB) {
         const t = focus(f); if (!t) break;
         const before = t.hp;
         attackOnce(f, t, 1.25, { isSkill: true, label: 'Guardian Sword' });
-        grantShield(f, Math.max(0, before - t.hp) * 0.80, 3);
-        log(f, 'skill', `${f.name}'s Guardian Sword grants a shield worth 80% of the damage dealt.`, { fx: { type: 'shield', on: f.unit, amt: R(f.shield) } });
+        const dealt = Math.max(0, before - t.hp);
+        if (dealt > 0) {
+          grantShield(f, dealt * 0.80, 3);
+          log(f, 'skill', `${f.name}'s Guardian Sword grants a shield worth 80% of the damage dealt.`, { fx: { type: 'shield', on: f.unit, amt: R(f.shield) } });
+        }
         break;
       }
       case 'Whirling Axe': {
         const cand = inRange(4); if (!cand.length) break;
         let t = cand[Math.floor(rng() * cand.length)];
         if (dist(t.pos, f.pos) <= 1 && f.bash) {
-          attackOnce(f, t, f.bash.mult, { isSkill: true, label: 'Shield Bash' });
-          if (roll(f.bash.stun) && t.hp > 0) { t.stun = Math.max(t.stun, 1); log(f, 'skill', `${t.name} is stunned by the bash.`, { fx: { type: 'status', on: t.unit, label: 'STUN' } }); }
+          const landed = attackOnce(f, t, f.bash.mult, { isSkill: true, label: 'Shield Bash' });
+          if (landed && roll(f.bash.stun) && t.hp > 0) { t.stun = Math.max(t.stun, 1); log(f, 'skill', `${t.name} is stunned by the bash.`, { fx: { type: 'status', on: t.unit, label: 'STUN' } }); }
         } else {
           attackOnce(f, t, 1.0, { isSkill: true, label: 'Whirling Axe' });
           const bounces = f.exclusive && f.exclusive.fxName === 'Enhancement' ? 3 : 1;
@@ -740,8 +766,8 @@ export function simulateTeamBattle(setupsA, setupsB) {
         const t = cand.sort((x, y) => x.hp / x.hpMax - y.hp / y.hpMax)[0];
         f.pos = landNear(f, t, 1);
         const lost = t.hpMax - t.hp;
-        attackOnce(f, t, 1.25, { isSkill: true, label: `Leap Slash (+${R(lost * 0.10)} from 10% of lost HP)` });
-        t.hp -= R(lost * 0.10); f.dmgDealt += R(lost * 0.10); f.dmgBy.proc += R(lost * 0.10);
+        const landed = attackOnce(f, t, 1.25, { isSkill: true, label: `Leap Slash (+${R(lost * 0.10)} from 10% of lost HP)` });
+        if (landed && t.hp > 0) { t.hp -= R(lost * 0.10); f.dmgDealt += R(lost * 0.10); f.dmgBy.proc += R(lost * 0.10); checkDeaths(); }
         if (f.exclusive && f.exclusive.fxName === 'Leap Slash' && t.hp <= 0 && roll(0.85)) {
           const nxt = enemiesOf(f).filter((u) => u !== t && u.hp > 0).sort((a, b) => dist(a.pos, f.pos) - dist(b.pos, f.pos))[0];
           if (nxt) { f.pos = landNear(f, nxt, 1); attackOnce(f, nxt, 1.25, { isSkill: true, label: 'Leap Slash · 85% chain slash' }); }
@@ -764,8 +790,9 @@ export function simulateTeamBattle(setupsA, setupsB) {
           else f.chopStacks = 0;
         }
         f.chopTarget = t.unit;
-        f.chopStacks += 0.30;
-        attackOnce(f, t, 1.0, { isSkill: true, label: `Chop (+${R(f.atkCur * f.chopStacks)} stacking true)`, extraTrue: R(f.atkCur * f.chopStacks) });
+        const stacks = f.chopStacks + 0.30;
+        const landed = attackOnce(f, t, 1.0, { isSkill: true, label: `Chop (+${R(f.atkCur * stacks)} stacking true)`, extraTrue: R(f.atkCur * stacks) });
+        if (landed) f.chopStacks = stacks; /* a dodged Chop adds no stack */
         break;
       }
       case 'Collide': {
@@ -780,8 +807,9 @@ export function simulateTeamBattle(setupsA, setupsB) {
           if (legalTile(p, f)) f.pos = p;
         }
         for (const u of (hits.length ? hits : [t])) {
-          attackOnce(f, u, 1.0, { isSkill: true, label: 'Collide (breaks shields and stances)' });
-          if (u.shield > 0) { u.shield = 0; u.shieldExp = 0; u.rageFrozen = false; log(f, 'skill', `${f.name}'s Collide shatters ${u.name}'s shield.`); }
+          const landed = attackOnce(f, u, 1.0, { isSkill: true, label: 'Collide (breaks shields and stances)' });
+          if (!landed) continue; /* a dodged Collide neither shatters, breaks nor stuns */
+          if (u.shield > 0) { u.shield = 0; u.timedShield = 0; u.shieldExp = 0; u.rageFrozen = false; log(f, 'skill', `${f.name}'s Collide shatters ${u.name}'s shield.`); }
           if (u.stance > 0) { u.stance = 0; u.stanceDr = 0; log(f, 'skill', `${f.name}'s Collide breaks ${u.name}'s Shield Stance.`); }
           if (f.exclusive && u.hp > 0) { u.stun = Math.max(u.stun, 1); log(f, 'skill', `${u.name} is stunned by the collision.`, { fx: { type: 'status', on: u.unit, label: 'STUN' } }); }
         }
@@ -831,6 +859,7 @@ export function simulateTeamBattle(setupsA, setupsB) {
   /* ---------- per-unit turn ---------- */
   function turn(f) {
     if (f.hp <= 0) return;
+    if (f.parry > 0) f.parry--; /* parry holds until the owner's next turn */
     if (f.stun > 0) { f.stun--; log(f, 'stun', `${f.name} is stunned — loses the round.`); return; }
     if (f.stance > 0) { f.stance--; log(f, 'stance', `${f.name} holds Shield Stance (−${R(f.stanceDr * 100)}% damage).`); if (f.stance === 0) f.stanceDr = 0; return; }
     if (f.drawReload && f.reload) { f.reload = false; log(f, 'note', `${f.name} spends the round reloading (Draw).`); return; }
@@ -865,8 +894,7 @@ export function simulateTeamBattle(setupsA, setupsB) {
   function roundStart(f) {
     if (f.hp <= 0) return;
     if (f.poison > 0) {
-      const d = f.poison; f.hp -= d;
-      const src = every().find((u) => u.team !== f.team && u.hp > 0 && u.poisonSrc === f.unit);
+      const d = f.poison; creditDot(f.poisonSrc, 'poison', d, f); f.hp -= d;
       f.poison = Math.ceil(f.poison / 2);
       log(f, 'dot', `${f.name} takes ${d} poison damage (${f.poison} layers left after halving).`, { fx: { type: 'dot', on: f.unit, amt: d, label: 'POISON' } });
     }
@@ -876,18 +904,18 @@ export function simulateTeamBattle(setupsA, setupsB) {
         if (f.burnIntensity === 3) f.burnPeak = true;
       }
       const dmg = f.burnDmg * (f.burnIntensity || 1);
-      f.hp -= dmg; f.burn--;
+      creditDot(f.burnSrc, 'burn', dmg, f); f.hp -= dmg; f.burn--;
       log(f, 'dot', `${f.name} burns for ${R(dmg)} true damage${f.burnIntensity ? ` (Intensity ×${f.burnIntensity})` : ''} — ${f.burn} round(s) left.`, { fx: { type: 'dot', on: f.unit, amt: R(dmg), label: 'BURN' } });
     }
     if (f.bleedDmg > 0 && f.bleed > 0) {
-      f.hp -= f.bleedDmg; f.bleed--;
+      creditDot(f.bleedSrc, 'bleed', f.bleedDmg, f); f.hp -= f.bleedDmg; f.bleed--;
       log(f, 'dot', `${f.name} bleeds for ${R(f.bleedDmg)} true damage — ${f.bleed} round(s) left.`, { fx: { type: 'dot', on: f.unit, amt: R(f.bleedDmg), label: 'BLEED' } });
       const healer = every().find((u) => u.side === f.bleedHealSide && u.hp > 0 && u.exclusive && /restores HP by 40%/.test(u.exclusive.effect));
       if (healer) heal(healer, f.bleedDmg * 0.40, 'Two-handed Sword drinks 40% of the bleed');
     }
-    if (f.shieldExp && round > f.shieldExp && f.shield > 0) {
-      log(f, 'note', `${f.name}'s shield fades after 3 rounds.`);
-      f.shield = 0; f.shieldExp = 0; f.rageFrozen = false;
+    if (f.shieldExp && round > f.shieldExp) {
+      if (f.timedShield > 0) log(f, 'note', `${f.name}'s shield fades after 3 rounds.`);
+      f.shield = Math.max(0, f.shield - f.timedShield); f.timedShield = 0; f.shieldExp = 0; f.rageFrozen = false;
     }
     if (f.sim['Wine Gourd']) heal(f, f.hpMax * 0.025, 'Wine Gourd');
     if (f.sim['Sunfire Armor'] && roll(0.35)) {
@@ -908,10 +936,8 @@ export function simulateTeamBattle(setupsA, setupsB) {
     if (f.sim['Obsidian Armor'] && round === 6) { f.obsidianPhase = 2; log(f, 'note', `${f.name}'s Obsidian Armor wears off — damage taken +50% from now on.`); }
     if (f.dodgeTurns > 0) { f.dodgeTurns--; if (f.dodgeTurns === 0) f.dodgeBuff = 0; }
     if (f.healCutTurns > 0) { f.healCutTurns--; if (f.healCutTurns === 0) f.healCut = 0; }
-    if (f.disarm > 0) f.disarm--;
     if (f.inspire > 0) f.inspire--;
     if (f.silence > 0) f.silence--;
-    if (f.parry > 0) f.parry--;
     if (f.sim['Battle Axe'] && !f.battleAxeOn && f.hp <= f.hpMax * 0.5) {
       f.battleAxeOn = true; f.atkCur += 18;
       log(f, 'buff', `${f.name} surges — Battle Axe grants +18 ATK and +20% leech at half HP.`, { fx: { type: 'buff', on: f.unit, label: 'ATK SURGE' } });
@@ -923,10 +949,7 @@ export function simulateTeamBattle(setupsA, setupsB) {
       log(f, 'buff', `${f.name}'s Copper Shield flares — 10% shield and 30% HP restored.`, { fx: { type: 'shield', on: f.unit, amt: R(f.hpMax * 0.10) } });
     }
     if (f.sim['Longyuan Sword'] && round > 1 && roll(0.30)) f.longyuanStacks++;
-    let mult = 1;
-    if (f.disarm > 0) mult *= 0.20;
-    if (f.inspire > 0) mult *= 1.15;
-    f.atkCur = Math.max(1, Math.round(f.atkBase * (1 + 0.01 * (f.longyuanStacks || 0)) * mult)) + (f.guillotineAtk || 0) + (f.battleAxeOn ? 18 : 0);
+    recalcAtk(f);
     checkDeaths();
   }
 
@@ -936,7 +959,11 @@ export function simulateTeamBattle(setupsA, setupsB) {
     round++;
     for (const f of order()) roundStart(f);
     if (!aliveIn('a').length || !aliveIn('b').length) break;
-    for (const f of order()) { if (f.hp > 0) turn(f); if (!aliveIn('a').length || !aliveIn('b').length) break; }
+    for (const f of order()) {
+      if (f.hp > 0) turn(f);
+      if (f.disarm > 0) { f.disarm--; recalcAtk(f); } /* Disarm lasts 3 of the target's own turns */
+      if (!aliveIn('a').length || !aliveIn('b').length) break;
+    }
   }
 
   let winner;
@@ -1050,8 +1077,8 @@ export function battleSideHtml(key, bt, showIdle = true) {
         <small>+0.5 ATK / +5 HP each</small>
       </label>` : '';
   const idle = side.effects.filter((n) => n && IDLE_1V1[n]);
-  return `<section class="bt__side bt__side--${key}">
-      <label class="sr-only" for="bt-troop-${key}">Fighter ${key === 'a' ? 'A' : 'B'} troop</label>
+  return `<section class="bt__side bt__side--${key[0]}">
+      <label class="sr-only" for="bt-troop-${key}">Fighter ${key[0] === 'a' ? 'A' : 'B'} troop</label>
       <select class="select" id="bt-troop-${key}" data-bt="${key}:troop">${battleTroopOptions(side.troop)}</select>
       <label class="sr-only" for="bt-ex-${key}">Exclusive arm</label>
       <select class="select" id="bt-ex-${key}" data-bt="${key}:exclusive">${battleExclusiveOptions(side)}</select>

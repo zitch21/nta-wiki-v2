@@ -2,8 +2,8 @@
 import {
   db, state, esc, pad2, pixelIcon, allCommon, allExclusive, maxAt, statRow, pips, troopCard,
   troopPic, itemPic, skillText, skillCol, levelKeys
-} from './core.js?v=3.0.28';
-import { tacticsHtml, activeSkill } from './tactics.js?v=3.0.28';
+} from './core.js?v=3.0.29';
+import { tacticsHtml, activeSkill } from './tactics.js?v=3.0.29';
 
 /* ============================================================
    HOME
@@ -262,7 +262,7 @@ function tcCompute(t, lv) {
   if (!sk) {
     out.push(`<div class="tc__row"><span>Active skill</span><b>none</b><small>Passive-only unit \u2014 the basic attack is the whole output.</small></div>`);
   } else {
-    const vals = (sk.vals || []).map((v) => v[lv === '1' ? 0 : 1]);
+    const vals = (sk.vals || []).map((v) => v[skillCol(lv)]);
     const strike = (mult, note) => Math.round(atk * mult * (1 - dr)) + (note || '');
     let lines = [];
     switch (sk.name) {
@@ -489,7 +489,7 @@ export function viewTroop(id) {
 export function initDossierTools(root, troop) {
   const scOut = root.querySelector('#tc-out');
   if (scOut) {
-    const lv = troop.levels['6'] ? '6' : '1';
+    const lv = troop.levels[state.troopLevel] ? state.troopLevel : '6';
     const rerender = () => { scOut.innerHTML = tcCompute(troop, lv); };
     root.querySelectorAll('#tc-dr, #tc-maxhp, #tc-curhp').forEach((el) => el.addEventListener('input', rerender));
     rerender();

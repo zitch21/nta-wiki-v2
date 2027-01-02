@@ -3,6 +3,16 @@
 
 export const RELEASES = [
   {
+    v: '3.0.29', label: 'Bug-fix sweep',
+    notes: [
+      'Fixed an Arena freeze: the Improved Crossbowman\u2019s Anchor knockback looped forever in 2v2 when the tile behind the target was occupied',
+      'Rules: active skills no longer give Rage back (only basic attacks build Rage, so a Crossbowman can\u2019t Rapid Fire every turn), and a dodged attack now avoids its riders \u2014 no poison, burn, bleed, silence, Disarm, Shield Bash stun, Collide shatter/stance break/stun, Chop stack or Spear Dodge stack',
+      'Fixed: Modao Soldier\u2019s random swing keeps ATK bonuses and buffs/debuffs; poison, burn and bleed damage is credited to the attacker; Inspire is applied once (\u00d71.15); dodge is rolled before one-time effects (Steady Attack, Darksteel Staff, Silver Serpent Whip, Guardian stacks) so a miss doesn\u2019t consume them',
+      'Fixed: Disarm lasts 3 of the target\u2019s own turns and applies at once; parry lasts until the owner\u2019s next turn; Leap Slash / Charge / Destruction bonuses need a hit; Fire Arrow resets its burn buildup; timed skill shields expire without wiping other shields; slot-2 fighters show as Fighter A/B',
+      'Site fixes: the skill damage calculator follows the selected level; class chips work after a \u201cBrowse the \u2026 line\u201d link; leaving the Arena stops playback and releases Space/arrow keys (Ctrl+R reloads); share links leave unnamed gear empty and drop to 1v1 unless m=2; Back from Forge/Compare dialogs no longer locks scrolling; fixed stray \\u2019 / \\u2715 escapes in the footer and release-notes dialog'
+    ]
+  },
+  {
     v: '3.0.28', label: 'Skill animations & audit',
     notes: [
       'Skill animations in the Arena: arrows, bolts, poison arrows, fireballs and Lancer projectiles fly across the board; Rapid Fire looses three bolts; Whirling Axe spins to its target; melee skills draw a slash arc; Whirlwind, Sweep, Earthshaker and Unbridled Dance show an expanding ring (and the dancer spins)',

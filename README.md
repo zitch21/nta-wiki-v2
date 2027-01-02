@@ -1,7 +1,7 @@
 # NTA Wiki · Field Codex
 
 [![Live site](https://img.shields.io/badge/Live-zitch21.github.io%2Fnta-wiki--v2-2ea44f?logo=githubpages&logoColor=white)](https://zitch21.github.io/nta-wiki-v2/)
-[![Version](https://img.shields.io/badge/version-3.0.26-blue)](https://github.com/zitch21/nta-wiki-v2/releases)
+[![Version](https://img.shields.io/badge/version-3.0.29-blue)](https://github.com/zitch21/nta-wiki-v2/releases)
 [![Node](https://img.shields.io/badge/node-%3E%3D16-339933?logo=nodedotjs&logoColor=white)](package.json)
 [![Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)](package.json)
 [![Vanilla JS](https://img.shields.io/badge/vanilla-JS-f7df1e?logo=javascript&logoColor=black)](public/js)
@@ -65,6 +65,7 @@ The arena simulates the game's combat from the same data the wiki documents — 
 - **Movement** — each unit marches its **Movement tiles** (4-directional steps, Manhattan distance exactly like the tactics board), keeping to its lane and routing around the flag until the enemy is inside its attack range or its active's strike range. Tokens walk tile-by-tile in N/E/S/W steps.
 - **1v1 or 2v2** — ally effects are live in 2v2: Army Flag auras, Jade Pendant guards, Inspire, escort shields, Cureblade / Helmet ally heals, formation-scaled Project. Crowd effects (Qiankun splash, Cleave, Spiked Mace kill-novas, Sunfire scorch) hit real packs with focus-fire targeting.
 - **~35 Common effects modelled** — crit, true damage (Darts), leech, shields, poison, burn, bleed, execute, stun, silence, dodge, thorns, hit caps, statuses; investment items read your armory calculator (Time Flag route, Radiant Plate / Thousand Tempered recasts; check the Sword&Shield Soldier's Trainee stacks 0–100).
+- **Battle rules** — basic attacks build Rage (+2; Dual Axe +3); active skills do not give Rage back. A dodged attack carries no riders: no poison, burn, bleed, silence, Disarm, stun, shield/stance shatter, Chop stack or Spear Dodge stack.
 - **Watching it** — speed ×1 / ×2 / ×4, pause/resume (`Space`), skip (`S`), re-run (`R`), `←` `→` speed, strike lines and impact flashes, skill animations (flying arrows/bolts/poison/fireballs/projectiles, slash arcs, expanding rings, spins), **floating action text** (damage numbers, CRIT, DODGE!, skill names, heals, statuses), live HP/rage bars, **floating status chips**, round counter and live distance, full battle log.
 - **After the battle** — winner banner with survivors, **damage-source breakdown**, **win-rate series** (×20 / ×50 / ×100 runs with fresh rolls), **copy summary**, and a **share link** that restores all loadouts and auto-runs.
 - **Honest simplifications** (stated in the dialog): multi-target skills striking one target where no other enemies exist, and ally-only effects sitting idle in 1v1.

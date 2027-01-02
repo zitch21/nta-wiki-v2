@@ -1,6 +1,6 @@
 /* views-compare.js · Versus table: two or three troops side by side + the 1v1 battle arena */
-import { db, state, esc, pad2, findTroop, bar, pips, troopPic, skillText, persistCompare, toast, allCommon } from './core.js?v=3.0.28';
-import { simulateBattle, buildFighter, battleSetupHtml, battleSideHtml, applyBattleChange, battleDefaults, IDLE_1V1 } from './battle.js?v=3.0.28';
+import { db, state, esc, pad2, findTroop, bar, pips, troopPic, skillText, persistCompare, toast, allCommon } from './core.js?v=3.0.29';
+import { simulateBattle, buildFighter, battleSetupHtml, battleSideHtml, applyBattleChange, battleDefaults, IDLE_1V1 } from './battle.js?v=3.0.29';
 
 const validTroop = (id) => !!findTroop(id);
 
@@ -175,6 +175,8 @@ export function viewCompare() {
    ============================================================ */
 let bt = null;
 let btCancel = null;
+/* stop any quick-battle playback (dialog closed, or the route changed) */
+export function stopCompare() { if (btCancel) btCancel(); }
 
 function btSetupHtml() {
   return battleSetupHtml(bt);
@@ -389,7 +391,10 @@ export function initCompare(root) {
   };
 
   if (btBtn) btBtn.addEventListener('click', openBattle);
-  dlg.addEventListener('close', () => document.body.classList.remove('builds-open'));
+  dlg.addEventListener('close', () => {
+    if (btCancel) btCancel(); /* Esc/dialog close must stop the playback timer */
+    document.body.classList.remove('builds-open');
+  });
   dlg.addEventListener('click', (e) => { if (e.target === dlg) closeBattle(); });
   root.addEventListener('click', (e) => {
     const t = e.target.closest('[data-bt-close],[data-bt-run],[data-bt-setup-top]');

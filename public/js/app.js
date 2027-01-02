@@ -1,15 +1,15 @@
 /* app.js · router, global events, search, boot */
 import {
   db, state, loadData, esc, pixelIcon, findTroop, allCommon, allExclusive, persistFavorites, toast
-} from './core.js?v=3.0.28';
-import { viewHome, viewTroops, viewTroop, troopTable, viewMissing, initDossierTools } from './views-troops.js?v=3.0.28';
-import { viewEquipment, initArmory } from './views-armory.js?v=3.0.28';
-import { viewForge, initForge, applyForgeParams } from './views-forge.js?v=3.0.28';
-import { viewCompare, initCompare, applyCompareParams } from './views-compare.js?v=3.0.28';
-import { viewArena, initArena, applyArenaParams } from './views-arena.js?v=3.0.28';
-import { initTactics } from './tactics.js?v=3.0.28';
-import { initSettings } from './settings.js?v=3.0.28';
-import { RELEASES } from './changelog.js?v=3.0.28';
+} from './core.js?v=3.0.29';
+import { viewHome, viewTroops, viewTroop, troopTable, viewMissing, initDossierTools } from './views-troops.js?v=3.0.29';
+import { viewEquipment, initArmory } from './views-armory.js?v=3.0.29';
+import { viewForge, initForge, applyForgeParams } from './views-forge.js?v=3.0.29';
+import { viewCompare, initCompare, applyCompareParams, stopCompare } from './views-compare.js?v=3.0.29';
+import { viewArena, initArena, applyArenaParams, stopArena } from './views-arena.js?v=3.0.29';
+import { initTactics } from './tactics.js?v=3.0.29';
+import { initSettings } from './settings.js?v=3.0.29';
+import { RELEASES } from './changelog.js?v=3.0.29';
 
 const app = document.getElementById('app');
 const searchInput = document.getElementById('q');
@@ -30,6 +30,9 @@ function parseRoute() {
 function route() {
   if (!db.troops) return;
   const { parts: [section, a, b], params } = parseRoute();
+  stopArena(); /* end any running battle and release its keyboard shortcuts */
+  stopCompare(); /* end any quick-battle playback in the Versus dialog */
+  document.body.classList.remove('builds-open'); /* a dialog left open by Back must not lock scrolling */
   let nav = 'home', html, init = null;
 
   if (!section) {
@@ -111,6 +114,8 @@ app.addEventListener('click', (e) => {
   const cls = e.target.closest('[data-cls]');
   if (cls) {
     state.rosterCls = cls.dataset.cls;
+    /* drop a ?cls= from the address, or it would override this click on redraw */
+    if (location.hash.includes('?')) history.replaceState(null, '', '#/troops');
     rerenderAt(window.scrollY, `[data-cls="${cls.dataset.cls}"]`);
     return;
   }

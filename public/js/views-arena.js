@@ -3,8 +3,8 @@
    Supports 1v1 and 2v2 team battles (ally effects live).
    Phase 1 extras: pause/resume, keyboard controls, win-rate series,
    share links, damage-source breakdown, copy summary. */
-import { db, state, esc, toast, troopPic, findTroop, findExclusive, allCommon } from './core.js?v=3.0.28';
-import { simulateTeamBattle, simulateTeamSeries, battleSideHtml, battleSetupHtml, applyBattleChange, battleDefaults } from './battle.js?v=3.0.28';
+import { db, state, esc, toast, troopPic, findTroop, findExclusive, allCommon } from './core.js?v=3.0.29';
+import { simulateTeamBattle, simulateTeamSeries, battleSideHtml, battleSetupHtml, applyBattleChange, battleDefaults } from './battle.js?v=3.0.29';
 
 /* must match the CSS: .arena__board cells (fluid — positions come from tile offsets) */
 const R = (n) => Math.max(0, Math.round(n));
@@ -30,13 +30,15 @@ function teamDefaults() {
 export function applyArenaParams(params) {
   if (!params || !(params.has('a') || params.has('b'))) return;
   if (!btState) btState = teamDefaults();
-  if (params.has('m')) btState.mode = params.get('m') === '2' ? 2 : 1;
+  btState.mode = params.get('m') === '2' ? 2 : 1;
   const validFx = (v) => allCommon().some((i) => i.name === v) ? v : '';
   const read = (key, xk, fk, sk, idx) => {
     const s = btState[key][idx];
     if (params.has(idx === 0 ? key : key + '2')) {
       const t = findTroop(params.get(idx === 0 ? key : key + '2'));
       if (t) s.troop = t.id;
+      /* a link fully describes this fighter: missing gear means empty slots */
+      s.exclusive = ''; s.effects = ['', '', '', '']; s.stacks = 0;
     }
     const xName = params.get(idx === 0 ? xk : xk + '2');
     if (xName !== null && xName !== undefined && params.has(idx === 0 ? xk : xk + '2')) {
@@ -249,6 +251,8 @@ async function copyText(text) {
 /* ---------- init + playback ---------- */
 let keyRemover = null;
 const removeKeys = () => { if (keyRemover) { keyRemover(); keyRemover = null; } };
+let stopPlayback = null;
+export function stopArena() { if (stopPlayback) stopPlayback(); stopPlayback = null; removeKeys(); }
 
 export function initArena(root) {
   const page = root.querySelector('#arena-page');
@@ -256,6 +260,7 @@ export function initArena(root) {
   const body = page.querySelector('#arena-root');
   if (!btState) btState = teamDefaults();
   let arCancel = null;
+  stopPlayback = () => { if (arCancel) arCancel(); };
 
   const shareUrl = () => location.href.split('#')[0] + arenaHash();
 
@@ -715,6 +720,7 @@ export function initArena(root) {
     /* ---- keyboard ---- */
     const onKey = (e) => {
       if (body.dataset.phase !== 'battle') return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return; /* leave browser shortcuts alone */
       if (e.target instanceof Element && e.target.closest('input, select, textarea')) return;
       if (e.code === 'Space') { e.preventDefault(); togglePause(); }
       else if (e.code === 'KeyR') { e.preventDefault(); start(); }
