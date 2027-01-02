@@ -3,6 +3,12 @@
 
 export const RELEASES = [
   {
+    v: '3.0.35', label: 'Arena audit wrap-up',
+    notes: [
+      'Battle Arena audit complete: Phases 1\u20134 fixed lifecycle, movement, damage math, items, exclusives and the arena UI \u2014 60 automated tests (invariant fuzz + per-phase regressions) now guard every fix, and the site check script validates that all local module imports resolve and every imported helper is exported'
+    ]
+  },
+  {
     v: '3.0.34', label: 'Arena UI & visuals fixes',
     notes: [
       'Arena layout fixed: the 11\u00d711 board now takes the main column on desktop/tablet \u2014 it had collapsed to ~250 px wide beside a huge side panel; tiles and tokens scale with the board and the layout stacks below 900 px',

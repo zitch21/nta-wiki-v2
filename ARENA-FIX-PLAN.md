@@ -85,12 +85,12 @@ Every phase: `npm test` + `npm run check` green, version bump -> push -> verify 
 - [x] 4.14 a11y: unique labels per slot, inert tiles hidden, focus restored on mode toggle, sr-bar aria
 - [x] 4.15 Browser verification pass (1440/1024/768/390, 1v1 + 2v2, controls, share link)
 
-## Phase 5 — Hardening, docs & final release  (release 3.0.35)
-- [ ] 5.1 Permanent invariant tests (dead actors, ghost HP, reach, dmg accounting, durations)
-- [ ] 5.2 Consolidated effect regression suite
-- [ ] 5.3 `scripts/check.mjs`: verify `?v=` module imports resolve + battle exports used by views exist
-- [ ] 5.4 Docs: `NTA-WIKI-HANDOFF.md`, README badge, `changelog.js`, footer
-- [ ] 5.5 Final release: bump, push, poll Actions, verify live (HTML cache reload), clean localStorage
+## Phase 5 — Hardening, docs & final release  (released 3.0.35)
+- [x] 5.1 Permanent invariant tests (dead actors, ghost HP, reach, dmg accounting, durations)
+- [x] 5.2 Consolidated effect regression suite
+- [x] 5.3 `scripts/check.mjs`: verify `?v=` module imports resolve + battle exports used by views exist
+- [x] 5.4 Docs: `NTA-WIKI-HANDOFF.md`, README badge, `changelog.js`, footer
+- [x] 5.5 Final release: bump, push, poll Actions, verify live (HTML cache reload), clean localStorage
 
 ## Decisions (defaults accepted)
 - D1 dodged/parried/blocked basic attack still gives attacker Rage

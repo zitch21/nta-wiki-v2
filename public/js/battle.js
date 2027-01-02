@@ -9,9 +9,9 @@
    1v1 simplifications (stated in the UI): multi-target/AoE collapses to the
    single target and ally effects sit idle. */
 
-import { db, state, esc, findTroop, findExclusive, allCommon } from './core.js?v=3.0.34';
-import { potState, seasonTotals } from './potential.js?v=3.0.34';
-import { effectCategory } from './advisor.js?v=3.0.34';
+import { db, state, esc, findTroop, findExclusive, allCommon } from './core.js?v=3.0.35';
+import { potState, seasonTotals } from './potential.js?v=3.0.35';
+import { effectCategory } from './advisor.js?v=3.0.35';
 
 /* ---------- helpers ---------- */
 const rng = Math.random;

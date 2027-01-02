@@ -287,11 +287,58 @@ function checkImages() {
   }
 }
 
+/* ---------- module imports / exports ---------- */
+function checkModules() {
+  const jsDir = path.join(ROOT, 'public', 'js');
+  const indexPath = path.join(ROOT, 'public', 'index.html');
+  if (!fs.existsSync(jsDir)) { fail('modules: public/js not found'); return; }
+  if (!fs.existsSync(indexPath)) { fail('modules: public/index.html not found'); return; }
+  const files = fs.readdirSync(jsDir).filter((f) => f.endsWith('.js'));
+  const sources = new Map(files.map((f) => [f, fs.readFileSync(path.join(jsDir, f), 'utf8')]));
+  const exportedNames = (src) => {
+    const names = new Set();
+    for (const m of src.matchAll(/export\s+(?:async\s+)?(?:function|const|let|var|class)\s+([A-Za-z_$][\w$]*)/g)) names.add(m[1]);
+    for (const m of src.matchAll(/export\s*\{([^}]*)\}/g)) {
+      for (const part of m[1].split(',')) {
+        const t = part.trim();
+        if (!t) continue;
+        const asM = t.match(/\bas\s+([A-Za-z_$][\w$]*)$/);
+        names.add(asM ? asM[1] : t);
+      }
+    }
+    return names;
+  };
+  let importCount = 0, problems = 0;
+  for (const [file, src] of sources) {
+    for (const m of src.matchAll(/import\s*(?:\{([^}]*)\}|([A-Za-z_$][\w$]*))?\s*from\s*['"](\.\/[^'"]+)['"]/g)) {
+      const spec = m[3];
+      const target = spec.replace(/\?.*$/, '').replace(/^\.\//, '');
+      if (!sources.has(target)) { fail(`modules: ${file} imports missing file ${spec}`); problems++; continue; }
+      importCount++;
+      if (m[1]) {
+        const ex = exportedNames(sources.get(target));
+        for (const part of m[1].split(',')) {
+          const t = part.trim();
+          if (!t) continue;
+          const orig = t.split(/\s+as\s+/)[0].trim();
+          if (!ex.has(orig)) { fail(`modules: ${file} imports ${orig} from ${spec} but ${target} does not export it`); problems++; }
+        }
+      }
+    }
+  }
+  const indexText = fs.readFileSync(indexPath, 'utf8');
+  for (const m of indexText.matchAll(/(?:src|href)="((?:js|css)\/[^"?#]+)(?:\?[^"]*)?"/g)) {
+    if (!fs.existsSync(path.join(ROOT, 'public', m[1]))) { fail(`modules: index.html references missing ${m[1]}`); problems++; }
+  }
+  if (!problems) pass(`modules: ${importCount} local import(s) resolve; every imported name is exported; index.html assets exist`);
+}
+
 /* ---------- run ---------- */
 checkVersions();
 checkTroops();
 checkEquipment();
 checkImages();
+checkModules();
 
 if (failures > 0) {
   console.log(`\nRESULT: FAIL (${failures} failed check(s))`);
