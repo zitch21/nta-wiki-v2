@@ -5,8 +5,8 @@
    maximum damage, 1v1 burst, solo survivability and crowd survivability —
    then writes a verdict, per-effect reads, warnings and next-pick advice. */
 
-import { db, esc, bar, allCommon, findExclusive } from './core.js?v=3.1.11';
-import { POTENTIAL, potState, potUsed, seasonTotals } from './potential.js?v=3.1.11';
+import { db, esc, bar, allCommon, findExclusive } from './core.js?v=3.1.12';
+import { POTENTIAL, potState, potUsed, seasonTotals } from './potential.js?v=3.1.12';
 
 /* ------------------------------------------------------------
    The rulebook.
@@ -68,7 +68,7 @@ const COMMON_META = {
 
 const WEAPON_META = {
   'Spear': { a: { dm: 1.2, d1: .8 }, t: ['reach'], r: 'Stab reaches 1 tile deeper, and every target hit banks 15% Dodge \u2014 safety through reach.' },
-  'Lance': { a: { dm: 2.2 }, t: ['formation'], r: 'Project scales with nearby allies (cap 40\u00d7level) \u2014 strongest inside a formation, weakest alone.' },
+  'Lance': { a: { dm: 2.2 }, t: ['formation'], r: 'Project adds (allied soldier count \u00d7 own level) true damage, capped at 40 \u2014 strongest inside a full formation, weakest alone.' },
   'Dagger-axe': { a: { ao: 1, ut: 1, dN: .6 }, t: ['control'], r: 'Disarm strips up to 4 enemies around the target \u2014 control before damage.' },
   'Modao Saber': { a: { bu: 2.2, dm: 1.4 }, t: ['opener'], r: 'Erratic Attack rolls wild damage; Steady Attack forces the max roll on the first 3 swings and after every kill.' },
   'Two-handed Sword': { a: { ao: 1.6, he: 1.2 }, t: ['bleed'], r: 'Whirlwind bleeds up to 12 targets and feeds you 40% of the bleed as HP.' },

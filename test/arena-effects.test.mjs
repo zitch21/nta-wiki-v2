@@ -466,6 +466,138 @@ test('3.32 Guardian Sword shields for 80% of damage dealt, never overkill', () =
   }
 });
 
+test('3.46 Saber&Shield ally shield targets the lowest absolute HP ally (E14)', () => {
+  /* Longbowman 128/128 is the lowest absolute HP ally,
+     even though Heavy Shield 833/895 is the lowest HP%. */
+  const shield = runSeededTeam(1,
+    [makeSetup('saber-shield-soldier'), makeSetup('longbowman'), makeSetup('heavy-shield-soldier')],
+    [makeSetup('long-swordsman'), makeSetup('long-swordsman'), makeSetup('long-swordsman')]);
+  assert.deepEqual(eventProblems(shield), []);
+  const castIdx = shield.events.findIndex((e) => e.unit === 'a0' && /raises shields on itself and/.test(e.text));
+  assert.ok(castIdx > 0);
+  const cast = shield.events[castIdx], castPre = shield.events[castIdx - 1];
+  assert.equal(cast.r, 4);
+  assert.match(cast.text, /raises shields on itself and Longbowman for 3 rounds/);
+  assert.equal(cast.units.a1.shield - castPre.units.a1.shield, 80, 'Longbowman a1 receives the ally shield');
+  assert.equal(cast.units.a2.shield - castPre.units.a2.shield, 0, 'Heavy Shield a2 does not');
+});
+
+test('3.47 Cureblade ally heal targets the lowest absolute HP ally (E14)', () => {
+  /* at r5 Longbowman has 112/128 HP vs Heavy Shield 771/895: absolute HP picks Longbowman.
+     pre-fix HP% picked Heavy Shield (771/895 < 112/128). */
+  const cure = runSeededTeam(1,
+    [makeSetup('long-swordsman', { effects: ['Cureblade', '', '', ''] }), makeSetup('longbowman'), makeSetup('heavy-shield-soldier')],
+    [makeSetup('long-swordsman'), makeSetup('long-swordsman'), makeSetup('long-swordsman')]);
+  assert.deepEqual(eventProblems(cure), []);
+  const cureR5 = cure.events.filter((e) => e.r === 5 && /Cureblade \(from Long Swordsman\)/.test(e.text));
+  assert.equal(cureR5.length, 1);
+  assert.match(cureR5[0].text, /^Longbowman recovers 7 HP \(Cureblade \(from Long Swordsman\)\)\.$/);
+  const curePre = cure.events[cure.events.indexOf(cureR5[0]) - 1];
+  assert.ok(curePre.units.a1.hp < curePre.units.a2.hp, 'Longbowman has the lower absolute HP at r5');
+});
+
+test('3.48 Inspire picks the ally with the fewest active buffs, then lowest absolute HP (E14)', () => {
+  /* at r7 Heavy Shield (661/895, 1 active stance buff) has the lower HP% while Longbowman
+     (99/128, 0 buffs) has the lower absolute HP; data says lowest buffs, so Longbowman is chosen. */
+  const insp = runSeededTeam(1,
+    [makeSetup('hunter'), makeSetup('heavy-shield-soldier'), makeSetup('longbowman')],
+    [makeSetup('long-swordsman'), makeSetup('long-swordsman'), makeSetup('long-swordsman')]);
+  assert.deepEqual(eventProblems(insp), []);
+  const inspR2 = insp.events.find((e) => e.unit === 'a0' && e.r === 2 && /Hunter Inspires itself and /.test(e.text));
+  assert.ok(inspR2);
+  assert.match(inspR2.text, /Hunter Inspires itself and Longbowman — ATK \+15% for 3 rounds\./);
+  const inspR7Idx = insp.events.findIndex((e) => e.unit === 'a0' && e.r === 7 && /Hunter Inspires itself and /.test(e.text));
+  assert.ok(inspR7Idx > 0);
+  const inspR7 = insp.events[inspR7Idx], inspPre = insp.events[inspR7Idx - 1];
+  assert.match(inspR7.text, /Hunter Inspires itself and Longbowman — ATK \+15% for 3 rounds\./);
+  assert.ok(inspPre.units.a1.stance > 0, 'Heavy Shield has an active stance buff');
+  assert.equal(inspPre.units.a2.stance, 0);
+  assert.ok(inspPre.units.a1.hp > inspPre.units.a2.hp);
+  assert.ok(inspPre.units.a1.hp / inspPre.units.a1.hpMax < inspPre.units.a2.hp / inspPre.units.a2.hpMax,
+    'the buffed ally has the lower HP% - fewest buffs must win');
+});
+
+test('3.49 a dodged attack does not consume Charge block (E15)', () => {
+  const res = runSeeded1v1(1,
+    makeSetup('spear-shield-soldier', { exclusive: 'Long Spear', effects: ['Dodge Boots', '', '', ''] }),
+    makeSetup('heavy-shield-soldier'));
+  assert.deepEqual(eventProblems(res), []);
+  const dodge17 = res.events.find((e) => e.r === 17 && e.fx && e.fx.type === 'dodge' && e.fx.on === 'a0');
+  assert.ok(dodge17, 'a0 dodges the r17 attack');
+  assert.equal(dodge17.units.a0.block, 1, 'dodge must not consume the Charge block');
+  assert.ok(!res.events.some((e) => e.r === 17 && e.fx && e.fx.type === 'block' && e.fx.on === 'a0'), 'r17 is a dodge, not a block');
+  const block18 = res.events.find((e) => e.r === 18 && e.fx && e.fx.type === 'block' && e.fx.on === 'a0');
+  assert.ok(block18, 'the block is still spent on the next landed attack (r18)');
+  assert.equal(block18.units.a0.block, 0);
+});
+
+test('3.50 Jade Pendant guard reaches each ally within 3 tiles (two guards in 3v3) (E16)', () => {
+  const res = runSeededTeam(1,
+    [makeSetup('heavy-shield-soldier', { effects: ['Jade Pendant', '', '', ''] }), makeSetup('hammer-shield-soldier', { effects: ['Jade Pendant', '', '', ''] }), makeSetup('crossbowman')],
+    [makeSetup('longbowman', { effects: ['Dodge Boots', '', '', ''] }), makeSetup('crossbowman'), makeSetup('heavy-shield-soldier')]);
+  assert.deepEqual(eventProblems(res), []);
+  const guards = res.events.filter((e) => e.fx && e.fx.type === 'guard' && e.fx.on === 'a2');
+  assert.equal(guards.length, 2, 'Crossbowman a2 should be guarded twice');
+  assert.deepEqual(guards.map((e) => e.r), [3, 8]);
+  for (const g of guards) assert.match(g.text, /Jade Pendant guard absorbs the active skill/);
+});
+
+test('3.51 Golden Axe shield-strike budget resets after Collide shatters the shield (E18)', () => {
+  const res = runSeededTeam(1,
+    [makeSetup('heavy-cavalry')],
+    [makeSetup('longbowman', { effects: ['Golden Axe', '', '', ''] }), makeSetup('hunter')]);
+  assert.deepEqual(eventProblems(res), []);
+  const shatterIdx = res.events.findIndex((e) => e.r === 5 && /Collide shatters .* shield/.test(e.text));
+  assert.ok(shatterIdx > 0, 'Collide shatters b0 shield in r5');
+  assert.equal(res.events[shatterIdx].fx.label, 'SHIELD BROKEN');
+  const hitIdx = res.events.findIndex((e, i) => i > shatterIdx && e.r === 5 && e.unit === 'b0' && e.fx && e.fx.type === 'hit' && /Golden Axe shield-strike/.test(e.text));
+  assert.ok(hitIdx > 0, 'b0 attacks again in r5 after the shatter');
+  const hit = res.events[hitIdx], pre = res.events[hitIdx - 1];
+  assert.equal(pre.units.b0.shield, 0);
+  assert.match(hit.text, /Golden Axe shield-strike \+78 shield/);
+  assert.equal(hit.units.b0.shield - pre.units.b0.shield, 78);
+});
+
+test('3.52 active skills stay at their grid range even when Meteor Hammer extends ATK Range (E19)', () => {
+  const res = runSeeded1v1(1,
+    makeSetup('dagger-axe-soldier', { effects: ['Meteor Hammer', '', '', ''] }),
+    makeSetup('improved-crossbowman'));
+  assert.deepEqual(eventProblems(res), []);
+  const hits = res.events.filter((e) => e.fx && e.fx.skill === 'Disarm' && e.fx.type === 'hit');
+  assert.ok(hits.length >= 1, 'Disarm expected');
+  for (const h of hits) {
+    const d = D(h.pos[h.fx.by], h.pos[h.fx.on]);
+    assert.ok(d <= 2, `r${h.r}: Disarm is range 2, cast at distance ${d}`);
+  }
+  assert.equal(hits[0].r, 5);
+  assert.equal(D(hits[0].pos[hits[0].fx.by], hits[0].pos[hits[0].fx.on]), 2);
+});
+
+test('3.53 Lancer Project counts all living allies and follows the data bonus (E28)', () => {
+  const res = runSeededTeam(1,
+    [makeSetup('lancer', { exclusive: 'Lance' }), makeSetup('heavy-shield-soldier'), makeSetup('longbowman')],
+    [makeSetup('heavy-shield-soldier'), makeSetup('heavy-shield-soldier'), makeSetup('heavy-shield-soldier')]);
+  assert.deepEqual(eventProblems(res), []);
+  const proj = res.events.filter((e) => e.fx && e.fx.skill === 'Project' && e.fx.type === 'hit' && e.fx.by === 'a0');
+  assert.ok(proj.length >= 5);
+  const first = proj[0];
+  assert.equal(first.r, 5);
+  assert.match(first.text, /Project \(\+12 from 2 allies nearby\): 55 dmg \+ 12 true/);
+  assert.equal(first.fx.dmg, 67);
+  const pre = res.events[res.events.indexOf(first) - 1];
+  assert.equal(pre.units[first.fx.on].hp - first.units[first.fx.on].hp, 67);
+  const later = proj.find((e) => e.r === 23);
+  assert.ok(later);
+  assert.match(later.text, /Project \(\+6 from 1 ally nearby\)/);
+  for (const p of proj) {
+    const m = /Project \(\+(\d+) from (\d+) all(?:y|ies) nearby\)/.exec(p.text);
+    assert.ok(m, `unexpected Project text: ${p.text}`);
+    const livingAllies = ['a1', 'a2'].filter((k) => p.units[k] && p.units[k].hp > 0).length;
+    assert.equal(+m[2], livingAllies, `r${p.r}: Project ally count equals living allies`);
+    assert.equal(+m[1], Math.min(40, 6 * livingAllies), `r${p.r}: Project bonus`);
+  }
+});
+
 test('3.33 a dead Ring of Burning Heart holder stops splashing', () => {
   let splashes = 0, deadHolders = 0;
   for (let s = 1; s <= 40; s++) {

@@ -9,10 +9,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  battle, makeSetup, runSeeded1v1, runSeededTeam, TROOPS, EXCLUSIVES,
+  battle, seed, makeSetup, runSeeded1v1, runSeededTeam, TROOPS, EXCLUSIVES,
   eventProblems, eventsMatching, mulberry32, randomSetup
 } from './helpers/probe.mjs';
 
+const D = (a, b) => Math.abs(a.r - b.r) + Math.abs(a.c - b.c);
 const unitKeys = (res) => Object.keys(res.units);
 const intSnapshots = (res) => res.events.every((e) => unitKeys(res).every((k) => {
   const u = e.units[k];
@@ -357,4 +358,132 @@ test('1.13 Copper Shield / Battle Axe flare at the DoT HP-loss moment, logged af
     assert.ok(attackCross >= 3, `${name}: expected at least 3 attack crossings, got ${attackCross}`);
     assert.ok(flares >= 3, `${name}: expected at least 3 flare events, got ${flares}`);
   }
+});
+
+test('1.14 Shield cast keeps Jade Pendant expiry; shield components fade on their own timers (E8)', () => {
+  /* pre-fix: Wood Shield's 3-round cast replaced the shared expiry, so the Jade Pendant
+     10-round shield on a0 never faded on its own and the r8 fade took the wrong shield. */
+  const res = runSeededTeam(1,
+    [makeSetup('saber-shield-soldier'), makeSetup('heavy-shield-soldier', { effects: ['Jade Pendant', '', '', ''] })],
+    [makeSetup('heavy-shield-soldier'), makeSetup('heavy-shield-soldier')]);
+  assert.deepEqual(eventProblems(res), []);
+  const fades = res.events.filter((e) => e.unit === 'a0' && /shield fades after/.test(e.text));
+  const shortFade = fades.find((e) => e.r === 8 && /after 3 rounds/.test(e.text));
+  assert.ok(shortFade, 'a0 3-round shield fade expected at r8');
+  assert.equal(shortFade.units.a0.shield, 48, 'Jade Pendant 10-round shield remains after the 3-round shield fades');
+  const longFade = fades.find((e) => e.r === 10 && /after 10 rounds/.test(e.text));
+  assert.ok(longFade, 'a0 Jade Pendant 10-round shield fade expected at r10');
+  assert.equal(longFade.units.a0.shield, 0, 'all shields gone after the 10-round fade');
+});
+
+test('1.15 Spear dodge lasts 3 full rounds after the casting round (E9)', () => {
+  const res = runSeeded1v1(1, makeSetup('longspearman', { exclusive: 'Spear' }), makeSetup('heavy-shield-soldier'));
+  assert.deepEqual(eventProblems(res), []);
+  const buff = res.events.find((e) => e.unit === 'a0' && /gains 15% Dodge for 3 rounds/.test(e.text));
+  assert.ok(buff, 'Spear dodge buff expected');
+  assert.equal(buff.r, 4);
+  assert.equal(buff.units.a0.dodgeTurns, 3);
+  /* the rest of the casting round must not count as one of the 3 rounds */
+  for (const e of res.events.filter((x) => x.r === 4 && x.unit !== 'a0')) {
+    assert.equal(e.units.a0.dodgeTurns, 3, `r4 snapshot after the cast still shows 3 dodge rounds (${e.text.slice(0, 40)})`);
+  }
+  for (const rr of [5, 6]) {
+    const evs = res.events.filter((e) => e.r === rr);
+    assert.equal(evs[evs.length - 1].units.a0.dodgePct, 15, `round ${rr} should still have Spear dodge`);
+  }
+  const r7 = res.events.filter((e) => e.r === 7);
+  assert.equal(r7[r7.length - 1].units.a0.dodgePct, 0, 'dodge expires by round 7');
+});
+
+test('1.16 Draw reload cannot be bypassed by an Hourglass second action (E12)', () => {
+  const res = runSeeded1v1(1, makeSetup('improved-crossbowman', { effects: ['Hourglass', '', '', ''] }), makeSetup('heavy-shield-soldier'));
+  assert.deepEqual(eventProblems(res), []);
+  const procs = res.events.filter((e) => e.unit === 'a0' && /Hourglass grants a second action/.test(e.text));
+  assert.equal(procs.length, 0, 'a Draw shooter that just fired must reload instead of taking an Hourglass shot');
+  const hitsR2 = res.events.filter((e) => e.r === 2 && e.fx && e.fx.type === 'hit' && e.fx.by === 'a0');
+  assert.equal(hitsR2.length, 1, 'only one shot in round 2');
+  assert.ok(res.events.some((e) => e.r === 3 && e.unit === 'a0' && /reloading \(Draw\)/.test(e.text)));
+  assert.ok(res.events.some((e) => e.r === 4 && e.fx && e.fx.type === 'hit' && e.fx.by === 'a0'), 'shoots again after reloading');
+});
+
+test('1.17 Equestrian Archery fizzles and keeps Rage when no landing tile exists (E20)', () => {
+  const res = runSeededTeam(1,
+    [makeSetup('bow-cavalry'), makeSetup('bow-cavalry'), makeSetup('bow-cavalry')],
+    [makeSetup('longbowman'), makeSetup('crossbowman'), makeSetup('heavy-shield-soldier')]);
+  assert.deepEqual(eventProblems(res), []);
+  const r9 = res.events.filter((e) => e.unit === 'a0' && e.r === 9);
+  assert.ok(r9.some((e) => /Equestrian Archery finds no lane/.test(e.text)), 'blocked Equestrian charge logs a note');
+  assert.ok(!r9.some((e) => e.fx && e.fx.skill === 'Equestrian Archery'), 'no Equestrian shots when the charge is blocked');
+  const r8Last = res.events.filter((e) => e.r === 8).pop();
+  const r9Last = r9[r9.length - 1];
+  assert.equal(r8Last.units.a0.rage, r8Last.units.a0.rageMax);
+  assert.equal(r9Last.units.a0.rage, r8Last.units.a0.rage, 'Rage must be kept when the charge is blocked');
+});
+
+test('1.18 Shield Stance and stun timers both tick in the same lost round (E21)', () => {
+  const res = runSeeded1v1(1, makeSetup('heavy-shield-soldier', { exclusive: 'Heavy Shield' }), makeSetup('toxibowman', { exclusive: 'Toxibow · Torment' }));
+  assert.deepEqual(eventProblems(res), []);
+  const r8 = res.events.filter((e) => e.unit === 'a0' && e.r === 8);
+  assert.ok(r8.some((e) => e.k === 'stun' && /is stunned/.test(e.text)), 'a0 is stunned in r8');
+  const stance = r8.find((e) => e.k === 'stance' && /holds Shield Stance/.test(e.text));
+  assert.ok(stance, 'Shield Stance must still decrement during the stunned round');
+  assert.equal(stance.units.a0.stance, 0);
+  assert.ok(!res.events.some((e) => e.unit === 'a0' && e.r === 9 && e.k === 'stance'), 'stance already expired in r8');
+});
+
+test('1.19 Inspire consumed by a cast-round Hourglass attack lasts 3 attacks total (E22)', () => {
+  const res = runSeeded1v1(2, makeSetup('hunter', { effects: ['Hourglass', '', '', ''] }), makeSetup('heavy-shield-soldier'));
+  assert.deepEqual(eventProblems(res), []);
+  assert.ok(res.events.some((e) => e.unit === 'a0' && e.r === 11 && /Hunter Inspires itself/.test(e.text)));
+  assert.ok(res.events.some((e) => e.unit === 'a0' && e.r === 11 && /Hourglass grants a second action/.test(e.text)), 'cast-round Hourglass proc expected');
+  const hitR11 = res.events.find((e) => e.unit === 'a0' && e.r === 11 && e.fx && e.fx.type === 'hit');
+  assert.ok(hitR11);
+  assert.equal(hitR11.units.a0.inspire, 3, 'cast-round Hourglass attack gets the full Inspire buff');
+  const hitR12 = res.events.find((e) => e.unit === 'a0' && e.r === 12 && e.fx && e.fx.type === 'hit');
+  assert.ok(hitR12);
+  assert.equal(hitR12.units.a0.inspire, 2, 'cast-round Hourglass attack consumed one Inspire round');
+  const hitR14 = res.events.find((e) => e.unit === 'a0' && e.r === 14 && e.fx && e.fx.type === 'hit');
+  assert.ok(hitR14);
+  assert.equal(hitR14.units.a0.inspire, 0, 'Inspire expired after 3 attacks');
+  assert.equal(hitR14.units.a0.atk, 15, 'ATK back to base');
+  const inspiredHits = res.events.filter((e) => e.r >= 11 && e.r <= 14 && e.unit === 'a0' && e.fx && e.fx.type === 'hit' && e.units.a0.inspire > 0);
+  assert.equal(inspiredHits.length, 3, 'exactly 3 inspired attacks in the r11-r14 window');
+});
+
+test('1.20 Charge / Leap Slash / Unbridled Dance never land beyond their move bound (E23)', () => {
+  const A = [{"troop":"hammer-shield-soldier","exclusive":"Iron Hammer","effects":["Billhook","Pure Gold Shield","Leech Sword",""],"stacks":0},{"troop":"heavy-cavalry","exclusive":"Sledge Hammer","effects":["Helmet of Calmness","Golden Axe","",""],"stacks":0},{"troop":"lancer","exclusive":"Lance","effects":["Rattan Shield","Spiked Mace","Bloodrage Belt","Dodge Boots"],"stacks":0}];
+  const B = [{"troop":"saber-shield-soldier","exclusive":"","effects":["Leech Sword","Obsidian Armor","Rattan Shield",""],"stacks":0},{"troop":"crossbowman","exclusive":"","effects":["Copper Shield","Lethal Umbrella","Rattan Shield","Leech Sword"],"stacks":0},{"troop":"spear-shield-soldier","exclusive":"Long Spear","effects":["Helmet of Calmness","Sunfire Armor","Time Flag",""],"stacks":0}];
+  const res = runSeededTeam(64 * 99991 + 1, A, B);
+  assert.deepEqual(eventProblems(res), []);
+  const LIMITS = { Charge: 5, 'Leap Slash': 5, 'Unbridled Dance': 4 };
+  for (let i = 1; i < res.events.length; i++) {
+    const e = res.events[i], p = res.events[i - 1];
+    if (!(e.fx && LIMITS[e.fx.skill] && e.fx.by)) continue;
+    const mv = D(p.pos[e.fx.by], e.pos[e.fx.by]);
+    assert.ok(mv <= LIMITS[e.fx.skill], `r${e.r} ${e.fx.by} ${e.fx.skill} moved ${mv} tiles (max ${LIMITS[e.fx.skill]})`);
+  }
+  /* audit repro: b2's r5 Charge would have to land 6 tiles away, so it is blocked instead */
+  assert.ok(res.events.some((e) => e.unit === 'b2' && e.r === 5 && /Charge finds no lane — the charge is blocked/.test(e.text)), 'blocked charge note at r5');
+  assert.ok(!res.events.some((e) => e.r === 5 && e.fx && e.fx.skill === 'Charge' && e.fx.by === 'b2'), 'b2 does not charge 6 tiles at r5');
+  /* positive: Charge still executes when a legal landing tile is within 5 tiles */
+  const ok = runSeeded1v1(1, makeSetup('spear-shield-soldier', { exclusive: 'Long Spear' }), makeSetup('heavy-shield-soldier'));
+  assert.ok(ok.events.some((e) => e.fx && e.fx.skill === 'Charge' && e.fx.type === 'hit'), 'Charge still lands when in range');
+});
+
+test('1.21 series HP% averages divide by the built team size when an invalid slot is dropped (E27)', () => {
+  const A = makeSetup('long-swordsman'), B = makeSetup('heavy-shield-soldier');
+  seed(123);
+  const badA = battle.simulateTeamSeries([A, { troop: 'nope' }], [B], 3, 'avg');
+  seed(123);
+  const cleanA = battle.simulateTeamSeries([A], [B], 3, 'avg');
+  assert.ok(badA && cleanA);
+  assert.equal(badA.hpA, cleanA.hpA);
+  assert.ok(Math.abs(cleanA.hpA - 2.080327868852459) < 1e-12);
+  assert.equal(badA.hpB, cleanA.hpB);
+  seed(123);
+  const badB = battle.simulateTeamSeries([A], [B, { troop: 'nope' }], 3, 'avg');
+  seed(123);
+  const cleanB = battle.simulateTeamSeries([A], [B], 3, 'avg');
+  assert.equal(badB.hpB, cleanB.hpB);
+  assert.equal(badB.a, cleanB.a);
 });

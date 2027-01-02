@@ -289,6 +289,183 @@ test('3.35 Shield-heavy seed scan: dmgBy components >= 0, totals reconcile, no n
   assert.ok(absorbedHits >= 100, `expected many absorbed hits, got ${absorbedHits}`);
 });
 
+test('3.36 Flying Guillotine execution banks the Steady Attack max-roll charge (E7)', () => {
+  const res = runSeededTeam(1,
+    [makeSetup('modao-soldier', { exclusive: 'Modao Saber', effects: ['Flying Guillotine', '', '', ''] }), makeSetup('longspearman')],
+    [makeSetup('heavy-shield-soldier'), makeSetup('heavy-shield-soldier')]);
+  assert.deepEqual(eventProblems(res), []);
+  const exec = res.events.find((e) => e.fx && e.fx.type === 'exec' && e.fx.by === 'a0');
+  assert.ok(exec, 'execution expected');
+  assert.equal(exec.r, 23);
+  const next = res.events.slice(res.events.indexOf(exec) + 1).find((e) => e.fx && e.fx.type === 'hit' && e.fx.by === 'a0');
+  assert.ok(next && next.r === 24, 'next a0 hit after the execution');
+  assert.match(next.text, /Steady Attack: max roll/);
+  assert.equal(next.fx.dmg, 46, 'max-roll Steady Attack hit after an execution kill');
+});
+
+test('3.37 Flying Guillotine execution runs the Spiked Mace kill nova (E7)', () => {
+  const res = runSeededTeam(1,
+    [makeSetup('modao-soldier', { exclusive: 'Modao Saber', effects: ['Flying Guillotine', 'Spiked Mace', '', ''] }), makeSetup('longspearman')],
+    [makeSetup('heavy-shield-soldier'), makeSetup('heavy-shield-soldier'), makeSetup('heavy-shield-soldier')]);
+  assert.deepEqual(eventProblems(res), []);
+  const exec = res.events.find((e) => e.fx && e.fx.type === 'exec' && e.fx.by === 'a0');
+  assert.ok(exec && exec.r === 19);
+  const nova = res.events.find((e) => /Spiked Mace detonates/.test(e.text));
+  assert.ok(nova, 'Spiked Mace nova expected after an execution kill');
+  assert.equal(nova.r, 19);
+  assert.equal(nova.fx.type, 'dot');
+  assert.equal(nova.fx.label, 'SPIKED MACE');
+  assert.deepEqual(nova.fx.on, ['b1', 'b2']);
+  assert.equal(nova.fx.amt, 41);
+  const prev = res.events[res.events.indexOf(nova) - 1];
+  for (const k of ['b1', 'b2']) assert.equal(prev.units[k].hp - nova.units[k].hp, 41, `${k} took the Spiked Mace nova`);
+  assert.ok(res.teams.a.dmgBy.proc >= 41 * 2);
+  assert.equal(res.teams.a.dmg, sumBy(res.teams.a));
+});
+
+test('3.38 Darksteel Staff shield is 40% of true damage actually dealt, after Lamellar/absorbs (E10)', () => {
+  const res = runSeeded1v1(1,
+    makeSetup('long-swordsman', { effects: ['Darksteel Staff', '', '', ''] }),
+    makeSetup('heavy-shield-soldier', { effects: ['Lamellar Cuirass', '', '', ''] }));
+  assert.deepEqual(eventProblems(res), []);
+  const i = res.events.findIndex((e) => e.unit === 'a0' && /Darksteel/.test(e.text));
+  assert.ok(i > 0);
+  const e = res.events[i], p = res.events[i - 1];
+  assert.equal(e.r, 3);
+  assert.match(e.text, /Darksteel first strike \+165 true/);
+  assert.match(e.text, /Darksteel shield \+0/);
+  assert.equal(e.units.a0.shield, p.units.a0.shield, 'no shield when Lamellar absorbed the true portion');
+  assert.equal(e.units.a0.shield, 0);
+  /* positive case: with no Lamellar in the way, the true damage lands and 40% of it is shielded */
+  const res2 = runSeeded1v1(1,
+    makeSetup('long-swordsman', { effects: ['Darksteel Staff', '', '', ''] }),
+    makeSetup('heavy-shield-soldier'));
+  assert.deepEqual(eventProblems(res2), []);
+  const i2 = res2.events.findIndex((e) => e.unit === 'a0' && /Darksteel/.test(e.text));
+  assert.ok(i2 > 0);
+  const d2 = res2.events[i2], p2 = res2.events[i2 - 1];
+  const m = /Darksteel first strike \+(\d+) true, Darksteel shield \+(\d+)/.exec(d2.text);
+  assert.ok(m, `unexpected Darksteel text: ${d2.text}`);
+  assert.equal(+m[1], 157);
+  assert.equal(+m[2], R(157 * 0.4));
+  assert.equal(d2.units.a0.shield - p2.units.a0.shield, 63);
+});
+
+test('3.39 Battle Axe +18 ATK is added before disarm/ATK multipliers (E11)', () => {
+  const res = runSeeded1v1(1, makeSetup('dagger-axe-soldier'), makeSetup('heavy-shield-soldier', { effects: ['Battle Axe', '', '', ''] }));
+  assert.deepEqual(eventProblems(res), []);
+  const surge = res.events.find((e) => e.unit === 'b0' && e.r === 23 && /surges — Battle Axe/.test(e.text));
+  assert.ok(surge);
+  assert.equal(surge.units.b0.disarm, 2);
+  assert.equal(surge.units.b0.atk, 7, 'round((16 + 18) * 0.20) = 7 while disarmed');
+  const guts = res.events.find((e) => e.r === 27 && /Disarm guts .* ATK by 80%/.test(e.text));
+  assert.ok(guts);
+  assert.equal(guts.units.b0.atk, 7);
+  assert.equal(guts.units.b0.disarm, 3);
+  const hit27 = res.events.find((e) => e.r === 27 && e.unit === 'b0' && e.fx && e.fx.type === 'hit');
+  assert.ok(hit27);
+  assert.equal(hit27.fx.dmg, 7, 'disarmed Battle Axe basic hits for 7, not 21');
+  const hit30 = res.events.find((e) => e.r === 30 && e.unit === 'b0' && e.fx && e.fx.type === 'hit');
+  assert.ok(hit30);
+  assert.equal(hit30.units.b0.atk, 34);
+  assert.equal(hit30.fx.dmg, 34);
+});
+
+test('3.40 Leech Sword overflow under heal-cut only shields the post-cut overheal (E17)', () => {
+  const res = runSeeded1v1(1,
+    makeSetup('long-swordsman', { effects: ['Leech Sword', '', '', ''] }),
+    makeSetup('toxibowman', { exclusive: 'Toxibow · Agony' }));
+  assert.deepEqual(eventProblems(res), []);
+  const hits = res.events.filter((e) => e.unit === 'a0' && [4, 5, 6].includes(e.r) && e.fx && e.fx.type === 'hit');
+  assert.equal(hits.length, 3, 'a0 attacks in r4, r5 and r6');
+  for (const e of hits) {
+    const p = res.events[res.events.indexOf(e) - 1];
+    assert.ok(p.units.a0.healCut > 0, `r${e.r}: a0 is under 90% heal-cut`);
+    assert.equal(e.units.a0.shield, 0, `r${e.r}: heal-cut loss must not become Leech Sword shield overflow`);
+  }
+  const whirlwind = hits[0];
+  assert.equal(whirlwind.fx.skill, 'Whirlwind');
+  const p4 = res.events[res.events.indexOf(whirlwind) - 1];
+  assert.equal(whirlwind.units.a0.hp, p4.units.a0.hp, 'r4: 90% cut of the leech rounds to 0, so nothing is healed');
+});
+
+test('3.41 Long Spear Charge adds its 5%-max-HP bonus as true damage in fx.dmg (E24)', () => {
+  const r24 = runSeeded1v1(1, makeSetup('spear-shield-soldier', { exclusive: 'Long Spear' }), makeSetup('heavy-shield-soldier'));
+  assert.deepEqual(eventProblems(r24), []);
+  const i24 = r24.events.findIndex((e) => e.fx && e.fx.type === 'hit' && e.fx.skill === 'Charge');
+  assert.ok(i24 > 0);
+  const c = r24.events[i24], cp = r24.events[i24 - 1];
+  assert.equal(c.r, 5);
+  assert.match(c.text, /Charge \(\+43 from Long Spear\): 10 dmg \+ 43 true/);
+  assert.equal(c.fx.dmg, 53);
+  assert.equal(cp.units[c.fx.on].hp - c.units[c.fx.on].hp, 53, 'Charge HP delta must equal fx.dmg');
+});
+
+test('3.42 Great Sword Leap Slash adds 10%-lost-HP true damage in fx.dmg (E25)', () => {
+  const r25 = runSeeded1v1(1, makeSetup('sword-cavalry', { exclusive: 'Great Sword' }), makeSetup('heavy-shield-soldier'));
+  assert.deepEqual(eventProblems(r25), []);
+  const i25 = r25.events.findIndex((e) => e.fx && e.fx.type === 'hit' && e.fx.skill === 'Leap Slash');
+  assert.ok(i25 > 0);
+  const l = r25.events[i25], lp = r25.events[i25 - 1];
+  assert.equal(l.r, 4);
+  assert.match(l.text, /Leap Slash \(\+15 from 10% of lost HP\): 91 dmg \+ 15 true/);
+  assert.equal(l.fx.dmg, 106);
+  assert.equal(lp.units[l.fx.on].hp - l.units[l.fx.on].hp, 106);
+});
+
+test('3.43 Great Sword chain slash carries the lost-HP bonus and stays within 5 tiles (E25)', () => {
+  const r25c = runSeededTeam(1,
+    [makeSetup('sword-cavalry', { exclusive: 'Great Sword' }), makeSetup('heavy-shield-soldier')],
+    [makeSetup('longbowman'), makeSetup('longbowman'), makeSetup('hunter')]);
+  assert.deepEqual(eventProblems(r25c), []);
+  const chainIdx = r25c.events.findIndex((e) => e.fx && e.fx.type === 'hit' && /chain slash/.test(e.text));
+  assert.ok(chainIdx > 0);
+  const ch = r25c.events[chainIdx], chp = r25c.events[chainIdx - 1];
+  assert.equal(ch.r, 5);
+  assert.match(ch.text, /Leap Slash · 85% chain slash \(\+2 from 10% of lost HP\): 65 dmg \+ 2 true/);
+  assert.equal(ch.fx.dmg, 67);
+  assert.equal(chp.units[ch.fx.on].hp - ch.units[ch.fx.on].hp, 67);
+  assert.ok(D(chp.pos[ch.fx.by], chp.pos[ch.fx.on]) <= 5, 'chain target must be within 5 tiles');
+});
+
+test('3.44 Copper Shield triggers only strictly below 50% HP, not at exactly half (E26)', () => {
+  const res = runSeeded1v1(1, makeSetup('dagger-axe-soldier'), makeSetup('longspearman', { effects: ['Copper Shield', '', '', ''] }));
+  assert.deepEqual(eventProblems(res), []);
+  let exactHalfHit = null;
+  for (let i = 1; i < res.events.length; i++) {
+    const e = res.events[i];
+    if (e.fx && e.fx.type === 'hit' && e.fx.on === 'b0' && e.units.b0.hp > 0 && e.units.b0.hp * 2 === e.units.b0.hpMax) exactHalfHit = e;
+    if (/Copper Shield (save|flares)/.test(e.text || '')) {
+      const p = res.events[i - 1];
+      const hpBefore = p.units[e.unit].hp;
+      assert.ok(hpBefore * 2 < p.units[e.unit].hpMax, `r${e.r}: Copper Shield must not trigger at/above 50% (${hpBefore}/${p.units[e.unit].hpMax})`);
+    }
+  }
+  assert.ok(exactHalfHit, 'deterministic seed should land a hit that leaves b0 at exactly half HP');
+  assert.equal(exactHalfHit.r, 19);
+  assert.equal(exactHalfHit.units.b0.hp, 218);
+  assert.equal(exactHalfHit.units.b0.hpMax, 436);
+  const next = res.events[res.events.indexOf(exactHalfHit) + 1];
+  assert.ok(next && !/Copper Shield/.test(next.text || ''), 'the hit to exactly 50% must not flare Copper Shield');
+  assert.ok(!res.events.some((e) => /Copper Shield (save|flares)/.test(e.text || '')), 'no Copper Shield flare in this battle');
+});
+
+test('3.45 Lamellar Cuirass drain is credited to the wearer team dmgBy.lamellar and total dmg (E29)', () => {
+  const res = runSeeded1v1(1, makeSetup('long-swordsman'), makeSetup('heavy-shield-soldier', { effects: ['Lamellar Cuirass', '', '', ''] }));
+  assert.deepEqual(eventProblems(res), []);
+  assert.equal(res.teams.b.dmgBy.lamellar, 48);
+  assert.equal(res.teams.b.dmgBy.basic, 187);
+  assert.equal(res.teams.b.dmg, 235);
+  assert.equal(res.teams.b.dmg, sumBy(res.teams.b));
+  const ticks = res.events.filter((e) => e.fx && e.fx.label === 'LAMELLAR' && e.unit === 'b0');
+  assert.equal(ticks.length, 16);
+  assert.equal(ticks.reduce((s, e) => s + e.fx.amt, 0), 48);
+  for (const t of ticks) {
+    const p = res.events[res.events.indexOf(t) - 1];
+    assert.equal(p.units.b0.hp - t.units.b0.hp, t.fx.amt, `r${t.r}: Lamellar tick HP loss equals fx.amt`);
+  }
+});
+
 test('3A structural: eventProblems holds (incl. dmg === sum dmgBy) across random 1v1 battles', () => {
   const rand = mulberry32(0x3A3A);
   for (let i = 0; i < 60; i++) {

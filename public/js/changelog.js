@@ -3,6 +3,15 @@
 
 export const RELEASES = [
   {
+    v: '3.1.12', label: 'Arena engine audit fixes (Phase 2 medium/low round)',
+    notes: [
+      'Timer and charge fixes: shield layers fade on their own timers (3-round casts keep Jade Pendant\u2019s 10-round shield); Spear dodge lasts 3 full rounds; Shield Stance ticks during a stun; Inspire\u2019s cast-round Hourglass attack counts as one of its 3 attacks; Charge / Leap Slash / Unbridled Dance never land beyond their move caps; Equestrian Archery fizzles and keeps Rage when no landing tile is within 4',
+      'Damage and proc fixes: Flying Guillotine execution banks Steady Attack\u2019s max roll and runs Spiked Mace\u2019s nova; Darksteel Staff shields 40% of true damage actually dealt (after Lamellar); Battle Axe +18 ATK is added before ATK multipliers; Leech Sword overflowing under heal-cut no longer creates shield; Long Spear Charge (+5% max HP) and Great Sword Leap Slash / chain (+10% lost HP) deal and log their bonus true damage; Copper Shield only triggers strictly below 50%; Lamellar Cuirass drain is credited to its own dmgBy bucket (and shown as Lamellar in the damage breakdown); Hourglass cannot bypass Draw reload',
+      'Targeting and gear fixes: Saber&Shield and Cureblade ally picks use absolute HP; Inspire picks the ally with fewest active buffs (excluding Weaponry classes); active skills stay at their grid range despite Meteor Hammer; a dodged hit no longer consumes Charge block; Golden Axe shield-strike budget resets after Collide shatters the shield; Jade Pendant guard reaches every ally within 3 tiles; Lancer Project counts all living allies per data; series HP% averages divide by the built team size',
+      'Tests: 126 passing (26 new E7\u2013E29 regressions in the damage, effects and lifecycle suites, all red-green verified against the pre-fix engine)'
+    ]
+  },
+  {
     v: '3.1.11', label: 'Arena engine audit fixes (Phase 1 high-severity round)',
     notes: [
       'Shield-absorbed hits split dmgBy atk/true by the pre-shield capped total \u2014 no negative true damage or inflated ATK shares',
