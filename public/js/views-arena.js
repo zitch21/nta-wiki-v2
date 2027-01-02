@@ -3,8 +3,8 @@
    Supports 1v1 and 2v2 team battles (ally effects live).
    Phase 1 extras: pause/resume, keyboard controls, win-rate series,
    share links, damage-source breakdown, copy summary. */
-import { db, state, esc, toast, troopPic, findTroop, findExclusive, allCommon } from './core.js?v=3.0.33';
-import { simulateTeamBattle, simulateTeamSeries, battleSideHtml, battleSetupHtml, applyBattleChange, battleDefaults } from './battle.js?v=3.0.33';
+import { db, state, esc, toast, troopPic, findTroop, findExclusive, allCommon } from './core.js?v=3.0.34';
+import { simulateTeamBattle, simulateTeamSeries, battleSideHtml, battleSetupHtml, applyBattleChange, battleDefaults } from './battle.js?v=3.0.34';
 
 /* must match the CSS: .arena__board cells (fluid — positions come from tile offsets) */
 const R = (n) => Math.max(0, Math.round(n));
@@ -67,8 +67,7 @@ function arenaHash() {
     const suf = idx === 0 ? '' : '2';
     parts.push(`${key}${suf}=${enc(s.troop)}`);
     if (s.exclusive) parts.push(`${xk}${suf}=${enc(s.exclusive)}`);
-    const fx = s.effects.filter(Boolean);
-    if (fx.length) parts.push(`${fk}${suf}=${fx.map(enc).join(',')}`);
+    if (s.effects.some(Boolean)) parts.push(`${fk}${suf}=${s.effects.map((x) => enc(x || '')).join(',')}`);
     if (s.stacks) parts.push(`${sk}${suf}=${s.stacks}`);
   };
   for (const key of ['a', 'b']) {
@@ -122,7 +121,7 @@ function boardHtml() {
   let html = '';
   for (let r = 1; r <= 11; r++) for (let c = 1; c <= 11; c++) {
     const flag = r === 6 && c === 6;
-    html += `<button type="button" class="tile${(r + c) % 2 ? ' tile--alt' : ''}${flag ? ' ar-flag' : ''}" data-r="${r}" data-c="${c}" tabindex="-1" aria-label="tile ${r},${c}">${flag ? '旗' : ''}</button>`;
+    html += `<button type="button" class="tile${(r + c) % 2 ? ' tile--alt' : ''}${flag ? ' ar-flag' : ''}" data-r="${r}" data-c="${c}" tabindex="-1" aria-hidden="true" aria-label="tile ${r},${c}">${flag ? '旗' : ''}</button>`;
   }
   return html;
 }
@@ -130,7 +129,7 @@ function boardHtml() {
 function tokenHtml(unit, snap, troop) {
   const hpPct = snap.hpMax ? Math.max(0, snap.hp / snap.hpMax * 100) : 0;
   const ragePct = snap.rageMax ? snap.rage / snap.rageMax * 100 : 0;
-  return `<div class="tok tok--${unit}" id="tok-${unit}">
+  return `<div class="tok tok--${unit[0]} tok--${unit}" id="tok-${unit}">
       <div class="tok__body">
         ${troopPic(troop, troop.name)}
         <div class="tok__st" id="tok-st-${unit}"></div>
@@ -144,21 +143,30 @@ function statusChips(snap) {
   return [
     snap.shield ? `<span class="tag tag--jade">SHIELD ${snap.shield}</span>` : '',
     snap.poison ? `<span class="tag tag--ghost">POISON ${snap.poison}</span>` : '',
-    snap.burn ? `<span class="tag tag--red">BURN ${snap.burn}</span>` : '',
+    snap.burn ? `<span class="tag tag--red">BURN ${snap.burn}${snap.burnIntensity ? `\u00d7${snap.burnIntensity}` : ''}</span>` : '',
     snap.bleed ? `<span class="tag tag--red">BLEED ${snap.bleed}</span>` : '',
+    snap.heart ? `<span class="tag tag--red">BURNING HEART ${snap.heart}</span>` : '',
     snap.stun ? `<span class="tag tag--red">STUN ${snap.stun}</span>` : '',
-    snap.silence ? `<span class="tag tag--ghost">SIL ${snap.silence}</span>` : ''
-  ].filter(Boolean).join('');
+    snap.silence ? `<span class="tag tag--ghost">SIL ${snap.silence}</span>` : '',
+    snap.disarm ? `<span class="tag tag--ghost">DISARM ${snap.disarm}</span>` : '',
+    snap.stance ? `<span class="tag tag--jade">STANCE ${snap.stance}</span>` : '',
+    snap.healCut ? `<span class="tag tag--red">HEAL CUT ${snap.healCut}</span>` : '',
+    snap.dodgePct ? `<span class="tag tag--jade">DODGE ${snap.dodgePct}%</span>` : '',
+    snap.parry ? `<span class="tag tag--jade">PARRY ${snap.parry}</span>` : '',
+    snap.inspire ? `<span class="tag tag--jade">ATK+ ${snap.inspire}</span>` : '',
+    snap.block ? `<span class="tag tag--jade">BRACE</span>` : '',
+    snap.reload ? `<span class="tag tag--ghost">RELOAD</span>` : ''
+  ].filter(Boolean).slice(0, 5).join('');
 }
 
 function fighterCardHtml(unit, snap) {
   const team = unit[0];
   const hpPct = snap.hpMax ? Math.max(0, snap.hp / snap.hpMax * 100) : 0;
-  const ragePct = snap.rageMax ? snap.rage / snap.rageMax * 100 : 100;
-  return `<div class="ar-card ar-card--${team}${snap.hp <= 0 ? ' ar-card--dead' : ''}" data-card="${unit}">
+  const ragePct = snap.rageMax ? snap.rage / snap.rageMax * 100 : 0;
+  return `<div class="ar-card ar-card--${team} ar-card--${unit}${snap.hp <= 0 ? ' ar-card--dead' : ''}" data-card="${unit}">
       <b>${esc(snap.name)}</b>
       <div class="ar-card__bar"><i style="width:${hpPct}%"></i></div>
-      <small>${snap.hp}/${snap.hpMax} HP \u00b7 ATK ${snap.atk} \u00b7 ${snap.rageMax ? `rage ${snap.rage}/${snap.rageMax}` : 'no active'}</small>
+      <small class="ar-card__info">${snap.hp}/${snap.hpMax} HP \u00b7 ATK ${snap.atk} \u00b7 ${snap.rageMax ? `rage ${snap.rage}/${snap.rageMax}` : 'no active'}</small>
       <div class="ar-card__bar ar-card__bar--rage"><i style="width:${ragePct}%"></i></div>
     </div>`;
 }
@@ -191,7 +199,7 @@ function breakdownHtml(res) {
 
 function seriesHtml(st, res) {
   const pA = st.a / st.runs * 100, pB = st.b / st.runs * 100, pD = st.draw / st.runs * 100;
-  return `<div class="sr-bar" role="img" aria-label="West ${R(pA)} percent, East ${R(pB)} percent">
+  return `<div class="sr-bar" role="img" aria-label="West ${R(pA)} percent, East ${R(pB)} percent${st.draw ? `, draws ${R(pD)} percent` : ''}">
         <i class="sr-a" style="width:${pA}%"></i><i class="sr-b" style="width:${pB}%"></i>
       </div>
       <p><b>West</b> ${R(pA)}% \u00b7 <b>East</b> ${R(pB)}%${st.draw ? ` \u00b7 draws ${R(pD)}%` : ''}</p>
@@ -274,7 +282,7 @@ export function initArena(root) {
     try { history.replaceState(null, '', arenaHash()); } catch { /* sandboxed */ }
     body.innerHTML = setupHtml(btState);
     if (focusKey) {
-      const el = body.querySelector(`[data-bt="${focusKey}"]`);
+      const el = body.querySelector(focusKey.startsWith('[') ? focusKey : `[data-bt="${focusKey}"]`);
       if (el) el.focus();
     }
   };
@@ -289,7 +297,7 @@ export function initArena(root) {
 
   function play(res) {
     const handle = { t: null };
-    arCancel = () => { clearTimeout(handle.t); removeKeys(); arCancel = null; };
+    arCancel = () => { clearTimeout(handle.t); clearLater(); clearClassTimers(); removeKeys(); arCancel = null; };
     body.dataset.phase = 'battle';
     body.innerHTML = arenaHtml(res);
     const board = body.querySelector('#arena-board');
@@ -300,6 +308,15 @@ export function initArena(root) {
     const seriesOut = body.querySelector('#ar-series');
     const unitKeys = Object.keys(res.units);
     let i = 0, speed = 1, paused = false, ended = false;
+    const animTimers = new Set();
+    const later = (fn, ms) => { const id = setTimeout(() => { animTimers.delete(id); fn(); }, ms); animTimers.add(id); return id; };
+    const clearLater = () => { for (const id of animTimers) clearTimeout(id); animTimers.clear(); };
+    const classTimers = new Map();
+    const laterClass = (key, el, cls, ms) => {
+      clearTimeout(classTimers.get(key));
+      classTimers.set(key, setTimeout(() => { el.classList.remove(cls); classTimers.delete(key); }, ms));
+    };
+    const clearClassTimers = () => { for (const id of classTimers.values()) clearTimeout(id); classTimers.clear(); };
 
     /* ---- board helpers: responsive — read positions straight off the tiles, relative to the token layer ---- */
     const fmtDist = (d) => d == null ? '\u2014' : `${d} tile${d === 1 ? '' : 's'} apart`;
@@ -357,13 +374,12 @@ export function initArena(root) {
       const tok = body.querySelector(`#tok-${unit}`);
       if (!tok) return;
       const gen = ++animGen[unit];
-      const stepMs = Math.max(55, 140 / speed);
       let k = 0;
       const hop = () => {
         if (gen !== animGen[unit]) return;
         if (k >= steps.length) return;
         tok.style.transform = tileXY(steps[k++]);
-        if (k < steps.length) setTimeout(hop, stepMs);
+        if (k < steps.length) later(hop, Math.max(55, 140 / speed));
       };
       hop();
     };
@@ -382,13 +398,22 @@ export function initArena(root) {
         if (rage) rage.style.width = (snap.rageMax ? snap.rage / snap.rageMax * 100 : 0) + '%';
       }
       const card = body.querySelector(`[data-card="${unit}"]`);
-      if (card) card.outerHTML = fighterCardHtml(unit, snap);
+      if (card) {
+        card.classList.toggle('ar-card--dead', dead);
+        const bars = card.querySelectorAll('.ar-card__bar i');
+        if (bars[0]) bars[0].style.width = (snap.hpMax ? Math.max(0, snap.hp / snap.hpMax * 100) : 0) + '%';
+        if (bars[1]) bars[1].style.width = (snap.rageMax ? snap.rage / snap.rageMax * 100 : 0) + '%';
+        const info = card.querySelector('.ar-card__info');
+        if (info) info.textContent = `${snap.hp}/${snap.hpMax} HP \u00b7 ATK ${snap.atk} \u00b7 ${snap.rageMax ? `rage ${snap.rage}/${snap.rageMax}` : 'no active'}`;
+      }
     };
     const flash = (p, cls) => {
       const tile = board.querySelector(`[data-r="${p.r}"][data-c="${p.c}"]`);
       if (!tile) return;
+      tile.classList.remove(cls);
+      void tile.offsetWidth;
       tile.classList.add(cls);
-      setTimeout(() => tile.classList.remove(cls), 600);
+      laterClass('tile|' + p.r + ',' + p.c + '|' + cls, tile, cls, 600);
     };
     const strike = (from, to, skill) => {
       const a = xy(from), b2 = xy(to);
@@ -403,7 +428,7 @@ export function initArena(root) {
       el.style.width = len + 'px';
       el.style.transform = `rotate(${Math.atan2(y2 - y1, x2 - x1)}rad)`;
       fx.appendChild(el);
-      setTimeout(() => el.remove(), 550);
+      later(() => el.remove(), 550);
     };
 
     /* ---------- action indicators (floating text + token reactions) ---------- */
@@ -422,7 +447,7 @@ export function initArena(root) {
         el.style.top = (o.y + o.h * 0.12 - (lift || 0)) + 'px';
         if (n) el.style.animationDelay = (n * 60) + 'ms';
         fx.appendChild(el);
-        const kill = setTimeout(() => el.remove(), 1100 + n * 60);
+        const kill = later(() => el.remove(), 1100 + n * 60);
         el.addEventListener('animationend', () => { clearTimeout(kill); el.remove(); }, { once: true });
         n++;
       }
@@ -434,7 +459,7 @@ export function initArena(root) {
       tok.classList.remove(cls);
       void tok.offsetWidth; /* restart the animation */
       tok.classList.add(cls);
-      setTimeout(() => tok.classList.remove(cls), ms);
+      laterClass(u + '|' + cls, tok, cls, ms);
     };
     const lunge = (by, toPos, ev) => {
       const tok = tokEl(by);
@@ -453,20 +478,17 @@ export function initArena(root) {
     /* ---- skill motion helpers ---- */
     const tileMid = (pos) => { const o = xy(pos); return o ? { x: o.x + o.w / 2, y: o.y + o.h / 2, w: o.w } : null; };
     /* projectile from one tile centre to another (arrow / bolt / poison / fire / spear / axe) */
-    const projFx = (fromPos, toPos, kind, delay) => {
+    const projFx = (fromPos, toPos, kind) => {
       const a = tileMid(fromPos), b = tileMid(toPos);
       if (!a || !b) return;
-      const make = () => {
-        const el = document.createElement('span');
-        el.className = 'proj proj--' + kind;
-        el.style.left = a.x + 'px'; el.style.top = a.y + 'px';
-        el.style.setProperty('--dx', (b.x - a.x).toFixed(1) + 'px');
-        el.style.setProperty('--dy', (b.y - a.y).toFixed(1) + 'px');
-        el.style.setProperty('--ang', (Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI).toFixed(1) + 'deg');
-        fx.appendChild(el);
-        setTimeout(() => el.remove(), 520);
-      };
-      if (delay) setTimeout(make, delay); else make();
+      const el = document.createElement('span');
+      el.className = 'proj proj--' + kind;
+      el.style.left = a.x + 'px'; el.style.top = a.y + 'px';
+      el.style.setProperty('--dx', (b.x - a.x).toFixed(1) + 'px');
+      el.style.setProperty('--dy', (b.y - a.y).toFixed(1) + 'px');
+      el.style.setProperty('--ang', (Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI).toFixed(1) + 'deg');
+      fx.appendChild(el);
+      later(() => el.remove(), 360);
     };
     /* melee slash arc on the target tile */
     const slashFx = (pos, skill) => {
@@ -477,7 +499,7 @@ export function initArena(root) {
       el.style.top = (o.y + o.h * 0.5) + 'px';
       el.style.setProperty('--sw', (o.w * 0.9).toFixed(1) + 'px');
       fx.appendChild(el);
-      setTimeout(() => el.remove(), 360);
+      later(() => el.remove(), 360);
     };
     /* expanding ring centred on a tile (Whirlwind / Earthshaker / Sweep / Dance) */
     const ringFx = (pos, radius, cls) => {
@@ -489,7 +511,7 @@ export function initArena(root) {
       el.style.width = size.toFixed(1) + 'px'; el.style.height = size.toFixed(1) + 'px';
       el.style.marginLeft = (-size / 2).toFixed(1) + 'px'; el.style.marginTop = (-size / 2).toFixed(1) + 'px';
       fx.appendChild(el);
-      setTimeout(() => el.remove(), 520);
+      later(() => el.remove(), 520);
     };
     const RING_RADIUS = { Whirlwind: 2, Earthshaker: 2, Sweep: 3, 'Unbridled Dance': 2 };
     const PROJ_MOTION = { arrow: true, bolt: true, poison: true, fire: true, spear: true, axe: true };
@@ -502,13 +524,8 @@ export function initArena(root) {
         case 'hit': {
           const motion = f.motion || 'slash';
           if (by) flash(ev.pos[by], 'tile--cast');
-          if (PROJ_MOTION[motion] && by && f.on) {
-            const rapid = f.skill === 'Rapid Fire';
-            if (!rapid || f.shout) {
-              const n = rapid ? 3 : 1;
-              for (let k = 0; k < n; k++) projFx(ev.pos[by], ev.pos[f.on], motion, k * 110);
-            }
-          } else if (motion === 'ring' || motion === 'spin') {
+          if (PROJ_MOTION[motion] && by && f.on) projFx(ev.pos[by], ev.pos[f.on], motion, 0);
+          else if (motion === 'ring' || motion === 'spin') {
             if (f.shout || !f.skill) {
               ringFx(ev.pos[by], RING_RADIUS[f.skill] || 2, motion === 'spin' ? 'ringfx--spin' : '');
               if (motion === 'spin') pulse(by, 'is-spin', 420);
@@ -529,7 +546,7 @@ export function initArena(root) {
           if (f.shout && by) floatText(by, String(f.shout).toUpperCase() + '!', 'skill', 30);
           if (f.dmg > 0) floatText(f.on, (f.crit ? 'CRIT ' : '') + '\u2212' + f.dmg, f.crit ? 'crit' : (f.skill ? 'skilldmg' : 'dmg'), f.shout ? 6 : 0);
           if (f.absorbed > 0) floatText(f.on, '\u2212' + f.absorbed + ' SHIELDED', 'shield', f.dmg > 0 ? 20 : 0);
-          if (f.killed) setTimeout(() => floatText(f.on, 'KO', 'ko'), 140);
+          if (f.killed) later(() => floatText(f.on, 'KO', 'ko'), 140);
           break;
         }
         case 'dodge': {
@@ -573,7 +590,8 @@ export function initArena(root) {
             if (p) flash(p, 'tile--impact');
             pulse(u, 'is-struck', 220);
           }
-          floatText(f.on, `${f.label} \u2212${f.amt}`, kind);
+          const groups = Array.isArray(f.groups) && f.groups.length ? f.groups : [{ on: f.on, amt: f.amt }];
+          for (const g of groups) floatText(g.on, `${f.label} \u2212${g.amt}`, kind);
           break;
         }
         case 'status': {
@@ -632,6 +650,10 @@ export function initArena(root) {
     const setSpeed = (v) => {
       speed = v;
       body.querySelectorAll('[data-ar-speed]').forEach((x) => x.setAttribute('aria-pressed', String(Number(x.dataset.arSpeed) === v)));
+      if (!paused && !ended && i > 0 && i < res.events.length) {
+        clearTimeout(handle.t);
+        handle.t = setTimeout(step, Math.max(60, 900 / speed));
+      }
     };
     body.querySelectorAll('[data-ar-speed]').forEach((b) => b.addEventListener('click', () => setSpeed(Number(b.dataset.arSpeed))));
 
@@ -644,7 +666,7 @@ export function initArena(root) {
       { const dist = body.querySelector('#ar-dist'); if (dist) dist.textContent = fmtDist(ev.d); }
       if (ev.fx) {
         applyFx(ev);
-      } else if (['basic', 'crit', 'skill'].includes(ev.k) && ev.unit) {
+      } else if ((ev.k === 'basic' || ev.k === 'crit') && ev.unit) {
         /* fallback for events without structured fx metadata */
         const atk = ev.pos[ev.unit];
         for (const u of unitKeys) {
@@ -664,6 +686,8 @@ export function initArena(root) {
 
     const doSkip = () => {
       clearTimeout(handle.t);
+      clearLater();
+      clearClassTimers();
       ended = true; paused = false;
       const last = res.events[res.events.length - 1];
       while (i < res.events.length) line(res.events[i++]);
@@ -683,13 +707,25 @@ export function initArena(root) {
     body.querySelector('[data-ar-skip]').addEventListener('click', doSkip);
 
     /* ---- win-rate series ---- */
+    let seriesBusy = false;
     body.querySelectorAll('[data-ar-series]').forEach((btn) => btn.addEventListener('click', async () => {
+      if (seriesBusy) return;
+      seriesBusy = true;
       const n = Number(btn.dataset.arSeries);
+      const btns = [...body.querySelectorAll('[data-ar-series]')];
+      btns.forEach((b) => { b.disabled = true; });
       seriesOut.textContent = `running ${n} battles\u2026`;
       await new Promise((r2) => setTimeout(r2, 30));
-      const st = simulateTeamSeries(btState.a.slice(0, btState.mode), btState.b.slice(0, btState.mode), n);
-      if (!st) { seriesOut.textContent = 'Pick troops first.'; return; }
-      seriesOut.innerHTML = seriesHtml(st, res);
+      try {
+        const st = simulateTeamSeries(btState.a.slice(0, btState.mode), btState.b.slice(0, btState.mode), n);
+        if (seriesOut.isConnected) {
+          if (!st) seriesOut.textContent = 'Pick troops first.';
+          else seriesOut.innerHTML = seriesHtml(st, res);
+        }
+      } finally {
+        seriesBusy = false;
+        btns.forEach((b) => { b.disabled = false; });
+      }
     }));
 
     /* ---- copy summary / link ---- */
@@ -724,8 +760,13 @@ export function initArena(root) {
     const onKey = (e) => {
       if (body.dataset.phase !== 'battle') return;
       if (e.ctrlKey || e.metaKey || e.altKey) return; /* leave browser shortcuts alone */
-      if (e.target instanceof Element && e.target.closest('input, select, textarea')) return;
-      if (e.code === 'Space') { e.preventDefault(); togglePause(); }
+      if (e.repeat) return;
+      const tgt = e.target instanceof Element ? e.target : null;
+      if (tgt && tgt.closest('input, select, textarea')) return;
+      if (e.code === 'Space') {
+        if (tgt && tgt.closest('button, a, [role="button"]')) return; /* let the focused control handle Space */
+        e.preventDefault(); togglePause();
+      }
       else if (e.code === 'KeyR') { e.preventDefault(); start(); }
       else if (e.code === 'KeyS') { e.preventDefault(); doSkip(); }
       else if (e.code === 'ArrowRight') { e.preventDefault(); setSpeed(Math.min(4, speed * 2)); }
@@ -762,7 +803,7 @@ export function initArena(root) {
     const mode = e.target.closest('[data-ar-mode]');
     if (mode) {
       btState.mode = Number(mode.dataset.arMode);
-      renderSetup();
+      renderSetup(`[data-ar-mode="${btState.mode}"]`);
       return;
     }
     if (e.target.closest('[data-ar-link]')) {

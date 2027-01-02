@@ -1,7 +1,7 @@
 # NTA Wiki · Field Codex
 
 [![Live site](https://img.shields.io/badge/Live-zitch21.github.io%2Fnta-wiki--v2-2ea44f?logo=githubpages&logoColor=white)](https://zitch21.github.io/nta-wiki-v2/)
-[![Version](https://img.shields.io/badge/version-3.0.33-blue)](https://github.com/zitch21/nta-wiki-v2/releases)
+[![Version](https://img.shields.io/badge/version-3.0.34-blue)](https://github.com/zitch21/nta-wiki-v2/releases)
 [![Node](https://img.shields.io/badge/node-%3E%3D16-339933?logo=nodedotjs&logoColor=white)](package.json)
 [![Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)](package.json)
 [![Vanilla JS](https://img.shields.io/badge/vanilla-JS-f7df1e?logo=javascript&logoColor=black)](public/js)

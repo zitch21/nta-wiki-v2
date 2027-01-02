@@ -9,9 +9,9 @@
    1v1 simplifications (stated in the UI): multi-target/AoE collapses to the
    single target and ally effects sit idle. */
 
-import { db, state, esc, findTroop, findExclusive, allCommon } from './core.js?v=3.0.33';
-import { potState, seasonTotals } from './potential.js?v=3.0.33';
-import { effectCategory } from './advisor.js?v=3.0.33';
+import { db, state, esc, findTroop, findExclusive, allCommon } from './core.js?v=3.0.34';
+import { potState, seasonTotals } from './potential.js?v=3.0.34';
+import { effectCategory } from './advisor.js?v=3.0.34';
 
 /* ---------- helpers ---------- */
 const rng = Math.random;
@@ -198,8 +198,13 @@ const basicMotion = (f) => ((f.cls === 'Bowman' || f.troop.id === 'bow-cavalry')
 /* live snapshot for the UI */
 const vis = (f) => ({
   name: f.name, hp: R(f.hp), hpMax: R(f.hpMax), rage: R(f.rage), rageMax: R(f.rageMax),
-  shield: R(f.shield), poison: R(f.poison), burn: R(f.burnDmg), bleed: R(f.bleedDmg),
-  stun: f.stun, silence: f.silence, atk: Math.round(f.atkCur)
+  shield: R(f.shield), poison: R(f.poison),
+  burn: f.burn > 0 ? R(f.burnDmg) : 0, burnRounds: f.burn, burnIntensity: f.burn > 0 ? (f.burnIntensity || 0) : 0,
+  bleed: f.bleed > 0 ? R(f.bleedDmg) : 0, bleedRounds: f.bleed,
+  heart: f.heart > 0 ? R(f.heartDmg) : 0, heartRounds: f.heart,
+  stun: f.stun, silence: f.silence, disarm: f.disarm, stance: f.stance, healCut: f.healCutTurns,
+  dodgePct: f.dodgeTurns ? Math.round((f.dodgeBuff || 0) * 100) : 0, dodgeTurns: f.dodgeTurns,
+  parry: f.parry, inspire: f.inspire, block: f.block, reload: !!f.reload, atk: Math.round(f.atkCur)
 });
 
 /* ------------------------------------------------------------
@@ -768,7 +773,7 @@ export function simulateTeamBattle(setupsA, setupsB) {
           attackOnce(f, u, 0.35, { isSkill: true, label: 'Unbridled Dance · stage 2' });
         }
         f.parry = f.exclusive && f.exclusive.fxName === 'Unbridled Dance' ? 2 : 1;
-        log(f, 'skill', `${f.name} dashes into the pile and dances clear — ${f.parry} round(s) of parry.`);
+        log(f, 'skill', `${f.name} dashes into the pile and dances clear — ${f.parry} round(s) of parry.`, { fx: { type: 'text', on: f.unit, label: `PARRY ${f.parry}` } });
         break;
       }
       case 'Scatter': {
@@ -807,12 +812,12 @@ export function simulateTeamBattle(setupsA, setupsB) {
         }
         if (landed && f.exclusive && f.exclusive.fxName === 'Destruction') {
           const ex = R(f.atkCur * 1.5);
-          if (t.hp > 0) { t.hp -= ex; f.dmgDealt += ex; f.dmgBy.true += ex; afterHpLoss(t); }
+          if (t.hp > 0) procDamage(f, t, ex, 'true', true);
           const spl = R(ex * 0.5);
           const nearby = enemiesOf(f).filter((u) => u !== t && u.hp > 0 && u.poison > 0 && dist(u.pos, t.pos) <= 2).slice(0, 4);
-          for (const u of nearby) { u.hp -= spl; f.dmgDealt += spl; f.dmgBy.true += spl; afterHpLoss(u); }
+          for (const u of nearby) procDamage(f, u, spl, 'true', true);
           checkDeaths();
-          log(f, 'skill', `${f.name}'s Destruction adds ${ex} true damage${nearby.length ? ` and splashes ${spl} onto ${nearby.map((u) => u.name).join(', ')}` : ''}.`, { fx: { type: 'dot', on: [t.unit, ...nearby.map((u) => u.unit)], amt: ex, label: 'DESTRUCTION' } });
+          log(f, 'skill', `${f.name}'s Destruction adds ${ex} true damage${nearby.length ? ` and splashes ${spl} onto ${nearby.map((u) => u.name).join(', ')}` : ''}.`, { fx: { type: 'dot', on: [t.unit, ...nearby.map((u) => u.unit)], amt: ex, label: 'DESTRUCTION', groups: [{ on: t.unit, amt: ex }, ...(nearby.length ? [{ on: nearby.map((u) => u.unit), amt: spl }] : [])] } });
         }
         break;
       }
@@ -864,7 +869,7 @@ export function simulateTeamBattle(setupsA, setupsB) {
         }
         if (f.exclusive && f.exclusive.fxName === 'Earthshaker') for (const al of alliesOf(f).filter((u) => u.rage < u.rageMax / 2 && dist(u.pos, f.pos) <= 2)) {
           gainRage(al, 1);
-          log(f, 'skill', `${f.name}'s Earthshaker refills ${al.name}'s Rage.`);
+          log(f, 'skill', `${f.name}'s Earthshaker refills ${al.name}'s Rage.`, { fx: { type: 'buff', on: al.unit, label: 'RAGE +1' } });
         }
         if (!hits.length) log(f, 'note', `${f.name}'s Earthshaker finds no one in reach.`);
         break;
@@ -907,7 +912,7 @@ export function simulateTeamBattle(setupsA, setupsB) {
         f.pos = landNear(f, t, 1);
         const lost = t.hpMax - t.hp;
         const landed = attackOnce(f, t, 1.25, { isSkill: true, label: `Leap Slash (+${R(lost * 0.10)} from 10% of lost HP)` });
-        if (landed && t.hp > 0) { t.hp -= R(lost * 0.10); f.dmgDealt += R(lost * 0.10); f.dmgBy.proc += R(lost * 0.10); afterHpLoss(t); checkDeaths(); }
+        if (landed && t.hp > 0) { procDamage(f, t, R(lost * 0.10), 'proc', false); checkDeaths(); }
         if (f.exclusive && f.exclusive.fxName === 'Leap Slash' && t.hp <= 0 && roll(0.85)) {
           const nxt = enemiesOf(f).filter((u) => u !== t && u.hp > 0).sort((a, b) => dist(a.pos, f.pos) - dist(b.pos, f.pos))[0];
           if (nxt) { const land2 = landNear(f, nxt, 1); if (dist(land2, nxt.pos) <= 1) { f.pos = land2; attackOnce(f, nxt, 1.25, { isSkill: true, label: 'Leap Slash · 85% chain slash' }); } }
@@ -953,8 +958,8 @@ export function simulateTeamBattle(setupsA, setupsB) {
         for (const u of hits) {
           const landed = attackOnce(f, u, 1.0, { isSkill: true, label: 'Collide (breaks shields and stances)' });
           if (!landed) continue; /* a dodged Collide neither shatters, breaks nor stuns */
-          if (u.shield > 0) { u.shield = 0; u.timedShield = 0; u.shieldExp = 0; u.rageFrozen = false; log(f, 'skill', `${f.name}'s Collide shatters ${u.name}'s shield.`); }
-          if (u.stance > 0) { u.stance = 0; u.stanceDr = 0; log(f, 'skill', `${f.name}'s Collide breaks ${u.name}'s Shield Stance.`); }
+          if (u.shield > 0) { u.shield = 0; u.timedShield = 0; u.shieldExp = 0; u.rageFrozen = false; log(f, 'skill', `${f.name}'s Collide shatters ${u.name}'s shield.`, { fx: { type: 'status', on: u.unit, label: 'SHIELD BROKEN' } }); }
+          if (u.stance > 0) { u.stance = 0; u.stanceDr = 0; log(f, 'skill', `${f.name}'s Collide breaks ${u.name}'s Shield Stance.`, { fx: { type: 'status', on: u.unit, label: 'STANCE BROKEN' } }); }
           if (f.exclusive && f.exclusive.fxName === 'Collider' && u.hp > 0) { u.stun = Math.max(u.stun, 1); log(f, 'skill', `${u.name} is stunned by the collision.`, { fx: { type: 'status', on: u.unit, label: 'STUN' } }); }
         }
         if (!hits.length) log(f, 'note', `${f.name}'s Collide plows into open ground — no one in the lane.`);
@@ -1257,6 +1262,7 @@ export function battleEffectOptions(side, slot) {
 }
 
 export function battleSideHtml(key, bt, showIdle = true) {
+  const sideLabel = `Fighter ${key[0].toUpperCase()}${key[1] ? ' ' + (Number(key[1]) + 1) : ''}`;
   const side = bt[key];
   const t = findTroop(side.troop);
   const f = buildFighter({ ...side, side: key }, true);
@@ -1268,9 +1274,9 @@ export function battleSideHtml(key, bt, showIdle = true) {
       </label>` : '';
   const idle = side.effects.filter((n) => n && IDLE_1V1[n]);
   return `<section class="bt__side bt__side--${key[0]}">
-      <label class="sr-only" for="bt-troop-${key}">Fighter ${key[0] === 'a' ? 'A' : 'B'} troop</label>
+      <label class="sr-only" for="bt-troop-${key}">${sideLabel} troop</label>
       <select class="select" id="bt-troop-${key}" data-bt="${key}:troop">${battleTroopOptions(side.troop)}</select>
-      <label class="sr-only" for="bt-ex-${key}">Exclusive arm</label>
+      <label class="sr-only" for="bt-ex-${key}">${sideLabel} exclusive arm</label>
       <select class="select" id="bt-ex-${key}" data-bt="${key}:exclusive">${battleExclusiveOptions(side)}</select>
       <div class="bt__fx">
         ${labels.map((lb, i) => `

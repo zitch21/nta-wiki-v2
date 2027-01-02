@@ -68,22 +68,22 @@ Every phase: `npm test` + `npm run check` green, version bump -> push -> verify 
 - [x] 3.29 Fire Arrow first tick at x1 then ramp (D5)
 - [x] 3.30 Table-driven effect tests: `test/arena-effects.test.mjs` (42 commons, 26 exclusives, durations)
 
-## Phase 4 — UI & visual fixes  (release 3.0.34)
-- [ ] 4.1 Board grid columns (`minmax(0,1fr) minmax(240px,340px)`)
-- [ ] 4.2 Team classes (`tok--a tok--a0`, `ar-card--a1/b1`)
-- [ ] 4.3 `vis()` + status chips: active-only burn/bleed, add disarm/stance/heal-cut/dodge/parry/inspire/reload/block
-- [ ] 4.4 `pulse()`/`flash()` timer hygiene (per-node timers + animationend)
-- [ ] 4.5 Non-attack `skill` logs carry fx so no phantom strikes (Dance parry, Earthshaker rage, Collide shatter/stance)
-- [ ] 4.6 Rapid Fire one projectile per hit; projectile removal on animationend; cancel hop/proj timers on skip/cancel
-- [ ] 4.7 Speed change reschedules current step + walk pace
-- [ ] 4.8 Keyboard: ignore `e.repeat`; Space not hijacked from focused buttons/links
-- [ ] 4.9 `app.js` arena nav highlight
-- [ ] 4.10 Share links preserve empty effect slots
-- [ ] 4.11 Cards: rage 0 when rageMax 0; in-place DOM updates (bar transitions)
-- [ ] 4.12 Series busy guard + cancel; yield between runs
-- [ ] 4.13 Destruction float uses splash amount; `.flt--dot`; remove/define `.bt__grid--team`, `.bt-banner--draw`
-- [ ] 4.14 a11y: unique labels per slot, inert tiles hidden, focus restored on mode toggle, sr-bar aria
-- [ ] 4.15 Browser verification pass (1440/1024/768/390, 1v1 + 2v2, controls, share link)
+## Phase 4 — UI & visual fixes  (released 3.0.34)
+- [x] 4.1 Board grid columns (`minmax(0,1fr) minmax(240px,340px)`)
+- [x] 4.2 Team classes (`tok--a tok--a0`, `ar-card--a1/b1`)
+- [x] 4.3 `vis()` + status chips: active-only burn/bleed, add disarm/stance/heal-cut/dodge/parry/inspire/reload/block
+- [x] 4.4 `pulse()`/`flash()` timer hygiene (per-node timers + animationend)
+- [x] 4.5 Non-attack `skill` logs carry fx so no phantom strikes (Dance parry, Earthshaker rage, Collide shatter/stance)
+- [x] 4.6 Rapid Fire one projectile per hit; projectile removal on animationend; cancel hop/proj timers on skip/cancel
+- [x] 4.7 Speed change reschedules current step + walk pace
+- [x] 4.8 Keyboard: ignore `e.repeat`; Space not hijacked from focused buttons/links
+- [x] 4.9 `app.js` arena nav highlight
+- [x] 4.10 Share links preserve empty effect slots
+- [x] 4.11 Cards: rage 0 when rageMax 0; in-place DOM updates (bar transitions)
+- [x] 4.12 Series busy guard + cancel; yield between runs
+- [x] 4.13 Destruction float uses splash amount; `.flt--dot`; remove/define `.bt__grid--team`, `.bt-banner--draw`
+- [x] 4.14 a11y: unique labels per slot, inert tiles hidden, focus restored on mode toggle, sr-bar aria
+- [x] 4.15 Browser verification pass (1440/1024/768/390, 1v1 + 2v2, controls, share link)
 
 ## Phase 5 — Hardening, docs & final release  (release 3.0.35)
 - [ ] 5.1 Permanent invariant tests (dead actors, ghost HP, reach, dmg accounting, durations)

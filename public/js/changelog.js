@@ -3,6 +3,16 @@
 
 export const RELEASES = [
   {
+    v: '3.0.34', label: 'Arena UI & visuals fixes',
+    notes: [
+      'Arena layout fixed: the 11\u00d711 board now takes the main column on desktop/tablet \u2014 it had collapsed to ~250 px wide beside a huge side panel; tiles and tokens scale with the board and the layout stacks below 900 px',
+      'Arena visuals: first-slot tokens and fighter cards now show their team colours (a0/b0 were unstyled); status tags clear when effects end, and now also show BURNING HEART, DISARM, STANCE, HEAL CUT, DODGE, PARRY, INSPIRE, BRACE and RELOAD; cards update in place so HP/rage bars animate, and passive-only fighters no longer show a full Rage bar',
+      'Arena animations: repeated hits or casts on the same tile/token no longer cut each other short at \u00d72/\u00d74; Rapid Fire looses one bolt per hit; projectiles vanish when they land; stale walk/projectile/float timers are cancelled by Skip, Re-run or leaving the page; speed changes apply immediately; non-attack skill events (Unbridled Dance parry, Earthshaker Rage refill, Collide shatter/stance break) no longer flash fake strike lines; Destruction splash labels show the splash amount',
+      'Arena controls: holding R/S/Space/arrows no longer auto-repeats, and Space on a focused button presses that button instead of pausing; win-rate series buttons disable while running and ignore extra clicks; keyboard focus returns to the 1v1/2v2 toggle after switching',
+      'Share links keep empty gear slots in their original position (an effect in slot 2 stays in slot 2); the Arena page highlights its own nav item; screen readers get per-fighter labels (Fighter A 1 / A 2), skip the 121 decorative board tiles, and hear draws in the win-rate bar'
+    ]
+  },
+  {
     v: '3.0.33', label: 'Arena items & exclusives fixes',
     notes: [
       'Shields now absorb every damage source (Mace, Billhook, Hook Swords, Spiked Mace, Sunfire, Destruction, thorns, poison/burn/bleed), and every hit only credits the HP it actually removed',

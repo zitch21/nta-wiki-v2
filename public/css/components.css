@@ -494,7 +494,7 @@ body.builds-open { overflow: hidden; }
 .tc__row span { font: 600 .62rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .tc__row b { font: 700 1.05rem var(--display); color: var(--straw); }
 .tc__row small { font-size: .74rem; color: var(--muted); line-height: 1.45; }
-.arena__stage { display: grid; grid-template-columns: auto minmax(240px, 1fr); gap: 20px; align-items: start; }
+.arena__stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 340px); gap: 20px; align-items: start; }
 .arena__boardwrap { position: relative; background: var(--ink); border: 2px solid var(--line); padding: 10px; box-shadow: var(--hard-sm, 4px 4px 0 var(--shadow)); max-width: 100%; }
 .arena__board { display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); gap: 2px; }
 .arena__board .tile { aspect-ratio: 1 / 1; padding: 0; }
@@ -593,6 +593,7 @@ body.builds-open { overflow: hidden; }
 .flt--shield { color: var(--jade); font-size: .78rem; }
 .flt--buff { color: var(--gold); font-size: .78rem; letter-spacing: .08em; }
 .flt--status { color: var(--ember, #e08a5a); font-size: .78rem; letter-spacing: .06em; }
+.flt--dot { color: #d9c5a5; font-size: .78rem; letter-spacing: .04em; }
 .flt--dotpoison { color: #b5e0a0; }
 .flt--dotburn { color: var(--ember, #e08a5a); }
 .flt--dotbleed { color: var(--red); }
@@ -761,6 +762,7 @@ body.builds-open { overflow: hidden; }
 .bt-banner { padding: 12px 16px; border: 2px solid var(--gold); background: var(--ink); font: 700 1rem var(--display); color: var(--gold); text-align: center; margin-bottom: 12px; box-shadow: 4px 4px 0 var(--red-2); }
 .bt-banner--a { border-color: var(--red); color: var(--ember); }
 .bt-banner--b { border-color: var(--jade); color: var(--jade); box-shadow: 4px 4px 0 var(--jade-2); }
+.bt-banner--draw { border-color: var(--muted); color: var(--cream); box-shadow: 4px 4px 0 var(--line); }
 .bt-log { list-style: none; margin: 0; padding: 8px 10px; max-height: 300px; overflow: auto; background: var(--ink-2); border: 2px solid var(--line); display: flex; flex-direction: column; gap: 5px; }
 .bt-log__item { font-size: .78rem; line-height: 1.5; color: var(--text-soft); display: flex; gap: 8px; }
 .bt-log__item .bt-log__r { font: 700 .66rem/1.6 var(--mono); color: var(--muted); min-width: 20px; text-align: right; flex: none; }

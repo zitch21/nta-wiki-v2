@@ -2,9 +2,9 @@
 import {
   db, state, esc, cap, fmt, allCommon, allExclusive, findExclusive, itemPic, toast,
   persistLoadouts
-} from './core.js?v=3.0.33';
-import { advisorHtml, effectTagChips, effectCategory, gradeForArm, weaponRead, roadFor, buildsHtml, presetFor } from './advisor.js?v=3.0.33';
-import { POTENTIAL, potState, bumpPot, potUsed, seasonTotals, setPotRoute } from './potential.js?v=3.0.33';
+} from './core.js?v=3.0.34';
+import { advisorHtml, effectTagChips, effectCategory, gradeForArm, weaponRead, roadFor, buildsHtml, presetFor } from './advisor.js?v=3.0.34';
+import { POTENTIAL, potState, bumpPot, potUsed, seasonTotals, setPotRoute } from './potential.js?v=3.0.34';
 
 const MAX = 2;
 const byName = (name) => allCommon().find((it) => it.name === name);
