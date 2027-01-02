@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://zitch21.github.io/nta-wiki-v2/sitemap.xml

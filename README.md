@@ -166,7 +166,7 @@ The site is published with GitHub Pages from the `public/` folder by `.github/wo
 
 - **Live:** https://zitch21.github.io/nta-wiki-v2/
 - **Branch:** `v2-field-codex` — every push redeploys automatically.
-- Static files are cached by GitHub Pages for ~10 minutes, so every asset link carries a `?v=` tag (the `css`/`js` links in `index.html`, the `import` lines in `public/js/`, the data fetches in `core.js` and image URLs via `IMG_V`). **On each release, bump `?v=` everywhere** so visitors get the new files right away.
+- Static files are cached by GitHub Pages for ~10 minutes, so every asset link carries a `?v=` tag (the `css`/`js` links in `index.html`, the `import` lines in `public/js/`, the data fetches in `core.js` and image URLs via `IMG_V`). **On each release, bump `?v=` everywhere** so visitors get the new files right away — `npm run bump <new-version>` does this automatically (it syncs the `?v=` tags, `IMG_V`, the footer version chip and `package.json`; add `--dry-run` to preview). Run `npm run check` to verify version/data/image consistency and `npm test` for the data + battle-engine smoke tests before pushing.
 - If the Pages deploy step fails with "Deployment failed, try again later" (GitHub's transient hiccup), push an empty commit to start a fresh run.
 
 ## Credits & license
