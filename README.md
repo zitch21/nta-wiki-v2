@@ -1,7 +1,7 @@
 # NTA Wiki · Field Codex
 
 [![Live site](https://img.shields.io/badge/Live-zitch21.github.io%2Fnta-wiki--v2-2ea44f?logo=githubpages&logoColor=white)](https://zitch21.github.io/nta-wiki-v2/)
-[![Version](https://img.shields.io/badge/version-3.1.2-blue)](https://github.com/zitch21/nta-wiki-v2/releases)
+[![Version](https://img.shields.io/badge/version-3.1.3-blue)](https://github.com/zitch21/nta-wiki-v2/releases)
 [![Node](https://img.shields.io/badge/node-%3E%3D16-339933?logo=nodedotjs&logoColor=white)](package.json)
 [![Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)](package.json)
 [![Vanilla JS](https://img.shields.io/badge/vanilla-JS-f7df1e?logo=javascript&logoColor=black)](public/js)
@@ -65,7 +65,7 @@ The arena simulates the game's combat from the same data the wiki documents — 
 - **Army Flag** — when its holder falls, an Army Flag drops on that tile with **[2-4] HP** (Average roll 3; each hit removes 1 HP). The flag tile blocks movement, its ±20% damage aura (allies +20%, enemies −20% within 2 tiles) works only while it lives, only one flag can occupy a tile, and any attack — basic, skill or AoE — can destroy it.
 - **Movement** — each unit marches its **Movement tiles** (4-directional steps, Manhattan distance exactly like the tactics board), keeping to its lane and routing around the flag until the enemy is inside its attack range or its active's strike range. Tokens walk tile-by-tile in N/E/S/W steps.
 - **1v1, 2v2 or 3v3** — ally effects are live with teammates in 2v2 and 3v3 (up to two allies): Army Flag auras, Jade Pendant guards, Inspire, escort shields, Cureblade / Helmet ally heals, Earthshaker Rage, formation-scaled Project, Prairie Fire. Crowd effects (Qiankun splash, Cleave, Spiked Mace kill-novas, Sunfire scorch) hit real packs with focus-fire targeting.
-- **~35 Common effects modelled** — crit, true damage (Darts), leech, shields, poison, burn, bleed, execute, stun, silence, dodge, thorns, hit caps, statuses; investment items read your armory calculator (Time Flag route, Radiant Plate / Thousand Tempered recasts; check the Sword&Shield Soldier's Trainee stacks 0–100).
+- **~35 Common effects modelled** — crit, true damage (Darts), leech, shields, poison, burn, bleed, execute, stun, silence, dodge, thorns, hit caps, statuses; investment items read your armory calculator (Time Flag route, Radiant Plate / Thousand Tempered recasts; check the Sword&Shield Soldier's Trainee stacks 0–100 — with a **Max stacks (100)** toggle that jumps straight to +50 ATK / +500 HP).
 - **Equipment rolls** — choose **Low / Average (default) / Max** for the whole matchup. Every `[lo-hi]` stat line (commons + exclusives) and every common effect range in the Armory data is derived from the item text per mode; fixed numbers and exclusive passive/active formulas stay fixed. Share links carry `roll=low|max` (Average is omitted).
 - **Battle rules** — basic attacks build Rage (+2; Dual Axe +3); active skills do not give Rage back. A dodged attack carries no riders: no poison, burn, bleed, silence, Disarm, stun, shield/stance shatter, Chop stack or Spear Dodge stack.
 - **Watching it** — speed ×1 / ×2 / ×4, pause/resume (`Space`), skip (`S`), re-run (`R`), `←` `→` speed, strike lines and impact flashes, skill animations (flying arrows/bolts/poison/fireballs/projectiles, slash arcs, expanding rings, spins), **floating action text** (damage numbers, CRIT, DODGE!, skill names, heals, statuses), live HP/rage bars, **floating status chips**, round counter and live distance, full battle log.

@@ -740,6 +740,9 @@ body.builds-open { overflow: hidden; }
 .bt__fx label span { font: 600 .56rem var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
 .bt__stacks { display: flex; align-items: center; gap: 8px; font-size: .8rem; color: var(--text-soft); flex-wrap: wrap; }
 .bt__stacks input { width: 70px; background: var(--wood-2); color: var(--cream); border: 2px solid var(--line); padding: 4px 8px; font: 600 .9rem var(--mono); }
+.bt__stacks__field { display: inline-flex; align-items: center; gap: 8px; }
+.bt__stacks__max { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; user-select: none; }
+.bt__stacks__max input[type="checkbox"] { width: auto; padding: 0; margin: 0; accent-color: var(--gold); }
 .bt__stats { font-size: .78rem; color: var(--text-soft); margin: 4px 0 0; line-height: 1.6; }
 .bt__stats b { color: var(--gold); }
 .bt__idle { font-size: .7rem; color: var(--muted); margin: 0; }

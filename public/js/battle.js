@@ -9,9 +9,9 @@
    1v1 simplifications (stated in the UI): multi-target/AoE collapses to the
    single target and ally effects sit idle. */
 
-import { db, state, esc, findTroop, findExclusive, allCommon } from './core.js?v=3.1.2';
-import { potState, seasonTotals } from './potential.js?v=3.1.2';
-import { effectCategory } from './advisor.js?v=3.1.2';
+import { db, state, esc, findTroop, findExclusive, allCommon } from './core.js?v=3.1.3';
+import { potState, seasonTotals } from './potential.js?v=3.1.3';
+import { effectCategory } from './advisor.js?v=3.1.3';
 
 /* ---------- helpers ---------- */
 const rng = Math.random;
@@ -1407,11 +1407,15 @@ export function battleSideHtml(key, bt, showIdle = true, rollMode = 'avg') {
   const t = findTroop(side.troop);
   const f = buildFighter({ ...side, side: key }, true, rollMode);
   const labels = side.exclusive ? ['Innate 1', 'Innate 2', 'Smelted 1', 'Smelted 2'] : ['Common 1', 'Common 2', 'Common 3', 'Common 4'];
+  const stacksMax = (side.stacks || 0) >= 100;
   const stacksRow = t && t.name === 'Sword&Shield Soldier' ? `
-      <label class="bt__stacks"><span>Trainee Warrior stacks</span>
-        <input type="number" min="0" max="100" step="10" value="${side.stacks || 0}" data-bt="${key}:stacks">
+      <div class="bt__stacks">
+        <label class="bt__stacks__field"><span>Trainee Warrior stacks</span>
+          <input type="number" min="0" max="100" step="10" value="${side.stacks || 0}" data-bt="${key}:stacks">
+        </label>
+        <label class="bt__stacks__max"><input type="checkbox" data-bt="${key}:stacksMax"${stacksMax ? ' checked' : ''}><span>Max stacks (100)</span></label>
         <small>+0.5 ATK / +5 HP each</small>
-      </label>` : '';
+      </div>` : '';
   const idle = side.effects.filter((n) => n && IDLE_1V1[n]);
   return `<section class="bt__side bt__side--${key[0]}">
       <label class="sr-only" for="bt-troop-${key}">${sideLabel} troop</label>
@@ -1459,5 +1463,7 @@ export function applyBattleChange(bt, el) {
     side.effects[Number(idx)] = el.value;
   } else if (prop === 'stacks') {
     side.stacks = Math.max(0, Math.min(100, Number(el.value) || 0));
+  } else if (prop === 'stacksMax') {
+    side.stacks = el.checked ? 100 : 0;
   }
 }

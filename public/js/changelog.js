@@ -3,6 +3,13 @@
 
 export const RELEASES = [
   {
+    v: '3.1.3', label: 'Sword&Shield Soldier max-stacks toggle',
+    notes: [
+      'Sword&Shield Soldier setup (Arena 1v1/2v2/3v3 and the Versus compare dialog) gains an explicit "Max stacks (100)" checkbox beside the Trainee Warrior 0-100 stacks input \u2014 checking it sets 100 stacks (931 HP / 58 ATK on a bare Lv.6 Sword&Shield Soldier, +500 HP / +50 ATK over base), unchecking resets to 0, and the number input stays in sync',
+      'Share links carry max stacks as as/as2/as3=100 and bs/bs2/bs3=100; displayed setup stats and battle stats show the same numbers; tests: 80 passing with max-stacks markup/stat checks, per-slot applyBattleChange checks, 2v2/3v3 combat stats and share-link round trips'
+    ]
+  },
+  {
     v: '3.1.2', label: 'Equipment roll modes: Low / Average / Max',
     notes: [
       'Arena setup now has an Equipment rolls selector \u2014 Low, Average (default midpoint) or Max \u2014 applied to every fighter on both sides in 1v1, 2v2 and 3v3; share links carry roll=low|max (Average omitted) and the setup preview updates immediately',
