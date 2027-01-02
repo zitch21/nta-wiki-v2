@@ -9,9 +9,9 @@
    1v1 simplifications (stated in the UI): multi-target/AoE collapses to the
    single target and ally effects sit idle. */
 
-import { db, state, esc, findTroop, findExclusive, allCommon } from './core.js?v=3.1.7';
-import { potState, seasonTotals } from './potential.js?v=3.1.7';
-import { effectCategory } from './advisor.js?v=3.1.7';
+import { db, state, esc, findTroop, findExclusive, allCommon } from './core.js?v=3.1.8';
+import { potState, seasonTotals } from './potential.js?v=3.1.8';
+import { effectCategory } from './advisor.js?v=3.1.8';
 
 /* ---------- helpers ---------- */
 const rng = Math.random;
@@ -997,7 +997,11 @@ export function simulateTeamBattle(setupsA, setupsB, rollMode = 'avg') {
       }
       case 'Fire Arrow': {
         const cand = inRange(7); if (!cand.length) break;
-        const t = priorityTarget(cand);
+        /* avoid re-targeting the same enemy (already burning or last Fire Arrow target)
+           while another enemy is in range; only repeat if nobody else is available */
+        const fresh = cand.filter((u) => !(u.burn > 0) && u.unit !== f.lastFireArrow);
+        const t = priorityTarget(fresh.length ? fresh : cand);
+        f.lastFireArrow = t.unit;
         lockTo(f, t);
         const landed = attackOnce(f, t, 0.80, { isSkill: true, label: 'Fire Arrow' });
         if (landed && t.hp > 0) { t.burn = 4; t.burnIntensity = 1; t.burnPeak = false; t.burnDmg = R(f.atkCur * 0.80); t.burnSrc = f.unit; }

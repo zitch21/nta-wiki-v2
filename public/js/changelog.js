@@ -3,6 +3,13 @@
 
 export const RELEASES = [
   {
+    v: '3.1.8', label: 'Fire Arrow spreads to a new target',
+    notes: [
+      'Fire Arrow no longer re-targets the same enemy (already burning or the previous Fire Arrow target) while another enemy is within 7 tiles \u2014 it follows first-to-act target priority among the other in-range enemies and only repeats the same target when it is the only one left in range',
+      'Restored Prairie Fire: two Fire Bowmen now burn different enemies again so the Bow of Fire holder can rouse its ally\u2019s fire; tests: 92 passing with Fire Arrow target-avoidance, solo-repeat and Prairie Fire trigger regressions'
+    ]
+  },
+  {
     v: '3.1.7', label: 'Arena class order, target priority & skill locks',
     notes: [
       'Turn order inside each team now follows the class ranking Shieldman 1 \u2192 Cavalry 2 \u2192 Spearman 3 \u2192 Bowman 4 (slot order within a class); Red team block acts first, then Blue',

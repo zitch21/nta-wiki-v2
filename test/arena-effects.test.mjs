@@ -307,27 +307,56 @@ test('3.11 Ring of Burning Heart ticks on its own and splashes 60% ATK within 1 
   assert.ok(splashes >= 1, 'no Burning Heart splash observed');
 });
 
-test('3.12 Fire Arrow targets the first-to-act enemy within 7 tiles (class priority, slot order)', () => {
+test('3.12 Fire Arrow follows target priority within 7 tiles but skips the same/burning enemy when another target is in range', () => {
   const RANK = { Shieldman: 1, Cavalry: 2, Spearman: 3, Bowman: 4 };
-  let casts = 0;
+  let casts = 0, repeatsAllowed = 0, avoided = 0;
   for (let s = 1; s <= 20; s++) {
     const res = runSeededTeam(s,
-      [makeSetup('fire-bowman')],
-      [makeSetup('longspearman'), makeSetup('heavy-shield-soldier'), makeSetup('longbowman')]);
-    let prev = null;
+      [makeSetup('fire-bowman'), makeSetup('heavy-shield-soldier'), makeSetup('longspearman')],
+      [makeSetup('heavy-shield-soldier'), makeSetup('heavy-shield-soldier'), makeSetup('heavy-shield-soldier')]);
+    let prev = null, last = null;
     for (const e of res.events) {
       if (e.fx && e.fx.by === 'a0' && e.fx.skill === 'Fire Arrow' &&
           ['hit', 'dodge', 'parry', 'block', 'guard'].includes(e.fx.type)) {
         const cand = ['b0', 'b1', 'b2'].filter((k) => prev.units[k].hp > 0 && D(prev.pos[k], prev.pos.a0) <= 7);
-        const expected = cand.slice().sort((x, y) =>
+        const fresh = cand.filter((k) => !(prev.units[k].burn > 0) && k !== last);
+        const pool = fresh.length ? fresh : cand;
+        const priority = (list) => list.slice().sort((x, y) =>
           (RANK[res.fighters[x].cls] - RANK[res.fighters[y].cls]) || (res.fighters[x].idx - res.fighters[y].idx))[0];
+        const expected = priority(pool);
+        const rawPriority = priority(cand);
         casts++;
-        assert.equal(e.fx.on, expected, `seed ${s} r${e.r}: Fire Arrow targeted ${e.fx.on}, expected priority ${expected}`);
+        assert.equal(e.fx.on, expected, `seed ${s} r${e.r}: Fire Arrow targeted ${e.fx.on}, expected ${expected}`);
+        if (!fresh.length) repeatsAllowed++;
+        if (expected !== rawPriority) avoided++;
+        last = e.fx.on;
       }
       prev = e;
     }
   }
   assert.ok(casts >= 10, `expected Fire Arrow casts, got ${casts}`);
+  assert.ok(avoided >= 3, `expected Fire Arrow to avoid a burning/same target, got ${avoided}`);
+  /* only one enemy in range: Fire Arrow keeps firing at it */
+  let soloCasts = 0;
+  for (let s = 1; s <= 10; s++) {
+    const res = runSeeded1v1(s, makeSetup('fire-bowman'), makeSetup('heavy-shield-soldier'));
+    for (const e of res.events) {
+      if (e.fx && e.fx.by === 'a0' && e.fx.skill === 'Fire Arrow' &&
+          ['hit', 'dodge', 'parry', 'block', 'guard'].includes(e.fx.type)) soloCasts++;
+    }
+  }
+  assert.ok(soloCasts >= 2, `Fire Arrow should still fire at the only enemy in range, got ${soloCasts} casts`);
+});
+
+test('3.12 Prairie Fire triggers when two Fire Bowmen burn different enemies', () => {
+  let fires = 0;
+  for (let s = 1; s <= 6 && !fires; s++) {
+    const res = runSeededTeam(s,
+      [makeSetup('fire-bowman', { exclusive: 'Bow of Fire' }), makeSetup('fire-bowman'), makeSetup('heavy-shield-soldier')],
+      [makeSetup('heavy-shield-soldier'), makeSetup('heavy-shield-soldier'), makeSetup('heavy-shield-soldier')]);
+    fires += eventsMatching(res, /Prairie Fire/).length;
+  }
+  assert.ok(fires >= 1, 'Prairie Fire never triggered across 6 seeds of double Fire Bowman');
 });
 
 test('3.23 Steady Attack keeps the post-kill max-roll charge after its first 3 charges', () => {
