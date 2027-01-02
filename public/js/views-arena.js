@@ -1,16 +1,16 @@
 /* views-arena.js · Battle Arena — the full 11×11 field view with live
    marching tokens, attack flashes, strike lines and floating statuses.
-   Supports 1v1 and 2v2 team battles (ally effects live).
+   Supports 1v1, 2v2 and 3v3 team battles (ally effects live).
    Phase 1 extras: pause/resume, keyboard controls, win-rate series,
    share links, damage-source breakdown, copy summary. */
-import { db, state, esc, toast, troopPic, findTroop, findExclusive, allCommon } from './core.js?v=3.0.35';
-import { simulateTeamBattle, simulateTeamSeries, battleSideHtml, battleSetupHtml, applyBattleChange, battleDefaults } from './battle.js?v=3.0.35';
+import { db, state, esc, toast, troopPic, findTroop, findExclusive, allCommon } from './core.js?v=3.1.0';
+import { simulateTeamBattle, simulateTeamSeries, battleSideHtml, battleSetupHtml, applyBattleChange, battleDefaults } from './battle.js?v=3.1.0';
 
 /* must match the CSS: .arena__board cells (fluid — positions come from tile offsets) */
 const R = (n) => Math.max(0, Math.round(n));
 const CATS = [['basic', 'Basic'], ['crit', 'Crit'], ['true', 'True'], ['poison', 'Poison'], ['burn', 'Burn'], ['bleed', 'Bleed'], ['thorns', 'Thorns'], ['proc', 'Procs']];
 
-/* ---------- state: { mode: 1|2, a: [side, side], b: [side, side] } ---------- */
+/* ---------- state: { mode: 1|2|3, a: [side, side, side], b: [side, side, side] } ---------- */
 let btState = null;
 let autoRun = false;
 
@@ -19,52 +19,56 @@ function teamDefaults() {
   const base = battleDefaults();
   const ids = db.troops.troops.map((t) => t.id);
   const next = (id) => ids[(ids.indexOf(id) + 1) % ids.length] || ids[0];
+  const a1 = next(base.a.troop), a2 = next(a1);
+  const b1 = next(base.b.troop), b2 = next(b1);
   return {
     mode: 1,
-    a: [base.a, blankSide(next(base.a.troop))],
-    b: [base.b, blankSide(next(base.b.troop))]
+    a: [base.a, blankSide(a1), blankSide(a2)],
+    b: [base.b, blankSide(b1), blankSide(b2)]
   };
 }
 
-/* ---------- share links: #/arena?m=2&a=…&ax=…&af=…&as=…&a2=…&b=…&b2=… ---------- */
+/* ---------- share links: #/arena?m=3&a=…&ax=…&af=…&as=…&a2=…&a3=…&b=…&b3=… ---------- */
 export function applyArenaParams(params) {
   if (!params || !(params.has('a') || params.has('b'))) return;
   if (!btState) btState = teamDefaults();
-  btState.mode = params.get('m') === '2' ? 2 : 1;
+  const m = Number(params.get('m'));
+  btState.mode = m === 2 || m === 3 ? m : 1;
   const validFx = (v) => allCommon().some((i) => i.name === v) ? v : '';
   const read = (key, xk, fk, sk, idx) => {
     const s = btState[key][idx];
-    if (params.has(idx === 0 ? key : key + '2')) {
-      const t = findTroop(params.get(idx === 0 ? key : key + '2'));
+    const suf = idx === 0 ? '' : String(idx + 1);
+    if (params.has(key + suf)) {
+      const t = findTroop(params.get(key + suf));
       if (t) s.troop = t.id;
       /* a link fully describes this fighter: missing gear means empty slots */
       s.exclusive = ''; s.effects = ['', '', '', '']; s.stacks = 0;
     }
-    const xName = params.get(idx === 0 ? xk : xk + '2');
-    if (xName !== null && xName !== undefined && params.has(idx === 0 ? xk : xk + '2')) {
+    const xName = params.get(xk + suf);
+    if (xName !== null && xName !== undefined && params.has(xk + suf)) {
       const ex = findExclusive(xName);
       const t = findTroop(s.troop);
       s.exclusive = ex && t && ex.cls === t.name ? ex.name : '';
     }
-    if (params.has(idx === 0 ? fk : fk + '2')) {
-      const names = (params.get(idx === 0 ? fk : fk + '2') || '').split(',').map((x) => x.trim());
+    if (params.has(fk + suf)) {
+      const names = (params.get(fk + suf) || '').split(',').map((x) => x.trim());
       s.effects = [0, 1, 2, 3].map((i) => validFx(names[i] || ''));
     }
-    if (params.has(idx === 0 ? sk : sk + '2')) s.stacks = Math.max(0, Math.min(100, Number(params.get(idx === 0 ? sk : sk + '2')) || 0));
+    if (params.has(sk + suf)) s.stacks = Math.max(0, Math.min(100, Number(params.get(sk + suf)) || 0));
   };
-  read('a', 'ax', 'af', 'as', 0);
-  read('b', 'bx', 'bf', 'bs', 0);
-  read('a', 'ax', 'af', 'as', 1);
-  read('b', 'bx', 'bf', 'bs', 1);
+  for (let idx = 0; idx < 3; idx++) {
+    read('a', 'ax', 'af', 'as', idx);
+    read('b', 'bx', 'bf', 'bs', idx);
+  }
   autoRun = true;
 }
 
-function arenaHash() {
+export function arenaHash() {
   const enc = encodeURIComponent;
   const parts = [];
-  if (btState.mode === 2) parts.push('m=2');
+  if (btState.mode > 1) parts.push('m=' + btState.mode);
   const unit = (key, xk, fk, sk, s, idx) => {
-    const suf = idx === 0 ? '' : '2';
+    const suf = idx === 0 ? '' : String(idx + 1);
     parts.push(`${key}${suf}=${enc(s.troop)}`);
     if (s.exclusive) parts.push(`${xk}${suf}=${enc(s.exclusive)}`);
     if (s.effects.some(Boolean)) parts.push(`${fk}${suf}=${s.effects.map((x) => enc(x || '')).join(',')}`);
@@ -85,7 +89,7 @@ export function viewArena() {
       <header class="page-head">
         <div class="page-head__top"><span class="kicker">Chapter 05 \u00b7 The battle arena</span><span class="seal" aria-hidden="true">战</span></div>
         <h1>Battle arena</h1>
-        <p class="page-head__lead">The full field, tile by tile: equip your fighters, place them on opposite edges of the 11\u00d711 board and watch them march, flank the deadlock flag, burn rage and trade blows \u2014 1v1 duels or 2v2 team battles with ally effects live. Space pauses, R re-runs, S skips, \u2190/\u2192 set the speed.</p>
+        <p class="page-head__lead">The full field, tile by tile: equip your fighters, place them on opposite edges of the 11\u00d711 board and watch them march, flank the deadlock flag, burn rage and trade blows \u2014 1v1 duels, 2v2 pairs or 3v3 team battles with ally effects live. Space pauses, R re-runs, S skips, \u2190/\u2192 set the speed.</p>
       </header>
       <div id="arena-root"></div>
     </div>`;
@@ -96,15 +100,16 @@ function setupHtml(bt) {
   const mode = bt.mode;
   const panel = (key, idx) => battleSideHtml(key, { [key]: bt[key[0]][idx] }, mode === 1);
   const teamCol = (key) => mode === 1 ? panel(key + '0', 0)
-    : `<div class="bt__teamcol">${panel(key + '0', 0)}${panel(key + '1', 1)}</div>`;
+    : `<div class="bt__teamcol">${Array.from({ length: mode }, (_, idx) => panel(key + idx, idx)).join('')}</div>`;
   return `<div class="bt__mode">
       <span class="kicker">Battle size</span>
       <span class="bt__speed">
         <button type="button" class="chip" data-ar-mode="1" aria-pressed="${mode === 1}">1v1 duel</button>
         <button type="button" class="chip" data-ar-mode="2" aria-pressed="${mode === 2}">2v2 team battle</button>
+        <button type="button" class="chip" data-ar-mode="3" aria-pressed="${mode === 3}">3v3 team battle</button>
       </span>
     </div>
-    <div class="bt__grid ${mode === 2 ? 'bt__grid--team' : ''}">
+    <div class="bt__grid ${mode > 1 ? 'bt__grid--team' : ''}">
       ${teamCol('a')}
       <div class="bt__vs" aria-hidden="true">VS</div>
       ${teamCol('b')}
@@ -112,7 +117,7 @@ function setupHtml(bt) {
     <div class="bt__runrow">
       <button type="button" class="btn" data-bt-run>\u2694 Simulate battle</button>
       <button type="button" class="chip" data-ar-link>Copy link to this matchup</button>
-      <span class="muted small">${mode === 2 ? 'the west pair acts first, slot by slot, then the east pair · ally effects are live' : 'Lv.6 stats, rage bars and actives · investment items read your armory calculator settings'}</span>
+      <span class="muted small">${mode > 1 ? `the Red ${mode === 2 ? 'pair' : 'trio'} acts first, slot by slot, then the Blue ${mode === 2 ? 'pair' : 'trio'} \u00b7 ally effects are live` : 'Red acts first \u00b7 Lv.6 stats, rage bars and actives \u00b7 investment items read your armory calculator settings'}</span>
     </div>`;
 }
 
@@ -188,21 +193,21 @@ function breakdownHtml(res) {
         <p class="brk__total">${R(total)} total damage</p>
       </div>`;
   };
-  const west = Object.entries(res.units).filter(([k]) => k[0] === 'a').map(([, u]) => u.name).join(' & ');
-  const east = Object.entries(res.units).filter(([k]) => k[0] === 'b').map(([, u]) => u.name).join(' & ');
+  const redTeam = Object.entries(res.units).filter(([k]) => k[0] === 'a').map(([, u]) => u.name).join(' & ');
+  const blueTeam = Object.entries(res.units).filter(([k]) => k[0] === 'b').map(([, u]) => u.name).join(' & ');
   return `<span class="kicker">Damage sources</span>
     <div class="brk__grid">
-      ${block('a', `West — ${west}`)}
-      ${block('b', `East — ${east}`)}
+      ${block('a', `Red — ${redTeam}`)}
+      ${block('b', `Blue — ${blueTeam}`)}
     </div>`;
 }
 
 function seriesHtml(st, res) {
   const pA = st.a / st.runs * 100, pB = st.b / st.runs * 100, pD = st.draw / st.runs * 100;
-  return `<div class="sr-bar" role="img" aria-label="West ${R(pA)} percent, East ${R(pB)} percent${st.draw ? `, draws ${R(pD)} percent` : ''}">
+  return `<div class="sr-bar" role="img" aria-label="Red ${R(pA)} percent, Blue ${R(pB)} percent${st.draw ? `, draws ${R(pD)} percent` : ''}">
         <i class="sr-a" style="width:${pA}%"></i><i class="sr-b" style="width:${pB}%"></i>
       </div>
-      <p><b>West</b> ${R(pA)}% \u00b7 <b>East</b> ${R(pB)}%${st.draw ? ` \u00b7 draws ${R(pD)}%` : ''}</p>
+      <p><b>Red</b> ${R(pA)}% \u00b7 <b>Blue</b> ${R(pB)}%${st.draw ? ` \u00b7 draws ${R(pD)}%` : ''}</p>
       <p class="muted small">${st.runs} runs \u00b7 avg ${(Math.round(st.rounds / st.runs * 10) / 10)} rounds \u00b7 avg surviving HP ${R(st.hpA / st.runs * 100)}% / ${R(st.hpB / st.runs * 100)}%</p>`;
 }
 
@@ -626,8 +631,8 @@ export function initArena(root) {
       banner.hidden = false;
       banner.className = `bt-banner bt-banner--${w}`;
       banner.innerHTML = w === 'draw'
-        ? `<b>DRAW</b> \u00b7 ${res.rounds} rounds \u00b7 west ${res.teams.a.dmg} vs east ${res.teams.b.dmg} damage`
-        : `<b>${w === 'a' ? 'WEST' : 'EAST'} WINS</b> \u00b7 ${res.rounds} rounds \u00b7 survivors: ${esc(res.survivors.join(', '))} \u00b7 ${res.teams.a.dmg} vs ${res.teams.b.dmg} damage dealt`;
+        ? `<b>DRAW</b> \u00b7 ${res.rounds} rounds \u00b7 red ${res.teams.a.dmg} vs blue ${res.teams.b.dmg} damage`
+        : `<b>${w === 'a' ? 'RED' : 'BLUE'} WINS</b> \u00b7 ${res.rounds} rounds \u00b7 survivors: ${esc(res.survivors.join(', '))} \u00b7 ${res.teams.a.dmg} vs ${res.teams.b.dmg} damage dealt`;
     };
     const showBreakdown = () => { brk.innerHTML = breakdownHtml(res); brk.hidden = false; };
 
@@ -735,12 +740,13 @@ export function initArena(root) {
         const t = findTroop(s.troop);
         return `${t ? t.name : '?'}${s.exclusive ? ` + ${s.exclusive}` : ''}${s.effects.filter(Boolean).length ? ` [${s.effects.filter(Boolean).join(', ')}]` : ''}${s.stacks ? ` (${s.stacks} Trainee stacks)` : ''}`;
       };
-      const west = btState.a.slice(0, btState.mode).map(load).join(' & ');
-      const east = btState.b.slice(0, btState.mode).map(load).join(' & ');
+      const redTeam = btState.a.slice(0, btState.mode).map(load).join(' & ');
+      const blueTeam = btState.b.slice(0, btState.mode).map(load).join(' & ');
+      const label = btState.mode === 2 ? '2v2' : btState.mode === 3 ? '3v3' : '1v1';
       return [
-        `NTA Battle Arena (${btState.mode === 2 ? '2v2' : '1v1'}) \u2014 ${west} vs ${east}`,
-        res.winner === 'draw' ? `Result: DRAW \u00b7 ${res.rounds} rounds` : `Result: ${res.winner === 'a' ? 'West' : 'East'} (${res.survivors.join(', ')}) wins \u00b7 ${res.rounds} rounds`,
-        `Damage: West ${res.teams.a.dmg} (${cat(res.teams.a.dmgBy) || 'none'})${res.teams.a.absorbed ? ` \u00b7 shielded ${R(res.teams.a.absorbed)}` : ''} \u00b7 East ${res.teams.b.dmg} (${cat(res.teams.b.dmgBy) || 'none'})${res.teams.b.absorbed ? ` \u00b7 shielded ${R(res.teams.b.absorbed)}` : ''}`,
+        `NTA Battle Arena (${label}) \u2014 ${redTeam} vs ${blueTeam}`,
+        res.winner === 'draw' ? `Result: DRAW \u00b7 ${res.rounds} rounds` : `Result: ${res.winner === 'a' ? 'Red' : 'Blue'} (${res.survivors.join(', ')}) wins \u00b7 ${res.rounds} rounds`,
+        `Damage: Red ${res.teams.a.dmg} (${cat(res.teams.a.dmgBy) || 'none'})${res.teams.a.absorbed ? ` \u00b7 shielded ${R(res.teams.a.absorbed)}` : ''} \u00b7 Blue ${res.teams.b.dmg} (${cat(res.teams.b.dmgBy) || 'none'})${res.teams.b.absorbed ? ` \u00b7 shielded ${R(res.teams.b.absorbed)}` : ''}`,
         shareUrl()
       ].join('\n');
     };

@@ -3,6 +3,14 @@
 
 export const RELEASES = [
   {
+    v: '3.1.0', label: 'Arena 3v3 + Red/Blue teams',
+    notes: [
+      'Battle Arena now supports 3v3 alongside 1v1 and 2v2 \u2014 three fighters per side (a0/a1/a2 vs b0/b1/b2), legal three-row starting formations, slot-by-slot Red-then-Blue turn order, ally effects reaching both teammates (Jade Pendant, Inspire, Shield, Cureblade, Helmet of Calmness, Earthshaker, Lance Project, Prairie Fire), team-size-normalised win rates and HP%, 3v3 win-rate series, breakdown, copy summary and share links (m=3 plus a3/ax3/af3/as3 and b3/bx3/bf3/bs3 third-slot params); seeded 3v3 fuzz keeps every structural invariant',
+      'Team labels renamed West/East \u2192 Red/Blue in every mode (Red = left/a, Blue = right/b): battle log start and end lines, victory banner (RED WINS / BLUE WINS), breakdown headers, win-rate series labels and aria-labels, copy summary, setup hints, Versus dialog lead and README; internal a/b ids unchanged',
+      'Tests: 67 passing (new 3v3 turn order, 3v3 fuzz + smoke, Jade Pendant and Inspire two-ally checks, m=3 share-link round trip, Red/Blue wording guard)'
+    ]
+  },
+  {
     v: '3.0.35', label: 'Arena audit wrap-up',
     notes: [
       'Battle Arena audit complete: Phases 1\u20134 fixed lifecycle, movement, damage math, items, exclusives and the arena UI \u2014 60 automated tests (invariant fuzz + per-phase regressions) now guard every fix, and the site check script validates that all local module imports resolve and every imported helper is exported'
@@ -112,7 +120,7 @@ export const RELEASES = [
   {
     v: '3.0.21', label: 'Team battles',
     notes: [
-      '2v2 team battles in the Arena — one engine for 1v1 and 2v2, west team acts first',
+      '2v2 team battles in the Arena — one engine for 1v1 and 2v2, Red team acts first',
       'Ally effects finally live: Army Flag auras, Jade Pendant escort guards, Inspire, escort shields, Cureblade/Helmet ally healing, formation-scaled Project',
       'Crowd effects hit real packs: Qiankun splash, Axe Cavalry\u2019s Cleave, Spiked Mace kill-novas, Sunfire scorch',
       'Focus-fire targeting — units strike the weakest enemy in reach, so attackers converge like real formations',
@@ -133,7 +141,7 @@ export const RELEASES = [
     v: '3.0.12', label: 'The field, honestly',
     notes: [
       'Battle Arena view — the full 11\u00d711 board with the deadlock flag on the centre tile',
-      'Manhattan tile distances matching the tactics board; the west fighter always acts first, then the east',
+      'Manhattan tile distances matching the tactics board; the Red fighter always acts first, then the Blue',
       'BFS marching by Movement tiles, staying in lane and swinging around the deadlock flag',
       'Tokens walk tile-by-tile in N/E/S/W steps only — no diagonal glides',
       'Troop artwork on the tokens, floating status chips, strike lines and impact flashes'

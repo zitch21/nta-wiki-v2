@@ -1,12 +1,12 @@
 # NTA Wiki · Field Codex
 
 [![Live site](https://img.shields.io/badge/Live-zitch21.github.io%2Fnta-wiki--v2-2ea44f?logo=githubpages&logoColor=white)](https://zitch21.github.io/nta-wiki-v2/)
-[![Version](https://img.shields.io/badge/version-3.0.35-blue)](https://github.com/zitch21/nta-wiki-v2/releases)
+[![Version](https://img.shields.io/badge/version-3.1.0-blue)](https://github.com/zitch21/nta-wiki-v2/releases)
 [![Node](https://img.shields.io/badge/node-%3E%3D16-339933?logo=nodedotjs&logoColor=white)](package.json)
 [![Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)](package.json)
 [![Vanilla JS](https://img.shields.io/badge/vanilla-JS-f7df1e?logo=javascript&logoColor=black)](public/js)
 
-A fan-made **field codex for Ninety Thousand Acres** — all 24 troops, the full armory, a build advisor, a Versus table and a 1v1 / 2v2 battle arena fought on the 11×11 board.
+A fan-made **field codex for Ninety Thousand Acres** — all 24 troops, the full armory, a build advisor, a Versus table and a 1v1 / 2v2 / 3v3 battle arena fought on the 11×11 board.
 
 Plain HTML, CSS and ES modules. No build step, no framework, no dependencies.
 
@@ -36,7 +36,7 @@ Plain HTML, CSS and ES modules. No build step, no framework, no dependencies.
 - **Skill damage calculator + training ledger** on every dossier — target DR / HP inputs and per-skill output; recruit & Lv.6 step costs for any quantity.
 - **Armory** — 42 Common effects by Smithy tier and 26 Exclusive arms by line, with potential calculators for Radiant Plate Armor, Thousand Tempered Blade and the Time Flag, plus an effect-compare table.
 - **Forge Bench** — build a five-effect Exclusive loadout (2 innate + 2 smelted), roll the 8-effect pool, and let the **Quartermaster** advisor grade the build live. Export via share link or save locally.
-- **Battle Arena** — 1v1 or 2v2 on the 11×11 board with the deadlock flag, marching tokens, actives, statuses, a win-rate series, shareable matchup links and a damage-source breakdown.
+- **Battle Arena** — 1v1, 2v2 or 3v3 on the 11×11 board with the deadlock flag, marching tokens, actives, statuses, a win-rate series, shareable matchup links and a damage-source breakdown.
 - **Versus table** — compare 2–3 troops side by side with live bars, or jump straight into a quick battle.
 - **Customize** — six themes and six type pairings, remembered per device.
 - **Works everywhere** — keyboard-friendly, responsive down to phones, fully static.
@@ -52,7 +52,7 @@ Plain HTML, CSS and ES modules. No build step, no framework, no dependencies.
 | `#/equipment/exclusive` | Exclusive armory — 26 signature arms grouped by line |
 | `#/forge` | Forge Bench — loadout builder, Quartermaster advisor, Best builds, saved loadouts |
 | `#/compare` | Versus table — compare troops + quick battle dialog |
-| `#/arena` | Battle Arena — the full 11×11 field, 1v1 or 2v2 |
+| `#/arena` | Battle Arena — the full 11×11 field, 1v1, 2v2 or 3v3 |
 
 **Global extras:** `/` focuses search, `↑` `↓` navigate results, `Esc` closes · pin favourite troops · save forge loadouts (`nta2:loadouts`) · share both forge and arena links · footer version opens the **What's new** changelog.
 
@@ -61,9 +61,9 @@ Plain HTML, CSS and ES modules. No build step, no framework, no dependencies.
 The arena simulates the game's combat from the same data the wiki documents — Lv.6 stats, rage bars, actives at their Lv.6 values and the real strike ranges from the tactics grids.
 
 - **The board** — an 11×11 field with the **deadlock flag on the centre tile** (nobody steps on it). Fighters start on opposite edges 10 tiles apart.
-- **Turn order** — the **west side always acts first**, slot by slot, then the east side.
+- **Turn order** — the **Red side (left) always acts first**, slot by slot, then the Blue side (right). Internal team ids stay `a` (Red) and `b` (Blue).
 - **Movement** — each unit marches its **Movement tiles** (4-directional steps, Manhattan distance exactly like the tactics board), keeping to its lane and routing around the flag until the enemy is inside its attack range or its active's strike range. Tokens walk tile-by-tile in N/E/S/W steps.
-- **1v1 or 2v2** — ally effects are live in 2v2: Army Flag auras, Jade Pendant guards, Inspire, escort shields, Cureblade / Helmet ally heals, formation-scaled Project. Crowd effects (Qiankun splash, Cleave, Spiked Mace kill-novas, Sunfire scorch) hit real packs with focus-fire targeting.
+- **1v1, 2v2 or 3v3** — ally effects are live with teammates in 2v2 and 3v3 (up to two allies): Army Flag auras, Jade Pendant guards, Inspire, escort shields, Cureblade / Helmet ally heals, Earthshaker Rage, formation-scaled Project, Prairie Fire. Crowd effects (Qiankun splash, Cleave, Spiked Mace kill-novas, Sunfire scorch) hit real packs with focus-fire targeting.
 - **~35 Common effects modelled** — crit, true damage (Darts), leech, shields, poison, burn, bleed, execute, stun, silence, dodge, thorns, hit caps, statuses; investment items read your armory calculator (Time Flag route, Radiant Plate / Thousand Tempered recasts; check the Sword&Shield Soldier's Trainee stacks 0–100).
 - **Battle rules** — basic attacks build Rage (+2; Dual Axe +3); active skills do not give Rage back. A dodged attack carries no riders: no poison, burn, bleed, silence, Disarm, stun, shield/stance shatter, Chop stack or Spear Dodge stack.
 - **Watching it** — speed ×1 / ×2 / ×4, pause/resume (`Space`), skip (`S`), re-run (`R`), `←` `→` speed, strike lines and impact flashes, skill animations (flying arrows/bolts/poison/fireballs/projectiles, slash arcs, expanding rings, spins), **floating action text** (damage numbers, CRIT, DODGE!, skill names, heals, statuses), live HP/rage bars, **floating status chips**, round counter and live distance, full battle log.
@@ -144,7 +144,7 @@ public/
     settings.js             themes/fonts registry, persistence, cross-tab sync, dialog
     advisor.js              the Quartermaster: rulebook, scoring, verdicts, ratings
     tactics.js              11×11 tactics board renderer + interaction
-    battle.js               battle engine: 11×11 field, 1v1 + 2v2, effects, series
+    battle.js               battle engine: 11×11 field, 1v1 + 2v2 + 3v3, effects, series
     changelog.js            release notes ("What's new" dialog)
     views-troops.js         home, roster, dossier (+ calculator + training ledger)
     views-armory.js         common / exclusive armory + inspector

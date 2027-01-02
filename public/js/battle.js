@@ -1,17 +1,17 @@
-/* battle.js · 1v1 arena — a card-battle simulator driven by the real codex data.
+/* battle.js · 1v1/2v2/3v3 arena — a card-battle simulator driven by the real codex data.
    Everything runs at Lv.6: HP/ATK from troops.json, actives use their Lv.6
    vals, rage is [start, max]. Equipment stats are the midpoint of each roll.
    The fight plays out on the 11×11 field with Manhattan tile distances (same
-   as the tactics board): the west fighter (left, A) always acts first, then
-   the east fighter (right, B). Each marches on its Movement tiles (4-dir,
+   as the tactics board): the Red fighter (left, A) always acts first, then
+   the Blue fighter (right, B). Each marches on its Movement tiles (4-dir,
    same row as much as possible, detouring around the deadlock flag at (6,6))
    until the enemy is inside its attack range or its active's strike range.
    1v1 simplifications (stated in the UI): multi-target/AoE collapses to the
    single target and ally effects sit idle. */
 
-import { db, state, esc, findTroop, findExclusive, allCommon } from './core.js?v=3.0.35';
-import { potState, seasonTotals } from './potential.js?v=3.0.35';
-import { effectCategory } from './advisor.js?v=3.0.35';
+import { db, state, esc, findTroop, findExclusive, allCommon } from './core.js?v=3.1.0';
+import { potState, seasonTotals } from './potential.js?v=3.1.0';
+import { effectCategory } from './advisor.js?v=3.1.0';
 
 /* ---------- helpers ---------- */
 const rng = Math.random;
@@ -211,9 +211,9 @@ const vis = (f) => ({
    The battle
    ------------------------------------------------------------ */
 /* ------------------------------------------------------------
-   The team battle engine (1v1 and 2v2).
-   Teams: west = 'a' (units a0[, a1]), east = 'b' (units b0[, b1]).
-   Turn order: west team first (slot order), then east team.
+   The team battle engine (1v1, 2v2 and 3v3).
+   Teams: Red = 'a' (units a0[, a1[, a2]]), Blue = 'b' (units b0[, b1[, b2]]).
+   Turn order: Red team first (slot order), then Blue team.
    ------------------------------------------------------------ */
 const clamp01 = (n) => Math.max(0, Math.min(1, n));
 
@@ -234,9 +234,12 @@ export function simulateTeamBattle(setupsA, setupsB) {
   const alliesOf = (f) => (f.team === 'a' ? A : B).filter((u) => u !== f && u.hp > 0);
 
   /* placement: opposite edges; a single unit takes the middle row; a pair stacks
-     on adjacent rows so both converge on the centre chokepoint like a real formation */
-  A.forEach((f, i) => { f.pos = { r: A.length === 1 ? 6 : (i === 0 ? 5 : 6), c: 1 }; });
-  B.forEach((f, i) => { f.pos = { r: B.length === 1 ? 6 : (i === 0 ? 6 : 7), c: 11 }; });
+     on adjacent rows so both converge on the centre chokepoint like a real formation;
+     a trio spreads across three adjacent rows (Red 5/6/7, Blue 6/7/8) */
+  const aRows = A.length === 1 ? [6] : A.length === 2 ? [5, 6] : [5, 6, 7];
+  const bRows = B.length === 1 ? [6] : B.length === 2 ? [6, 7] : [6, 7, 8];
+  A.forEach((f, i) => { f.pos = { r: aRows[i] || 6, c: 1 }; });
+  B.forEach((f, i) => { f.pos = { r: bRows[i] || 6, c: 11 }; });
   const flags = []; /* dropped Army Flags: { pos, team } */
 
   const ev = [];
@@ -254,7 +257,7 @@ export function simulateTeamBattle(setupsA, setupsB) {
   });
 
   const names = (team) => (team === 'a' ? A : B).map((u) => u.name).join(' & ');
-  log(null, 'start', `West edge: ${names('a')}. East edge: ${names('b')} — 10 tiles apart, the deadlock flag owns the centre tile. The west team acts first.`);
+  log(null, 'start', `Red edge: ${names('a')}. Blue edge: ${names('b')} — ${gap()} tiles apart, the deadlock flag owns the centre tile. The Red team acts first.`);
 
   /* Jade Pendant: at the start, shield the closest allies and block one active-skill hit each */
   for (const f of every()) {
@@ -1179,7 +1182,7 @@ export function simulateTeamBattle(setupsA, setupsB) {
   const survivors = wSide ? aliveIn(wSide).map((u) => `${u.name} (${R(u.hp)}/${R(u.hpMax)} HP)`).join(' · ') : '';
   log(null, 'end', winner === 'draw'
     ? `Draw after ${round} rounds.`
-    : `${wSide === 'a' ? 'West' : 'East'} team wins after ${round} rounds — survivors: ${survivors}. Damage: west ${teamOut('a').dmg} · east ${teamOut('b').dmg}.`);
+    : `${wSide === 'a' ? 'Red' : 'Blue'} team wins after ${round} rounds — survivors: ${survivors}. Damage: red ${teamOut('a').dmg} · blue ${teamOut('b').dmg}.`);
 
   return {
     units: snapAll(), fighters: { ...Object.fromEntries(every().map((u) => [u.unit, u])) },

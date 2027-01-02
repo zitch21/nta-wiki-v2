@@ -124,8 +124,8 @@ test('1.4 Inspire buffs the caster for the next 3 attacks, then expires', () => 
 
 test('1.4 Earthshaker silence blocks exactly 2 victim turns on both sides', () => {
   for (const [label, a, b] of [
-    ['west Hammer', makeSetup('hammer-shield-soldier'), makeSetup('long-swordsman')],
-    ['east Hammer', makeSetup('long-swordsman'), makeSetup('hammer-shield-soldier')]
+    ['Red Hammer', makeSetup('hammer-shield-soldier'), makeSetup('long-swordsman')],
+    ['Blue Hammer', makeSetup('long-swordsman'), makeSetup('hammer-shield-soldier')]
   ]) {
     let checked = 0;
     for (let sd = 1; sd <= 40 && checked < 2; sd++) {

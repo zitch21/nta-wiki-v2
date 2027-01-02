@@ -13,6 +13,7 @@ import {
 
 const FUZZ_1V1 = 200;
 const FUZZ_2V2 = 120;
+const FUZZ_3V3 = 80;
 
 test('fuzz 1v1: random loadouts keep every structural invariant', () => {
   const rand = mulberry32(0xA11CE);
@@ -48,6 +49,25 @@ test('fuzz 2v2: random loadouts keep every structural invariant', () => {
   }
   assert.equal(battles, FUZZ_2V2);
   console.log(`[arena-invariants] 2v2 fuzz: ${battles} battles, ${events} events, 0 violations`);
+});
+
+test('fuzz 3v3: random loadouts keep every structural invariant', () => {
+  const rand = mulberry32(0xC0C0A);
+  let battles = 0;
+  let events = 0;
+  for (let i = 0; i < FUZZ_3V3; i++) {
+    const A = [randomSetup(rand), randomSetup(rand), randomSetup(rand)];
+    const B = [randomSetup(rand), randomSetup(rand), randomSetup(rand)];
+    const res = runSeededTeam(0x400000 + i, A, B);
+    assert.deepEqual(Object.keys(res.units).sort(), ['a0', 'a1', 'a2', 'b0', 'b1', 'b2'], `fuzz3v3#${i}: six units`);
+    checkResult(res, { label: `fuzz3v3#${i}` });
+    const problems = eventProblems(res);
+    assert.deepEqual(problems, [], `fuzz3v3#${i} ${JSON.stringify({ A, B })}: ${problems.join(' | ')}`);
+    battles++;
+    events += res.events.length;
+  }
+  assert.equal(battles, FUZZ_3V3);
+  console.log(`[arena-invariants] 3v3 fuzz: ${battles} battles, ${events} events, 0 violations`);
 });
 
 test('fuzz: bare mirror matches for every troop stay stable', () => {

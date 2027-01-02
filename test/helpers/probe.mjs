@@ -6,6 +6,7 @@
    - randomSetup(rand): a valid random fighter loadout (troop, maybe its own
      exclusive arm, 0-4 distinct common effects, Trainee stacks for Sword&Shield).
    - runSeeded1v1(seedVal, setupA, setupB) / runSeededTeam(seedVal, A, B)
+     (simulateTeamBattle takes 1, 2 or 3 setups per side: 1v1, 2v2, 3v3).
    - eventProblems(res): structural invariants that must hold for EVERY battle
      (board bounds, flag tile, no shared tile between living units, HP/rage
      bounds at every snapshot, monotonic rounds, single final 'end' event,
@@ -19,7 +20,7 @@ import {
 
 export { battle, core, seed, makeSetup, runBattle, checkResult, TROOPS, COMMON, EXCLUSIVES };
 
-export const UNIT_KEYS = ['a0', 'a1', 'b0', 'b1'];
+export const UNIT_KEYS = ['a0', 'a1', 'a2', 'b0', 'b1', 'b2'];
 
 /* ---------- deterministic setup generator ---------- */
 export function mulberry32(seedVal) {

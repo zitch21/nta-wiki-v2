@@ -657,15 +657,21 @@ body.builds-open { overflow: hidden; }
 /* battle size toggle + 2v2 setup */
 .bt__mode { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
 .bt__teamcol { display: grid; gap: 12px; }
-/* team token tints: a1 lighter red, b1 lighter jade */
+/* team token tints: a1 lighter red, b1 lighter jade; a2/b2 third-slot (3v3) tints */
 .tok--a1 .pic img { filter: drop-shadow(1px 1px 0 var(--ember)); }
 .tok--a1 .tok__hp i { background: var(--ember); }
 .tok--b1 .pic img { filter: drop-shadow(1px 1px 0 var(--jade)); }
 .tok--b1 .tok__hp i { background: #9fd9bd; }
+.tok--a2 .pic img { filter: drop-shadow(1px 1px 0 var(--red)); }
+.tok--a2 .tok__hp i { background: var(--red); }
+.tok--b2 .pic img { filter: drop-shadow(1px 1px 0 #9fd9bd); }
+.tok--b2 .tok__hp i { background: var(--jade-2); }
 /* fallen units: faded, grayscale, and always beneath the living */
 .tok.is-dead { z-index: 2; opacity: .32; filter: grayscale(.85); }
 .ar-card--a1 { border-color: var(--red-2); box-shadow: inset 3px 0 0 var(--ember); }
 .ar-card--b1 { border-color: var(--jade-2); box-shadow: inset -3px 0 0 #9fd9bd; }
+.ar-card--a2 { border-color: var(--ember); box-shadow: inset 3px 0 0 var(--red); }
+.ar-card--b2 { border-color: var(--jade-2); box-shadow: inset -3px 0 0 var(--jade-2); }
 .ar-card--dead { opacity: .45; filter: grayscale(.8); }
 
 /* win-rate series */

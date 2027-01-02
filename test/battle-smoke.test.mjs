@@ -109,9 +109,60 @@ test('battle smoke: 2v2 team battles terminate cleanly', () => {
     totalBattles++;
     checkResult(res, { label: `2v2 #${i}` });
     assert.deepEqual(Object.keys(res.units).sort(), ['a0', 'a1', 'b0', 'b1'], `2v2 #${i}: four units`);
+    assert.deepEqual(
+      res.events[0].pos,
+      { a0: { r: 5, c: 1 }, a1: { r: 6, c: 1 }, b0: { r: 6, c: 11 }, b1: { r: 7, c: 11 } },
+      `2v2 #${i}: start placement unchanged`
+    );
     n++;
   }
   console.log(`[battle-smoke] 2v2: ${n} battles in ${(elapsed() - t0).toFixed(0)} ms`);
+});
+
+test('battle smoke: 3v3 team battles terminate cleanly', () => {
+  const t0 = elapsed();
+  const expectedStart = { a0: { r: 5, c: 1 }, a1: { r: 6, c: 1 }, a2: { r: 7, c: 1 }, b0: { r: 6, c: 11 }, b1: { r: 7, c: 11 }, b2: { r: 8, c: 11 } };
+  let n = 0;
+  for (let i = 0; i < 24; i++) {
+    const a0 = TROOPS[i % TROOPS.length];
+    const a1 = TROOPS[(i + 5) % TROOPS.length];
+    const a2 = TROOPS[(i + 11) % TROOPS.length];
+    const b0 = TROOPS[(i + 17) % TROOPS.length];
+    const b1 = TROOPS[(i + 23) % TROOPS.length];
+    const b2 = TROOPS[(i + 7) % TROOPS.length];
+    seed(0x7000 + i);
+    const res = battle.simulateTeamBattle(
+      [makeSetup(a0.id), makeSetup(a1.id), makeSetup(a2.id)],
+      [makeSetup(b0.id), makeSetup(b1.id), makeSetup(b2.id)]
+    );
+    totalBattles++;
+    checkResult(res, { label: `3v3 #${i}` });
+    assert.deepEqual(Object.keys(res.units).sort(), ['a0', 'a1', 'a2', 'b0', 'b1', 'b2'], `3v3 #${i}: six units`);
+    const start = res.events[0];
+    assert.equal(start.k, 'start', `3v3 #${i}: first event is start`);
+    assert.deepEqual(start.pos, expectedStart, `3v3 #${i}: start placement`);
+    const startTiles = new Set(Object.values(start.pos).map((p) => `${p.r},${p.c}`));
+    assert.equal(startTiles.size, 6, `3v3 #${i}: no two start tiles shared`);
+    assert.match(
+      start.text,
+      /^Red edge: .*\. Blue edge: .* — 10 tiles apart, the deadlock flag owns the centre tile\. The Red team acts first\.$/,
+      `3v3 #${i}: start event wording`
+    );
+    const lastText = res.events[res.events.length - 1].text;
+    assert.match(lastText, /^(Red team wins|Blue team wins|Draw after)/, `3v3 #${i}: end event wording`);
+    if (res.winner !== 'draw') {
+      assert.match(lastText, /Damage: red \d+ · blue \d+\.$/, `3v3 #${i}: end event damage suffix`);
+    }
+    for (const e of res.events) {
+      assert.ok(!/\b(west|east)\b/i.test(e.text), `3v3 #${i}: old side wording in event: ${e.text}`);
+    }
+    n++;
+  }
+  /* 1v1 placement stays in the middle row */
+  seed(0xD1CE);
+  const duel = runBattle(makeSetup('longspearman'), makeSetup('hunter'));
+  assert.deepEqual(duel.events[0].pos, { a0: { r: 6, c: 1 }, b0: { r: 6, c: 11 } }, '1v1 start placement unchanged');
+  console.log(`[battle-smoke] 3v3: ${n} battles in ${(elapsed() - t0).toFixed(0)} ms`);
 });
 
 test('series helper reports consistent totals', () => {
