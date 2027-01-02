@@ -3,6 +3,18 @@
 
 export const RELEASES = [
   {
+    v: '3.0.30', label: 'Arena lifecycle & timing fixes',
+    notes: [
+      'Fixed: units killed by poison, burn or bleed at round start could be healed back to life by Wine Gourd, Helmet of Calmness or Copper Shield \u2014 dead units now stay dead and can no longer trigger Sunfire or other effects',
+      'Fixed: fractional HP showed a living unit at 0 HP (it still moved and attacked); HP is now whole numbers and 0 HP always means dead',
+      'Fixed: a caster killed by damage reflection mid-skill kept firing the rest of a multi-hit skill (Rapid Fire, Scatter, Whirlwind, Unbridled Dance\u2026)',
+      'Fixed: Battle Axe and Copper Shield now trigger the moment HP crosses 50% (they waited until the next round, or never fired); timed shields from Shield and Guardian Sword last 3 rounds again (they lasted 4)',
+      'Fixed: Inspire now buffs the caster\u2019s next 3 attacks (was 2); Earthshaker\u2019s silence lasts 2 turns for both teams; Agony\u2019s heal cut and the Spear dodge buff last their full 3 turns regardless of side',
+      'Fixed: Improved Crossbowman\u2019s Draw passive never activated (it attacked every round with no reload); a dodged or parried basic attack now still builds the attacker\u2019s Rage',
+      'Fixed: Army Flag now drops when Destruction or Sunfire kills; Flying Guillotine executions are credited in the damage total; Spiked Mace and Sunfire events show the damage on the event that caused it; removed Sunfire Armor and Army Flag from the \u201cIdle in 1v1\u201d note'
+    ]
+  },
+  {
     v: '3.0.29', label: 'Bug-fix sweep',
     notes: [
       'Fixed an Arena freeze: the Improved Crossbowman\u2019s Anchor knockback looped forever in 2v2 when the tile behind the target was occupied',

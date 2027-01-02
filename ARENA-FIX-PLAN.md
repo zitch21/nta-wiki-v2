@@ -10,18 +10,18 @@ Every phase: `npm test` + `npm run check` green, version bump -> push -> verify 
 - [x] `test/arena-invariants.test.mjs` — seeded fuzz 1v1/2v2 + mirrors, structural invariants
 - [x] This checklist
 
-## Phase 1 — Lifecycle, death handling & turn timing  (release 3.0.30)
-- [ ] 1.1 Round-start DoT revive: stop `roundStart` when `hp <= 0`; `heal/grantShield/gainRage` no-op on dead
-- [ ] 1.2 Ghost HP: integral HP; `vis()` never shows 0 for a living unit
-- [ ] 1.3 Dead attacker guard in `attackOnce` + `checkDeaths()` after thorns
-- [ ] 1.4 Turn-based decrement for `inspire`, `silence`, `healCutTurns`, `dodgeTurns` (end of owner's turn)
-- [ ] 1.5 Timed shield lasts 3 rounds (cast r4 -> fades r7)
-- [ ] 1.6 Battle Axe / Copper Shield trigger at HP-loss time (`afterHpLoss`) and not on corpses
-- [ ] 1.7 `Draw` passive parsed (valueless passives)
-- [ ] 1.8 Apply HP change before `log()` for exec / Spiked Mace / Sunfire; `checkDeaths()` first
-- [ ] 1.9 Destruction true damage calls `checkDeaths()`
-- [ ] 1.10 `IDLE_1V1`: drop Sunfire Armor + Army Flag; keep Jade Pendant / Qiankun / Spiked Mace
-- [ ] 1.11 Regression tests: `test/arena-lifecycle.test.mjs`
+## Phase 1 — Lifecycle, death handling & turn timing  (released 3.0.30)
+- [x] 1.1 Round-start DoT revive: stop `roundStart` when `hp <= 0`; `heal/grantShield/gainRage` no-op on dead
+- [x] 1.2 Ghost HP: integral HP; `vis()` never shows 0 for a living unit
+- [x] 1.3 Dead attacker guard in `attackOnce` + `checkDeaths()` after thorns
+- [x] 1.4 Turn-based decrement for `inspire`, `silence`, `healCutTurns`, `dodgeTurns` (end of owner's turn)
+- [x] 1.5 Timed shield lasts 3 rounds (cast r4 -> fades r7)
+- [x] 1.6 Battle Axe / Copper Shield trigger at HP-loss time (`afterHpLoss`) and not on corpses
+- [x] 1.7 `Draw` passive parsed (valueless passives)
+- [x] 1.8 Apply HP change before `log()` for exec / Spiked Mace / Sunfire; `checkDeaths()` first
+- [x] 1.9 Destruction true damage calls `checkDeaths()`
+- [x] 1.10 `IDLE_1V1`: drop Sunfire Armor + Army Flag; keep Jade Pendant / Qiankun / Spiked Mace
+- [x] 1.11 Regression tests: `test/arena-lifecycle.test.mjs`
 
 ## Phase 2 — Movement, tiles & targeting  (release 3.0.31)
 - [ ] 2.1 Collide rewrite (origin snapshot, no diagonal fallback, <=2 legal steps, hit only on path, no out-of-range fallback)

@@ -1,0 +1,233 @@
+/* test/arena-lifecycle.test.mjs — Phase 1 regression tests:
+   death handling, integral HP, dead-attacker guard, turn-based durations,
+   shield expiry, Battle Axe / Copper Shield timing, Draw, destruction/flag,
+   IDLE_1V1 cleanup, and D1 (Rage on a dodged basic attack).
+   Plan: ARENA-FIX-PLAN.md (Phase 1). */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  battle, makeSetup, runSeeded1v1, TROOPS, EXCLUSIVES,
+  eventProblems, eventsMatching, mulberry32, randomSetup
+} from './helpers/probe.mjs';
+
+const unitKeys = (res) => Object.keys(res.units);
+const intSnapshots = (res) => res.events.every((e) => unitKeys(res).every((k) => {
+  const u = e.units[k];
+  return u && Number.isInteger(u.hp) && u.hp >= 0;
+}));
+/* units whose previous snapshot was 0 HP must not take an attack action afterwards
+   (status/summary logs such as "is stunned by the bash" are not attacks) */
+function deadActorEvents(res) {
+  const bad = [];
+  for (let i = 1; i < res.events.length; i++) {
+    const e = res.events[i], p = res.events[i - 1];
+    const isAttack = e.k === 'basic' || e.k === 'crit' || (e.k === 'skill' && e.fx && e.fx.type === 'hit');
+    if (!e.unit || !isAttack) continue;
+    if (p.units[e.unit] && p.units[e.unit].hp === 0) bad.push(`#${i} r${e.r} ${e.unit} ${e.text.slice(0, 80)}`);
+  }
+  return bad;
+}
+function healOnDeadEvents(res) {
+  const bad = [];
+  for (let i = 1; i < res.events.length; i++) {
+    const e = res.events[i], p = res.events[i - 1];
+    if (e.k !== 'heal') continue;
+    if (p.units[e.unit] && p.units[e.unit].hp === 0) bad.push(`#${i} r${e.r} ${e.unit} ${e.text.slice(0, 80)}`);
+  }
+  return bad;
+}
+
+test('1.1 round-start DoT deaths never revive or get healed', () => {
+  const a = makeSetup('long-swordsman', { exclusive: 'Two-handed Sword', effects: ['Helmet of Calmness', 'Battle Axe', 'Cureblade', 'Pure Gold Shield'] });
+  const b = makeSetup('bow-cavalry', { exclusive: 'Recurve Bow', effects: ['Circle Blade', 'Helmet of Calmness', 'Thousand Tempered Blade', 'Pure Gold Shield'] });
+  const res = runSeeded1v1(12446404, a, b);
+  assert.deepEqual(eventProblems(res), []);
+  assert.equal(intSnapshots(res), true);
+  assert.deepEqual(deadActorEvents(res), []);
+  assert.deepEqual(healOnDeadEvents(res), []);
+});
+
+test('1.2 HP is integral and ghost units never act', () => {
+  const a = makeSetup('modao-soldier', { exclusive: 'Modao Saber', effects: ['Lamellar Cuirass', 'Time Flag', 'Dual Axe', 'Circle Blade'] });
+  const b = makeSetup('twin-spearman', { exclusive: 'Double Halberds', effects: ['Hourglass', 'Leech Sword', 'Hook Swords', 'Darts'] });
+  const res = runSeeded1v1(103101234, a, b);
+  assert.equal(intSnapshots(res), true, 'pinned seed has non-integer HP');
+  assert.deepEqual(deadActorEvents(res), []);
+
+  const rand = mulberry32(0x51F7);
+  for (let i = 0; i < 60; i++) {
+    const A = randomSetup(rand), B = randomSetup(rand);
+    const r = runSeeded1v1(0x710000 + i, A, B);
+    assert.deepEqual(eventProblems(r), [], `fuzz#${i}`);
+    assert.equal(intSnapshots(r), true, `fuzz#${i} non-integer HP ${JSON.stringify({ A, B })}`);
+    assert.deepEqual(deadActorEvents(r), [], `fuzz#${i} dead actor ${JSON.stringify({ A, B })}`);
+  }
+});
+
+test('1.3 a dead attacker stops multi-hit skills (thorns) and never attacks after death', () => {
+  const a = makeSetup('long-swordsman', { exclusive: 'Two-handed Sword', effects: ['Lethal Umbrella', 'DMG Reflection Armor', 'Hook Swords', 'Army Flag'] });
+  const b = makeSetup('crossbowman', { exclusive: 'Crossbow', effects: ['Meteor Hammer', 'Mace', '', ''] });
+  const res = runSeeded1v1(3904221808, a, b);
+  assert.deepEqual(deadActorEvents(res), []);
+  /* every lethal thorns proc: the dead attacker has no later action event */
+  let lethal = 0;
+  res.events.forEach((e, i) => {
+    if (!(e.fx && e.fx.type === 'dot' && e.fx.label === 'THORNS')) return;
+    const victim = e.fx.on;
+    if (e.units[victim].hp <= 0) {
+      lethal++;
+      const later = res.events.slice(i + 1).filter((x) => x.unit === victim && ['basic', 'skill', 'crit'].includes(x.k));
+      assert.equal(later.length, 0, `lethal thorns at #${i} r${e.r}: dead ${victim} acted later: ${later.map((x) => x.text.slice(0, 60)).join(' | ')}`);
+    }
+  });
+  assert.ok(lethal >= 1, 'seed 3904221808 should produce at least one lethal thorns proc');
+
+  const rand = mulberry32(0x7A0C);
+  for (let i = 0; i < 120; i++) {
+    const A = randomSetup(rand);
+    const B = { ...randomSetup(rand), effects: ['DMG Reflection Armor', '', '', ''] };
+    const r = runSeeded1v1(0x720000 + i, A, B);
+    assert.deepEqual(deadActorEvents(r), [], `thorns fuzz#${i} ${JSON.stringify({ A, B })}`);
+  }
+});
+
+test('1.5 timed shields last exactly 3 rounds (cast R -> fades at start of R+3)', () => {
+  const res = runSeeded1v1(1, makeSetup('saber-shield-soldier', { exclusive: 'Wood Shield' }), makeSetup('heavy-shield-soldier'));
+  const casts = eventsMatching(res, /raises a shield/).filter((e) => e.unit === 'a0').map((e) => e.r);
+  const fades = eventsMatching(res, /shield fades after 3 rounds/).filter((e) => e.unit === 'a0').map((e) => e.r);
+  assert.ok(casts.length >= 2 && fades.length >= 2, `expected several shield cycles, got casts ${casts} fades ${fades}`);
+  for (let i = 0; i < fades.length; i++) {
+    assert.equal(fades[i], casts[i] + 3, `cast r${casts[i]} should fade at r${casts[i] + 3}, faded at r${fades[i]}`);
+  }
+});
+
+test('1.4 Inspire buffs the caster for the next 3 attacks, then expires', () => {
+  const res = runSeeded1v1(3, makeSetup('hunter'), makeSetup('heavy-shield-soldier'));
+  const casts = eventsMatching(res, /Hunter Inspires itself/).map((e) => e.r);
+  assert.ok(casts.length >= 3, `expected several Inspire casts, got ${casts}`);
+  const attacks = res.events.filter((e) => e.unit === 'a0' && ['basic', 'crit'].includes(e.k));
+  casts.forEach((R, ci) => {
+    const nextCast = casts[ci + 1] ?? Infinity;
+    const next = attacks.filter((e) => e.r > R && e.r < nextCast).slice(0, 4);
+    assert.ok(next.length >= 3, `not enough attacks after Inspire in round ${R}`);
+    for (let k = 0; k < 3; k++) {
+      assert.equal(next[k].units.a0.atk, 14, `Inspire r${R}: attack ${k + 1} at r${next[k].r} should be buffed (ATK 14)`);
+    }
+    if (next.length === 4) assert.equal(next[3].units.a0.atk, 12, `Inspire r${R}: 4th attack at r${next[3].r} should be back to base ATK 12`);
+  });
+});
+
+test('1.4 Earthshaker silence blocks exactly 2 victim turns on both sides', () => {
+  for (const [label, a, b] of [
+    ['west Hammer', makeSetup('hammer-shield-soldier'), makeSetup('long-swordsman')],
+    ['east Hammer', makeSetup('long-swordsman'), makeSetup('hammer-shield-soldier')]
+  ]) {
+    let checked = 0;
+    for (let sd = 1; sd <= 40 && checked < 2; sd++) {
+      const res = runSeeded1v1(sd, a, b);
+      const i = res.events.findIndex((e) => /is silenced for 2 rounds/.test(e.text));
+      if (i < 0) continue;
+      const victim = res.events[i].fx.on;
+      const own = [];
+      for (let j = i + 1; j < res.events.length; j++) {
+        const e = res.events[j];
+        if (e.unit === victim && ['basic', 'crit', 'skill'].includes(e.k)) own.push({ j, e, prev: res.events[j - 1] });
+      }
+      assert.ok(own.length >= 3, `${label} seed ${sd}: victim has fewer than 3 turns after silence`);
+      for (let k = 0; k < 2; k++) {
+        const { e, prev } = own[k];
+        assert.notEqual(e.k, 'skill', `${label} seed ${sd}: silenced victim cast a skill at r${e.r} (turn ${k + 1})`);
+        assert.equal(e.units[victim].rage, prev.units[victim].rage, `${label} seed ${sd}: silenced victim gained Rage at r${e.r} (turn ${k + 1})`);
+      }
+      const third = own[2];
+      assert.ok(third.e.k === 'skill' || third.e.units[victim].rage > third.prev.units[victim].rage, `${label} seed ${sd}: victim still blocked on its 3rd turn (r${third.e.r})`);
+      checked++;
+    }
+    assert.ok(checked >= 2, `${label}: no Earthshaker silence found in 40 seeds`);
+  }
+});
+
+test('1.7 Draw makes Improved Crossbowman reload between shots', () => {
+  const res = runSeeded1v1(1, makeSetup('improved-crossbowman'), makeSetup('heavy-shield-soldier'));
+  assert.equal(res.fighters.a0.drawReload, true);
+  const attacks = res.events.filter((e) => e.unit === 'a0' && ['basic', 'crit'].includes(e.k)).map((e) => e.r);
+  const reloads = eventsMatching(res, /spends the round reloading \(Draw\)/).filter((e) => e.unit === 'a0').map((e) => e.r);
+  assert.ok(attacks.length >= 4, `expected several shots, got ${attacks}`);
+  for (let k = 1; k < attacks.length; k++) assert.ok(attacks[k] >= attacks[k - 1] + 2, `shots in consecutive rounds ${attacks[k - 1]}, ${attacks[k]}`);
+  for (const r of attacks) if (r < res.rounds) assert.ok(reloads.includes(r + 1), `no reload note in round ${r + 1} after shot in r${r}`);
+});
+
+test('1.6 Battle Axe surges in the same round HP crosses 50%', () => {
+  let qualifying = 0;
+  for (let sd = 1; sd <= 120; sd++) {
+    const res = runSeeded1v1(sd * 31337,
+      makeSetup('broadsword-cavalry', { effects: ['Crescent Blade', 'Crit Blade', 'Darts', ''] }),
+      makeSetup('long-swordsman', { effects: ['Battle Axe', '', '', ''] }));
+    const ci = res.events.findIndex((e) => e.units.b0.hp <= e.units.b0.hpMax * 0.5 && e.units.b0.hp > 0);
+    if (ci < 0) continue;
+    qualifying++;
+    const cross = res.events[ci];
+    const surge = res.events.find((e) => /surges/.test(e.text));
+    assert.ok(surge, `seed ${sd}: no Battle Axe surge logged`);
+    assert.equal(surge.r, cross.r, `seed ${sd}: surge r${surge.r} but HP crossed in r${cross.r}`);
+    assert.ok(res.events.indexOf(surge) >= ci, `seed ${sd}: surge logged before crossing`);
+  }
+  assert.ok(qualifying >= 50, `expected >= 50 qualifying battles, got ${qualifying}`);
+});
+
+test('1.6 Copper Shield flares in the same round HP crosses 50%', () => {
+  let qualifying = 0;
+  for (let sd = 1; sd <= 120; sd++) {
+    const res = runSeeded1v1(sd * 777,
+      makeSetup('broadsword-cavalry', { effects: ['Crescent Blade', 'Crit Blade', 'Darts', ''] }),
+      makeSetup('long-swordsman', { effects: ['Copper Shield', '', '', ''] }));
+    const ci = res.events.findIndex((e) => e.units.b0.hp <= e.units.b0.hpMax * 0.5 && e.units.b0.hp > 0);
+    if (ci < 0) continue;
+    qualifying++;
+    const cross = res.events[ci];
+    const cop = res.events.find((e) => /Copper Shield flares/.test(e.text));
+    assert.ok(cop, `seed ${sd}: no Copper Shield flare logged`);
+    assert.equal(cop.r, cross.r, `seed ${sd}: flare r${cop.r} but HP crossed in r${cross.r}`);
+    assert.ok(res.events.indexOf(cop) >= ci, `seed ${sd}: flare logged before crossing`);
+  }
+  assert.ok(qualifying >= 50, `expected >= 50 qualifying battles, got ${qualifying}`);
+});
+
+test('1.9 Destruction kills drop the Army Flag before the Destruction log', () => {
+  const dest = EXCLUSIVES.find((x) => x.fxName === 'Destruction');
+  assert.ok(dest, 'Destruction exclusive missing from data');
+  const res = runSeeded1v1(1,
+    makeSetup('toxibowman', { exclusive: dest.name, effects: ['Crit Blade', 'Leech Sword', 'Dual Axe', 'Longyuan Sword'] }),
+    makeSetup('improved-crossbowman', { effects: ['Army Flag', '', '', ''] }));
+  const di = res.events.findIndex((e) => /Destruction adds/.test(e.text));
+  assert.ok(di >= 0, 'no Destruction event');
+  assert.equal(res.events[di].units.b0.hp, 0, 'seed 1: Destruction should kill the target');
+  const fi = res.events.findIndex((e) => /the dropped Army Flag/.test(e.text));
+  assert.ok(fi >= 0, 'no Army Flag drop logged');
+  assert.equal(res.events[fi].r, res.events[di].r, 'flag drop should be in the same round as the Destruction kill');
+  assert.ok(fi < di, 'flag drop should be logged before the Destruction log');
+});
+
+test('1.10 IDLE_1V1 lists only truly idle 1v1 effects', () => {
+  assert.deepEqual(Object.keys(battle.IDLE_1V1).sort(), ['Jade Pendant', 'Qiankun Saber', 'Spiked Mace']);
+  assert.equal('Army Flag' in battle.IDLE_1V1, false);
+  assert.equal('Sunfire Armor' in battle.IDLE_1V1, false);
+});
+
+test('D1 a basic attack still builds Rage when dodged', () => {
+  let seen = 0;
+  for (let sd = 1; sd <= 60; sd++) {
+    const res = runSeeded1v1(sd,
+      makeSetup('longspearman'),
+      makeSetup('hunter', { effects: ['Dodge Boots', '', '', ''] }));
+    res.events.forEach((e, i) => {
+      if (!(e.fx && e.fx.type === 'dodge' && e.fx.by === 'a0' && /dodges the attack\./.test(e.text))) return;
+      if (i === 0) return;
+      const prev = res.events[i - 1];
+      seen++;
+      assert.equal(e.units.a0.rage, Math.min(e.units.a0.rageMax, prev.units.a0.rage + 2),
+        `seed ${sd} r${e.r}: dodged basic attack should still give +2 Rage (prev ${prev.units.a0.rage}, now ${e.units.a0.rage})`);
+    });
+  }
+  assert.ok(seen >= 1, 'no dodged basic attack found in 60 seeds');
+});
