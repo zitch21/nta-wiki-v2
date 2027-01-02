@@ -48,28 +48,46 @@ test('3.29 teams start stacked on their edge tile and stay stacked until each mo
   }
 });
 
-test('3.29 Shieldman (tank) acts first inside its team; Red block then Blue block', () => {
-  /* only Shieldman-class troops count as tanks */
+test('3.29 Shieldman → Cavalry → Spearman → Bowman inside each team; Red block then Blue block', () => {
+  /* only Shieldman-class troops count as Shieldman tanks */
   for (const id of ['saber-shield-soldier', 'heavy-shield-soldier', 'spear-shield-soldier', 'hammer-shield-soldier', 'sword-shield-soldier', 'axe-shield-soldier']) {
     const t = TROOPS.find((x) => x.id === id);
     assert.ok(t && t.cls === 'Shieldman', `${id} is Shieldman class`);
   }
   const A = [
-    makeSetup('longspearman'),          /* a0 */
-    makeSetup('lancer'),                /* a1 */
-    makeSetup('heavy-shield-soldier')   /* a2 — tank in slot 3 */
+    makeSetup('longspearman'),          /* a0 Spearman */
+    makeSetup('lancer'),                /* a1 Spearman */
+    makeSetup('heavy-shield-soldier')   /* a2 Shieldman */
   ];
   const B = [
-    makeSetup('longspearman'),          /* b0 */
-    makeSetup('hammer-shield-soldier'), /* b1 — tank in slot 2 */
-    makeSetup('sword-cavalry')          /* b2 */
+    makeSetup('longspearman'),          /* b0 Spearman */
+    makeSetup('hammer-shield-soldier'), /* b1 Shieldman */
+    makeSetup('sword-cavalry')          /* b2 Cavalry */
   ];
   const res = runSeededTeam(202, A, B);
   checkResult(res, { label: 'tank-first order' });
   assert.deepEqual(eventProblems(res), [], 'invariants');
   const order = res.events.filter((e) => e.r === 1 && e.k === 'move').map((e) => e.unit);
-  assert.deepEqual(order, ['a2', 'a0', 'a1', 'b1', 'b0', 'b2'],
-    `Red tank first, then Red allies, then Blue tank, then Blue allies; got ${JSON.stringify(order)}`);
+  assert.deepEqual(order, ['a2', 'a0', 'a1', 'b1', 'b2', 'b0'],
+    `Red Shieldman → Spearman → Spearman, then Blue Shieldman → Cavalry → Spearman; got ${JSON.stringify(order)}`);
+});
+
+test('3.29 class ranking orders all four classes: Shieldman, Cavalry, Spearman, Bowman', () => {
+  const A = [
+    makeSetup('longbowman'),            /* a0 Bowman */
+    makeSetup('sword-cavalry'),         /* a1 Cavalry */
+    makeSetup('longspearman')           /* a2 Spearman */
+  ];
+  const B = [
+    makeSetup('heavy-shield-soldier'),  /* b0 Shieldman */
+    makeSetup('longbowman'),            /* b1 Bowman */
+    makeSetup('heavy-cavalry')          /* b2 Cavalry */
+  ];
+  const res = runSeededTeam(404, A, B);
+  checkResult(res, { label: 'four-class order' });
+  const order = res.events.filter((e) => e.r === 1 && e.k === 'move').map((e) => e.unit);
+  assert.deepEqual(order, ['a1', 'a2', 'a0', 'b0', 'b2', 'b1'],
+    `Red Cavalry → Spearman → Bowman, then Blue Shieldman → Cavalry → Bowman; got ${JSON.stringify(order)}`);
 });
 
 test('3.29 multiple Shieldmen keep slot order before the rest of their team', () => {

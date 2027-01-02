@@ -3,6 +3,15 @@
 
 export const RELEASES = [
   {
+    v: '3.1.7', label: 'Arena class order, target priority & skill locks',
+    notes: [
+      'Turn order inside each team now follows the class ranking Shieldman 1 \u2192 Cavalry 2 \u2192 Spearman 3 \u2192 Bowman 4 (slot order within a class); Red team block acts first, then Blue',
+      'Basic target priority is the first-to-act enemy inside attack range (same class ranking, then slot order) instead of lowest HP%; a unit keeps its basic-attack lock while the locked enemy is alive and in range \u2014 if the lock is out of range it follows the nearest enemy, attacks the in-range priority enemy and locks onto it',
+      'Active skills override the basic lock and use their own targeting rules: Project = farthest within 5, Leap Slash = lowest absolute HP within 5, Charge = furthest within 5, Whirling Axe = random within 4, Poison Arrow = random in ATK range (Torment priority), Fire Arrow = first-to-act priority within 7, Equestrian Archery = nearest, Scatter = locked/primary enemy + up to 2 extras within 6 (3 targets; Longbow makes it 4 extras). Skill-targeted enemies become the new lock even on a dodge/parry; extra/AoE targets do not change it. Silver Serpent Whip basics override the lock with random nearest-in-reach',
+      'Tests: 91 passing (new full class-order, target-priority and Project/Leap/Scatter lock-override regressions; Whip, Leap Slash and Fire Arrow tests restored to their skill rules)'
+    ]
+  },
+  {
     v: '3.1.6', label: 'Arena target lock',
     notes: [
       'Target lock: the first enemy a unit attacks becomes its locked target and it keeps attacking and moving toward that enemy until it dies \u2014 basics, single-target skills and march/detour all respect the lock (a dodged/parried/blocked attack still counts as engaging that target)',

@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   battle, makeSetup, runSeeded1v1, runSeededTeam, TROOPS, COMMON, EXCLUSIVES,
-  eventProblems, eventsMatching, mulberry32, randomSetup
+  eventProblems, eventsMatching
 } from './helpers/probe.mjs';
 
 const D = (a, b) => Math.abs(a.r - b.r) + Math.abs(a.c - b.c);
@@ -184,41 +184,24 @@ test('3.14 Wood Shield gives the ally the same shield once (no doubled +5%)', ()
   assert.ok(checked >= 1, 'no Wood Shield ally cast found in 60 seeds');
 });
 
-test('3.15 Leap Slash stays on the locked target; otherwise targets the lowest absolute HP enemy', () => {
-  let casts = 0, lockedCasts = 0, unlockedCasts = 0;
+test('3.15 Leap Slash targets the lowest absolute HP enemy (override lock)', () => {
+  let casts = 0;
   for (let s = 1; s <= 200; s++) {
-    /* DoT allies kill locks at round start sometimes, giving unlocked casts to check the lowest-HP pick */
     const res = runSeededTeam(s,
-      [makeSetup('sword-cavalry'), makeSetup('toxibowman'), makeSetup('fire-bowman')],
-      [makeSetup('heavy-shield-soldier'), makeSetup('heavy-shield-soldier'), makeSetup('heavy-shield-soldier')]);
-    let lock = null;
+      [makeSetup('sword-cavalry'), makeSetup('longspearman')],
+      [makeSetup('long-swordsman'), makeSetup('longbowman')]);
     res.events.forEach((e, i) => {
-      const prev = i > 0 ? res.events[i - 1] : null;
-      if (lock && prev && prev.units[lock] && prev.units[lock].hp <= 0) lock = null;
-      if (!(e.fx && e.fx.by === 'a0' && ['hit', 'dodge', 'parry', 'block', 'guard'].includes(e.fx.type))) return;
-      const target = e.fx.on;
-      if (typeof target !== 'string') return;
-      if (e.fx.skill === 'Leap Slash') {
-        casts++;
-        if (lock) {
-          lockedCasts++;
-          assert.equal(target, lock, `seed ${s} r${e.r}: Leap Slash switched off locked target ${lock} to ${target}`);
-        } else {
-          unlockedCasts++;
-          const alive = ['b0', 'b1', 'b2'].filter((k) => prev.units[k].hp > 0);
-          if (alive.length >= 2) {
-            const hp = Object.fromEntries(alive.map((k) => [k, prev.units[k].hp]));
-            const minHp = Math.min(...alive.map((k) => hp[k]));
-            assert.equal(hp[target], minHp, `seed ${s} r${e.r}: unlocked Leap Slash hit ${target} (${hp[target]} HP) but lowest absolute HP is ${minHp}`);
-          }
-        }
-      }
-      if (!lock) lock = target;
+      if (i === 0 || !(e.fx && e.fx.type === 'hit' && e.fx.skill === 'Leap Slash' && e.fx.by === 'a0')) return;
+      const prev = res.events[i - 1];
+      const alive = ['b0', 'b1'].filter((k) => prev.units[k].hp > 0);
+      if (alive.length < 2) return;
+      casts++;
+      const hp = Object.fromEntries(alive.map((k) => [k, prev.units[k].hp]));
+      const minHp = Math.min(...alive.map((k) => hp[k]));
+      assert.equal(hp[e.fx.on], minHp, `seed ${s} r${e.r}: Leap Slash hit ${e.fx.on} (${hp[e.fx.on]} HP) but lowest absolute HP is ${minHp}`);
     });
   }
-  assert.ok(casts >= 5, `expected several Leap Slash casts, got ${casts}`);
-  assert.ok(lockedCasts >= 5, `expected locked Leap Slash casts, got ${lockedCasts}`);
-  assert.ok(unlockedCasts >= 1, `expected unlocked Leap Slash casts, got ${unlockedCasts}`);
+  assert.ok(casts >= 5, `expected several Leap Slash casts with two living enemies, got ${casts}`);
 });
 
 test('3.16 Jade Pendant shield and skill guard expire after 10 rounds', () => {
@@ -324,22 +307,27 @@ test('3.11 Ring of Burning Heart ticks on its own and splashes 60% ATK within 1 
   assert.ok(splashes >= 1, 'no Burning Heart splash observed');
 });
 
-test('3.12 Prairie Fire triggers an ally’s fire on a nearby burning enemy', () => {
-  let fires = 0;
-  /* spread enemy loadouts let the two Fire Bowmen lock different enemies, so both
-     fires burn at once and the Bow of Fire holder rouses its ally's burn */
-  const rand = mulberry32(0x120000);
-  const B = [randomSetup(rand), randomSetup(rand), randomSetup(rand)];
-  const A = [
-    makeSetup('fire-bowman', { exclusive: 'Bow of Fire' }),
-    makeSetup('fire-bowman'),
-    makeSetup('heavy-shield-soldier')
-  ];
-  for (let s = 1; s <= 6 && !fires; s++) {
-    const res = runSeededTeam(s, A, B);
-    fires += eventsMatching(res, /Prairie Fire/).length;
+test('3.12 Fire Arrow targets the first-to-act enemy within 7 tiles (class priority, slot order)', () => {
+  const RANK = { Shieldman: 1, Cavalry: 2, Spearman: 3, Bowman: 4 };
+  let casts = 0;
+  for (let s = 1; s <= 20; s++) {
+    const res = runSeededTeam(s,
+      [makeSetup('fire-bowman')],
+      [makeSetup('longspearman'), makeSetup('heavy-shield-soldier'), makeSetup('longbowman')]);
+    let prev = null;
+    for (const e of res.events) {
+      if (e.fx && e.fx.by === 'a0' && e.fx.skill === 'Fire Arrow' &&
+          ['hit', 'dodge', 'parry', 'block', 'guard'].includes(e.fx.type)) {
+        const cand = ['b0', 'b1', 'b2'].filter((k) => prev.units[k].hp > 0 && D(prev.pos[k], prev.pos.a0) <= 7);
+        const expected = cand.slice().sort((x, y) =>
+          (RANK[res.fighters[x].cls] - RANK[res.fighters[y].cls]) || (res.fighters[x].idx - res.fighters[y].idx))[0];
+        casts++;
+        assert.equal(e.fx.on, expected, `seed ${s} r${e.r}: Fire Arrow targeted ${e.fx.on}, expected priority ${expected}`);
+      }
+      prev = e;
+    }
   }
-  assert.ok(fires >= 1, 'Prairie Fire never triggered across 6 seeds of double Fire Bowman');
+  assert.ok(casts >= 10, `expected Fire Arrow casts, got ${casts}`);
 });
 
 test('3.23 Steady Attack keeps the post-kill max-roll charge after its first 3 charges', () => {

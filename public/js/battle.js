@@ -9,9 +9,9 @@
    1v1 simplifications (stated in the UI): multi-target/AoE collapses to the
    single target and ally effects sit idle. */
 
-import { db, state, esc, findTroop, findExclusive, allCommon } from './core.js?v=3.1.6';
-import { potState, seasonTotals } from './potential.js?v=3.1.6';
-import { effectCategory } from './advisor.js?v=3.1.6';
+import { db, state, esc, findTroop, findExclusive, allCommon } from './core.js?v=3.1.7';
+import { potState, seasonTotals } from './potential.js?v=3.1.7';
+import { effectCategory } from './advisor.js?v=3.1.7';
 
 /* ---------- helpers ---------- */
 const rng = Math.random;
@@ -344,7 +344,11 @@ export function simulateTeamBattle(setupsA, setupsB, rollMode = 'avg') {
     if (f.rageMax === 0 || f.rageFrozen || f.silence > 0 || f.stance > 0) return;
     f.rage = Math.min(f.rageMax, f.rage + n);
   }
-  /* target lock: the first enemy a unit attacks stays its target until it dies */
+  /* first-to-act priority: Shieldman 1 > Cavalry 2 > Spearman 3 > Bowman 4; lower slot first */
+  const CLASS_RANK = { Shieldman: 1, Cavalry: 2, Spearman: 3, Bowman: 4 };
+  const priorityCompare = (x, y) => ((CLASS_RANK[x.cls] || 9) - (CLASS_RANK[y.cls] || 9)) || ((x.idx || 0) - (y.idx || 0));
+  const priorityTarget = (list) => list.slice().sort(priorityCompare)[0] || null;
+  /* target lock: the enemy a unit targeted/attacked; basic attacks stick to it while it is alive and in range */
   const targetLocks = new Map(); /* attacker unit id -> locked enemy unit id */
   const lockedEnemy = (f) => {
     const id = targetLocks.get(f.unit);
@@ -357,25 +361,18 @@ export function simulateTeamBattle(setupsA, setupsB, rollMode = 'avg') {
     if (!f || !o || o.hp <= 0) return;
     if (!lockedEnemy(f)) targetLocks.set(f.unit, o.unit);
   };
-  const preferLock = (f, list) => {
+  const lockTo = (f, o) => { if (f && o && o.hp > 0) targetLocks.set(f.unit, o.unit); };
+  const nearestEnemy = (f) => enemiesOf(f).sort((x, y) => (dist(x.pos, f.pos) - dist(y.pos, f.pos)) || (x.hp - y.hp))[0] || null;
+  /* primary target: live lock if inside range, else first-to-act enemy inside range, else nearest */
+  const primaryTarget = (f, range = f.reach) => {
     const lock = lockedEnemy(f);
-    return lock && list.includes(lock) ? lock : null;
+    if (lock && dist(lock.pos, f.pos) <= range) return lock;
+    const inR = enemiesOf(f).filter((u) => dist(u.pos, f.pos) <= range);
+    if (inR.length) return priorityTarget(inR);
+    return nearestEnemy(f);
   };
-  const nearestEnemyRaw = (f) => enemiesOf(f).sort((x, y) => (dist(x.pos, f.pos) - dist(y.pos, f.pos)) || (x.hp - y.hp))[0] || null;
-  const nearestEnemy = (f) => lockedEnemy(f) || nearestEnemyRaw(f);
-  /* focus: locked target first; otherwise the weakest enemy in reach, else nearest */
-  const focus = (f) => {
-    const lock = lockedEnemy(f);
-    if (lock) return lock;
-    const inR = enemiesOf(f).filter((u) => dist(u.pos, f.pos) <= f.reach);
-    if (inR.length) return inR.sort((x, y) => x.hp / x.hpMax - y.hp / y.hpMax)[0];
-    return nearestEnemyRaw(f);
-  };
-  /* Silver Serpent Whip: first basic attack picks randomly among the nearest enemies
-     in ATK Range; after that the target lock keeps the unit on that enemy until it dies */
+  /* Silver Serpent Whip overrides basic targeting: random among nearest enemies in ATK Range */
   const basicTarget = (f) => {
-    const lock = lockedEnemy(f);
-    if (lock) return lock;
     if (f.sim['Silver Serpent Whip']) {
       const inR = enemiesOf(f).filter((u) => dist(u.pos, f.pos) <= f.reach);
       if (inR.length) {
@@ -384,7 +381,7 @@ export function simulateTeamBattle(setupsA, setupsB, rollMode = 'avg') {
         return pool[Math.floor(rng() * pool.length)];
       }
     }
-    return focus(f);
+    return primaryTarget(f, f.reach);
   };
   const lowestHpAlly = (f, range) => alliesOf(f).filter((u) => !range || dist(u.pos, f.pos) <= range).sort((x, y) => x.hp / x.hpMax - y.hp / y.hpMax)[0] || null;
   const flagMult = (f) => {
@@ -415,8 +412,7 @@ export function simulateTeamBattle(setupsA, setupsB, rollMode = 'avg') {
     const start = { r: f.pos.r, c: f.pos.c };
     const prev = new Map([[key(start), null]]);
     const q = [start];
-    const lock = lockedEnemy(f);
-    const goals = lock ? [lock] : enemiesOf(f);
+    const goals = enemiesOf(f);
     for (let i = 0; i < q.length; i++) {
       const cur = q[i];
       if ((cur.r !== start.r || cur.c !== start.c) && goals.some((e) => dist(cur, e.pos) <= wanted)) {
@@ -437,8 +433,7 @@ export function simulateTeamBattle(setupsA, setupsB, rollMode = 'avg') {
   }
   const marchPlans = new Map(); /* unit -> remaining detour steps (survives across turns) */
   function march(f, budget, wanted) {
-    const lock = lockedEnemy(f);
-    const field = distField((lock ? [lock] : enemiesOf(f)).map((u) => u.pos), flags.map((fl) => fl.pos));
+    const field = distField(enemiesOf(f).map((u) => u.pos), flags.map((fl) => fl.pos));
     const key = (p) => p.r + ',' + p.c;
     let moved = 0;
     const startC = f.pos.c, startR = f.pos.r;
@@ -845,15 +840,15 @@ export function simulateTeamBattle(setupsA, setupsB, rollMode = 'avg') {
     const in5 = () => enemiesOf(f).filter((u) => dist(u.pos, f.pos) <= 5);
     switch (sk.name) {
       case 'Charge': { const c = in5(); if (!c.length) return true;
-        const t = preferLock(f, c) || c.sort((x, y) => dist(y.pos, f.pos) - dist(x.pos, f.pos))[0];
+        const t = c.sort((x, y) => dist(y.pos, f.pos) - dist(x.pos, f.pos))[0];
         return dist(landNear(f, t, 1), t.pos) > 1; }
       case 'Leap Slash': { const c = in5(); if (!c.length) return true;
-        const t = preferLock(f, c) || c.sort((x, y) => x.hp - y.hp)[0];
+        const t = c.sort((x, y) => x.hp - y.hp)[0];
         return dist(landNear(f, t, 1), t.pos) > 1; }
-      case 'Unbridled Dance': { const t = focus(f); if (!t) return true;
+      case 'Unbridled Dance': { const t = primaryTarget(f, f.reach); if (!t) return true;
         const d = Math.min(2, Math.max(1, dist(f.pos, t.pos) - 1));
         return dist(landNear(f, t, d), t.pos) > 2; }
-      case 'Collide': { const t = focus(f); return !t || dist(t.pos, f.pos) > 2; }
+      case 'Collide': { const t = primaryTarget(f, skillReach(f)); return !t || dist(t.pos, f.pos) > 2; }
       default: return false;
     }
   }
@@ -874,8 +869,8 @@ export function simulateTeamBattle(setupsA, setupsB, rollMode = 'avg') {
 
     switch (name) {
       case 'Stab': {
-        const t = focus(f); if (!t) break;
-        lockOn(f, t);
+        const t = primaryTarget(f, skillReach(f)); if (!t) break;
+        lockTo(f, t);
         const dr = Math.sign(t.pos.r - f.pos.r), dc = Math.sign(t.pos.c - f.pos.c);
         const len = (sk.grid.length || 2) + (f.exclusive && f.exclusive.fxName === 'Stab' ? 1 : 0);
         const line = [];
@@ -894,14 +889,16 @@ export function simulateTeamBattle(setupsA, setupsB, rollMode = 'avg') {
       case 'Project': {
         const cand = inRange(5);
         if (!cand.length) break;
-        const t = preferLock(f, cand) || cand.sort((x, y) => dist(y.pos, f.pos) - dist(x.pos, f.pos))[0];
+        const t = cand.sort((x, y) => dist(y.pos, f.pos) - dist(x.pos, f.pos))[0];
+        lockTo(f, t);
         const allies = alliesOf(f).filter((u) => dist(u.pos, f.pos) <= 2).length;
         const bonus = f.exclusive && f.exclusive.fxName === 'Project' ? Math.min(40, allies * 6) : 0;
         attackOnce(f, t, 1.2, { isSkill: true, label: `Project${bonus ? ` (+${bonus} from ${allies} all${allies === 1 ? 'y' : 'ies'} nearby)` : ''}`, extraTrue: bonus });
         break;
       }
       case 'Disarm': {
-        const t = focus(f); if (!t) break;
+        const t = primaryTarget(f, skillReach(f)); if (!t) break;
+        lockTo(f, t);
         const hits = (f.exclusive && f.exclusive.fxName === 'Disarm') ? [t, ...enemiesOf(f).filter((u) => u !== t && dist(u.pos, t.pos) <= 1)].slice(0, 4) : [t];
         for (const u of hits) {
           const landed = attackOnce(f, u, 1.25, { isSkill: true, label: 'Disarm' });
@@ -926,8 +923,8 @@ export function simulateTeamBattle(setupsA, setupsB, rollMode = 'avg') {
         break;
       }
       case 'Unbridled Dance': {
-        const t = focus(f); if (!t) break;
-        lockOn(f, t);
+        const t = primaryTarget(f, f.reach); if (!t) break;
+        lockTo(f, t);
         f.pos = landNear(f, t, Math.min(2, Math.max(1, dist(f.pos, t.pos) - 1)));
         const hits = enemiesOf(f).filter((u) => dist(u.pos, f.pos) <= 2).slice(0, 8);
         for (const u of hits) {
@@ -940,7 +937,8 @@ export function simulateTeamBattle(setupsA, setupsB, rollMode = 'avg') {
         break;
       }
       case 'Scatter': {
-        const t = focus(f); if (!t) break;
+        const t = primaryTarget(f, skillReach(f)); if (!t) break;
+        lockTo(f, t);
         const extras = f.exclusive && f.exclusive.fxName === 'Scatter' ? 4 : 2;
         const others = enemiesOf(f).filter((u) => u !== t && dist(u.pos, f.pos) <= 6).slice(0, extras);
         attackOnce(f, t, 1.0, { isSkill: true, label: 'Scatter' });
@@ -949,7 +947,8 @@ export function simulateTeamBattle(setupsA, setupsB, rollMode = 'avg') {
         break;
       }
       case 'Rapid Fire': {
-        const t = focus(f); if (!t) break;
+        const t = primaryTarget(f, skillReach(f)); if (!t) break;
+        lockTo(f, t);
         attackOnce(f, t, 1.0, { isSkill: true, label: 'Rapid Fire · 1st bolt' });
         attackOnce(f, t, 0.70, { isSkill: true, label: 'Rapid Fire · 2nd bolt' });
         attackOnce(f, t, 0.70, { isSkill: true, label: 'Rapid Fire · 3rd bolt' });
@@ -957,10 +956,10 @@ export function simulateTeamBattle(setupsA, setupsB, rollMode = 'avg') {
       }
       case 'Poison Arrow': {
         const cand = inRange(f.reach); if (!cand.length) break;
-        const locked = preferLock(f, cand);
         let pool = cand;
-        if (!locked && f.exclusive && f.exclusive.fxName === 'Torment') { const fresh = cand.filter((u) => !(u.stun > 0)); if (fresh.length) pool = fresh; }
-        const t = locked || pool[Math.floor(rng() * pool.length)];
+        if (f.exclusive && f.exclusive.fxName === 'Torment') { const fresh = cand.filter((u) => !(u.stun > 0)); if (fresh.length) pool = fresh; }
+        const t = pool[Math.floor(rng() * pool.length)];
+        lockTo(f, t);
         const landed = attackOnce(f, t, 1.0, { isSkill: true, label: 'Poison Arrow' });
         /* a dodged arrow carries no riders: no poison, no Agony, no Torment */
         if (landed && t.hp > 0) {
@@ -998,7 +997,8 @@ export function simulateTeamBattle(setupsA, setupsB, rollMode = 'avg') {
       }
       case 'Fire Arrow': {
         const cand = inRange(7); if (!cand.length) break;
-        const t = preferLock(f, cand) || cand.sort((x, y) => dist(x.pos, f.pos) - dist(y.pos, f.pos))[0];
+        const t = priorityTarget(cand);
+        lockTo(f, t);
         const landed = attackOnce(f, t, 0.80, { isSkill: true, label: 'Fire Arrow' });
         if (landed && t.hp > 0) { t.burn = 4; t.burnIntensity = 1; t.burnPeak = false; t.burnDmg = R(f.atkCur * 0.80); t.burnSrc = f.unit; }
         break;
@@ -1019,7 +1019,8 @@ export function simulateTeamBattle(setupsA, setupsB, rollMode = 'avg') {
       }
       case 'Charge': {
         const cand = inRange(5); if (!cand.length) break;
-        const t = preferLock(f, cand) || cand.sort((x, y) => dist(y.pos, f.pos) - dist(x.pos, f.pos))[0];
+        const t = cand.sort((x, y) => dist(y.pos, f.pos) - dist(x.pos, f.pos))[0];
+        lockTo(f, t);
         f.block = 1;
         f.pos = landNear(f, t, 1);
         const landed = attackOnce(f, t, 1.25, { isSkill: true, label: 'Charge' });
@@ -1043,7 +1044,8 @@ export function simulateTeamBattle(setupsA, setupsB, rollMode = 'avg') {
         break;
       }
       case 'Guardian Sword': {
-        const t = focus(f); if (!t) break;
+        const t = primaryTarget(f, skillReach(f)); if (!t) break;
+        lockTo(f, t);
         const before = t.hp;
         attackOnce(f, t, 1.25, { isSkill: true, label: 'Guardian Sword' });
         const dealt = Math.max(0, before - t.hp);
@@ -1055,7 +1057,8 @@ export function simulateTeamBattle(setupsA, setupsB, rollMode = 'avg') {
       }
       case 'Whirling Axe': {
         const cand = inRange(4); if (!cand.length) break;
-        let t = preferLock(f, cand) || cand[Math.floor(rng() * cand.length)];
+        let t = cand[Math.floor(rng() * cand.length)];
+        lockTo(f, t);
         if (dist(t.pos, f.pos) <= 1 && f.bash) {
           const landed = attackOnce(f, t, f.bash.mult, { isSkill: true, label: 'Shield Bash' });
           if (landed && roll(f.bash.stun) && t.hp > 0) { t.stun = Math.max(t.stun, 1); log(f, 'skill', `${t.name} is stunned by the bash.`, { fx: { type: 'status', on: t.unit, label: 'STUN' } }); }
@@ -1076,7 +1079,8 @@ export function simulateTeamBattle(setupsA, setupsB, rollMode = 'avg') {
       }
       case 'Leap Slash': {
         const cand = inRange(5); if (!cand.length) break;
-        const t = preferLock(f, cand) || cand.sort((x, y) => x.hp - y.hp)[0];
+        const t = cand.sort((x, y) => x.hp - y.hp)[0];
+        lockTo(f, t);
         f.pos = landNear(f, t, 1);
         const lost = t.hpMax - t.hp;
         const landed = attackOnce(f, t, 1.25, { isSkill: true, label: `Leap Slash (+${R(lost * 0.10)} from 10% of lost HP)` });
@@ -1099,7 +1103,8 @@ export function simulateTeamBattle(setupsA, setupsB, rollMode = 'avg') {
         break;
       }
       case 'Chop': {
-        const t = focus(f); if (!t) break;
+        const t = primaryTarget(f, skillReach(f)); if (!t) break;
+        lockTo(f, t);
         if (f.chopTarget && f.chopTarget !== t.unit) {
           if (f.exclusive && f.exclusive.fxName === 'Chop') f.chopStacks = Math.round(f.chopStacks * 50) / 100;
           else f.chopStacks = 0;
@@ -1111,8 +1116,8 @@ export function simulateTeamBattle(setupsA, setupsB, rollMode = 'avg') {
         break;
       }
       case 'Collide': {
-        const t = focus(f); if (!t) break;
-        lockOn(f, t);
+        const t = primaryTarget(f, skillReach(f)); if (!t) break;
+        lockTo(f, t);
         /* one cardinal axis toward the target: same column -> vertical, same row -> horizontal, diagonal -> larger |delta| (tie: horizontal) */
         const dR = t.pos.r - f.pos.r, dC = t.pos.c - f.pos.c;
         const dir = (dR === 0 && dC === 0) ? { r: 0, c: f.side === 'a' ? 1 : -1 }
@@ -1149,6 +1154,7 @@ export function simulateTeamBattle(setupsA, setupsB, rollMode = 'avg') {
           }
           const t = nearestEnemy(f);
           if (!t || dist(t.pos, f.pos) > f.reach) break;
+          lockTo(f, t);
           attackOnce(f, t, i === 0 ? 1.0 : 0.80, { isSkill: true, label: `Equestrian Archery · shot ${i + 1}` });
           fired++;
           const away = f.side === 'a' ? -1 : 1;
@@ -1162,7 +1168,8 @@ export function simulateTeamBattle(setupsA, setupsB, rollMode = 'avg') {
         break;
       }
       default: {
-        const t = focus(f); if (!t) break;
+        const t = primaryTarget(f, skillReach(f)); if (!t) break;
+        lockTo(f, t);
         attackOnce(f, t, 1.0, { isSkill: true, label: name });
       }
     }
@@ -1239,12 +1246,12 @@ export function simulateTeamBattle(setupsA, setupsB, rollMode = 'avg') {
       if (castSkill(f) === 'fizzle') {
         log(f, 'note', `${f.name}'s ${f.active.name} finds no lane — the charge is blocked.`);
         const ft = basicTarget(f);
-        if (ft && dist(ft.pos, f.pos) <= f.reach) { attackOnce(f, ft, 1.0, { isSkill: false }); if (f.drawReload) f.reload = true; }
+        if (ft && dist(ft.pos, f.pos) <= f.reach) { lockTo(f, ft); attackOnce(f, ft, 1.0, { isSkill: false }); if (f.drawReload) f.reload = true; }
         else flagFallback(f, false);
       }
     } else {
       const t = basicTarget(f);
-      if (t && dist(t.pos, f.pos) <= f.reach) attackOnce(f, t, 1.0, { isSkill: false });
+      if (t && dist(t.pos, f.pos) <= f.reach) { lockTo(f, t); attackOnce(f, t, 1.0, { isSkill: false }); }
       else flagFallback(f, false);
       if (f.drawReload) f.reload = true;
     }
@@ -1252,7 +1259,7 @@ export function simulateTeamBattle(setupsA, setupsB, rollMode = 'avg') {
     if (f.hp > 0 && f.sim['Hourglass'] && roll(f.hourglassChance ?? 0.15)) {
       log(f, 'proc', `${f.name}'s Hourglass grants a second action!`);
       const t = basicTarget(f);
-      if (t && dist(t.pos, f.pos) <= f.reach) { attackOnce(f, t, 1.0, { isSkill: false }); if (f.drawReload) f.reload = true; }
+      if (t && dist(t.pos, f.pos) <= f.reach) { lockTo(f, t); attackOnce(f, t, 1.0, { isSkill: false }); if (f.drawReload) f.reload = true; }
       else flagFallback(f, false);
     }
   }
@@ -1357,9 +1364,10 @@ export function simulateTeamBattle(setupsA, setupsB, rollMode = 'avg') {
   }
 
   /* ---------- main loop ---------- */
-  /* turn order: Shieldman (tank) soldiers act first in their team, then the rest in
-     slot order; Red team block first, then Blue team block */
-  const teamOrder = (units) => [...units.filter((u) => u.cls === 'Shieldman'), ...units.filter((u) => u.cls !== 'Shieldman')];
+  /* turn order inside each team: Shieldman 1 > Cavalry 2 > Spearman 3 > Bowman 4,
+     slot order within the same class; Red team block first, then Blue team block */
+  const teamOrder = (units) => [...units].sort((x, y) =>
+    ((CLASS_RANK[x.cls] || 9) - (CLASS_RANK[y.cls] || 9)) || ((x.idx || 0) - (y.idx || 0)));
   const order = () => [...teamOrder(A), ...teamOrder(B)];
   while (round < 40 && aliveIn('a').length && aliveIn('b').length) {
     round++;

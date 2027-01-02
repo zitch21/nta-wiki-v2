@@ -98,10 +98,21 @@ Every phase: `npm test` + `npm run check` green, version bump -> push -> verify 
 - D3 breakdown counts actual HP lost + separate "Shielded" line
 - D4 shields absorb all damage; 80% leech clamp removed
 - D5 Fire Arrow ticks x1 -> x2 -> x3 -> x2
-- D6 Army Flag stays untargetable (one per tile, max only)
-- D7 Whip: skills excluded + random nearest target in reach
+- D6 ~~Army Flag stays untargetable (one per tile, max only)~~ **superseded in 3.1.1**: dropped Army Flag is a real 2–4 HP object that blocks movement and can be destroyed by any attack incl. AoE (1 HP per hit), one per tile
+- D7 Whip: skills excluded + random nearest target in reach (and it overrides the basic-attack target lock); no value in 1v1? — unchanged
 - D8 Prairie Fire: minimal 2v2 fire spread
 - D9 Stab diagonal kept
 - D10 one release per phase
 - D11 Dual Axe refund floor
 - D12 Mirror Armor cap midpoint (12.5 stacks)
+
+## Post-plan Arena rules (releases 3.1.0–3.1.7)
+- **3v3 + Red/Blue:** modes 1v1/2v2/3v3; Red (left, team `a`) acts before Blue (right, team `b`); all user-facing West/East strings renamed; share links `m=1|2|3` with `a2/a3/...` slots and `roll=low|max`.
+- **Stacked start:** every mode starts with all Red units stacked on (6,1) and all Blue units stacked on (6,11); they stay stacked until each moves out on its turn, then normal one-unit-per-tile/no-passing rules apply.
+- **Movement:** march follows the nearest enemy (not the lock); blocked units take a BFS detour around living units/dropped flags/deadlock flag (path planned across turns within movement budget).
+- **Turn order:** inside each team **Shieldman 1 → Cavalry 2 → Spearman 3 → Bowman 4** (slot order within a class); Red team block first, then Blue team block (used for round-start effects and turns).
+- **Target priority:** among enemies inside attack range, pick the one that would act first by the same class ranking (then slot order), not lowest HP%/nearest.
+- **Target lock:** basic attacks stay on the locked enemy while alive and in range; if the lock is out of range the unit follows the nearest enemy, attacks the in-range priority enemy and locks onto it. Silver Serpent Whip basics override the lock (random nearest in reach). Active skills use their own targeting: Project = farthest within 5, Leap Slash = lowest absolute HP within 5, Charge = furthest within 5, Whirling Axe = random within 4, Poison Arrow = random in ATK range (Torment prefers non-paralyzed), Fire Arrow = first-to-act priority within 7, Equestrian Archery = nearest, Scatter = primary target (lock/priority) + up to 2 extras within 6 (Longbow: 4 extras; extras don't change lock), Stab/Disarm/Guardian Sword/Chop/Collide/Rapid Fire/default = primary target. A skill's targeted enemy becomes the new lock even if dodged/parried; AoE without a primary leaves the lock unchanged.
+- **Army Flag object:** drops with `[2-4] HP` (Low 2 / Average 3 / Max 4), blocks movement, aura ±20% within 2 tiles only while alive, any attack incl. AoE removes 1 HP; events/results expose `flags` snapshots; UI flag token with HP bar.
+- **Equipment rolls:** one per-matchup Low / Average (default) / Max selector; all `[lo-hi]` hp/atk stat lines (commons + exclusives) and common effect ranges derived from equipment.json; fixed numbers and exclusive passive/active formulas stay fixed; Average byte-identical; share param `roll`.
+- **Max stacks:** Sword&Shield Soldier gets an explicit Max stacks (100) toggle beside the 0–100 input (931 HP / 58 ATK at 100 stacks); share links `as/as2/as3=100`.
