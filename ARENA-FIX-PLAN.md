@@ -34,15 +34,15 @@ Every phase: `npm test` + `npm run check` green, version bump -> push -> verify 
 - [x] 2.8 Stab diagonal kept (D9) — document in handoff
 - [x] 2.9 Regression tests: `test/arena-movement.test.mjs` + fuzz invariants (no out-of-range basic hits, paths legal)
 
-## Phase 3A — Damage math & accounting  (release 3.0.32)
-- [ ] 3.1 `dmgBy` = actual HP damage; separate `absorbed` total in breakdown ("Shielded")
-- [ ] 3.2 Hit FX float uses actual HP loss; shows absorbed separately
-- [ ] 3.3 Flying Guillotine credits `dmgDealt` + fx
-- [ ] 3.4 `isRanged` from base troop range/class (Meteor Hammer / Dagger-axe fix)
-- [ ] 3.5 Cleave uses `f.cleave` and halves at reach > 1
-- [ ] 3.6 Cavalry Suffer random 42–58 after multipliers
-- [ ] 3.7 Silver Serpent Whip: skills excluded; random nearest target in reach on basic attacks
-- [ ] 3.8 Lethal Umbrella: no RNG roll during preview (roll once at battle start)
+## Phase 3A — Damage math & accounting  (released 3.0.32)
+- [x] 3.1 `dmgBy` = actual HP damage; separate `absorbed` total in breakdown ("Shielded")
+- [x] 3.2 Hit FX float uses actual HP loss; shows absorbed separately
+- [x] 3.3 Flying Guillotine credits `dmgDealt` + fx
+- [x] 3.4 `isRanged` from base troop range/class (Meteor Hammer / Dagger-axe fix)
+- [x] 3.5 Cleave uses `f.cleave` and halves at reach > 1
+- [x] 3.6 Cavalry Suffer random 42–58 after multipliers
+- [x] 3.7 Silver Serpent Whip: skills excluded; random nearest target in reach on basic attacks
+- [x] 3.8 Lethal Umbrella: no RNG roll during preview (roll once at battle start)
 
 ## Phase 3B — Items & exclusives  (release 3.0.33)
 - [ ] 3.9 Circle Blade: +7% leech per damage taken (cap 60%), consume on next attack, +30% at >=30%

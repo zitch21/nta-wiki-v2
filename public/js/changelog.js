@@ -3,6 +3,17 @@
 
 export const RELEASES = [
   {
+    v: '3.0.32', label: 'Arena damage accounting & math fixes',
+    notes: [
+      'Damage breakdown now counts only damage actually removed from HP (after shields and caps, no overkill), so the category bars always add up to the total \u2014 damage absorbed by shields appears as its own \u201cShielded\u201d row, in the copied summary, and floats as \u201c\u2212N SHIELDED\u201d in the arena',
+      '\u201cRanged\u201d now follows the unit type: Meteor Hammer no longer turns melee troops into ranged units for Iron Shield, Rattan Shield, Hook Swords or Recurve Bow\u2019s Guerrilla bonus; Dagger-axe Soldier counts as melee',
+      'Fixed Modao Soldier\u2019s Cavalry Suffer: it now rolls 42\u201358 per hit instead of a flat +50, applied after damage multipliers',
+      'Fixed Axe Cavalry\u2019s Cleave: uses the Lv.6 value and is halved when the owner\u2019s ATK Range is more than 1 tile',
+      'Fixed Silver Serpent Whip: the +35% new-target bonus only applies to basic attacks (never active skills), and basic attacks now pick randomly among the nearest enemies in ATK Range',
+      'Fixed Lethal Umbrella\u2019s setup preview: it no longer re-rolls its random 50/50 double on every render (it shows the guaranteed +10% ATK; the battle still rolls +10% ATK / \u221210% DMG taken or doubles one of them)'
+    ]
+  },
+  {
     v: '3.0.31', label: 'Arena movement & targeting fixes',
     notes: [
       'Fixed Collide (Heavy Cavalry): it now charges exactly 2 tiles in a straight cardinal line toward the target and hits only enemies in that lane \u2014 before it slid 3\u20135 tiles diagonally, skipped tiles and could strike from up to 5 tiles away; Sledge Hammer\u2019s stun now requires the exclusive itself',

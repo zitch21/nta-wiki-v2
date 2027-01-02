@@ -3,8 +3,8 @@
    Supports 1v1 and 2v2 team battles (ally effects live).
    Phase 1 extras: pause/resume, keyboard controls, win-rate series,
    share links, damage-source breakdown, copy summary. */
-import { db, state, esc, toast, troopPic, findTroop, findExclusive, allCommon } from './core.js?v=3.0.31';
-import { simulateTeamBattle, simulateTeamSeries, battleSideHtml, battleSetupHtml, applyBattleChange, battleDefaults } from './battle.js?v=3.0.31';
+import { db, state, esc, toast, troopPic, findTroop, findExclusive, allCommon } from './core.js?v=3.0.32';
+import { simulateTeamBattle, simulateTeamSeries, battleSideHtml, battleSetupHtml, applyBattleChange, battleDefaults } from './battle.js?v=3.0.32';
 
 /* must match the CSS: .arena__board cells (fluid — positions come from tile offsets) */
 const R = (n) => Math.max(0, Math.round(n));
@@ -167,6 +167,7 @@ function breakdownHtml(res) {
   const block = (team, label) => {
     const by = res.teams[team].dmgBy;
     const total = res.teams[team].dmg;
+    const absorbed = R(res.teams[team].absorbed || 0);
     const rows = CATS.map(([k, catLabel]) => {
       const v = R(by[k] || 0);
       if (!v) return '';
@@ -175,6 +176,7 @@ function breakdownHtml(res) {
     return `<div class="brk__col brk__col--${team}">
         <b>${esc(label)}</b>
         ${rows || '<p class="muted small" style="margin:4px 0 0">no damage dealt</p>'}
+        ${absorbed ? `<div class="brk__row brk__row--absorbed"><span>Shielded</span><div class="brk__bar"></div><b>${absorbed}</b></div>` : ''}
         <p class="brk__total">${R(total)} total damage</p>
       </div>`;
   };
@@ -526,6 +528,7 @@ export function initArena(root) {
           }
           if (f.shout && by) floatText(by, String(f.shout).toUpperCase() + '!', 'skill', 30);
           if (f.dmg > 0) floatText(f.on, (f.crit ? 'CRIT ' : '') + '\u2212' + f.dmg, f.crit ? 'crit' : (f.skill ? 'skilldmg' : 'dmg'), f.shout ? 6 : 0);
+          if (f.absorbed > 0) floatText(f.on, '\u2212' + f.absorbed + ' SHIELDED', 'shield', f.dmg > 0 ? 20 : 0);
           if (f.killed) setTimeout(() => floatText(f.on, 'KO', 'ko'), 140);
           break;
         }
@@ -701,7 +704,7 @@ export function initArena(root) {
       return [
         `NTA Battle Arena (${btState.mode === 2 ? '2v2' : '1v1'}) \u2014 ${west} vs ${east}`,
         res.winner === 'draw' ? `Result: DRAW \u00b7 ${res.rounds} rounds` : `Result: ${res.winner === 'a' ? 'West' : 'East'} (${res.survivors.join(', ')}) wins \u00b7 ${res.rounds} rounds`,
-        `Damage: West ${res.teams.a.dmg} (${cat(res.teams.a.dmgBy) || 'none'}) \u00b7 East ${res.teams.b.dmg} (${cat(res.teams.b.dmgBy) || 'none'})`,
+        `Damage: West ${res.teams.a.dmg} (${cat(res.teams.a.dmgBy) || 'none'})${res.teams.a.absorbed ? ` \u00b7 shielded ${R(res.teams.a.absorbed)}` : ''} \u00b7 East ${res.teams.b.dmg} (${cat(res.teams.b.dmgBy) || 'none'})${res.teams.b.absorbed ? ` \u00b7 shielded ${R(res.teams.b.absorbed)}` : ''}`,
         shareUrl()
       ].join('\n');
     };

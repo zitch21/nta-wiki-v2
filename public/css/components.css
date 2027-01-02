@@ -690,6 +690,7 @@ body.builds-open { overflow: hidden; }
 .brk__bar { height: 9px; background: var(--ink-2); border: 1px solid var(--line); }
 .brk__bar i { display: block; height: 100%; background: var(--straw); }
 .brk__col--b .brk__bar i { background: var(--jade); }
+.brk__row--absorbed b { color: var(--muted); }
 .brk__total { margin: 2px 0 0; font: 600 .68rem var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
 
 @media (max-width: 720px) {

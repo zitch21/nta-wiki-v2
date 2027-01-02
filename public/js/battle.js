@@ -9,9 +9,9 @@
    1v1 simplifications (stated in the UI): multi-target/AoE collapses to the
    single target and ally effects sit idle. */
 
-import { db, state, esc, findTroop, findExclusive, allCommon } from './core.js?v=3.0.31';
-import { potState, seasonTotals } from './potential.js?v=3.0.31';
-import { effectCategory } from './advisor.js?v=3.0.31';
+import { db, state, esc, findTroop, findExclusive, allCommon } from './core.js?v=3.0.32';
+import { potState, seasonTotals } from './potential.js?v=3.0.32';
+import { effectCategory } from './advisor.js?v=3.0.32';
 
 /* ---------- helpers ---------- */
 const rng = Math.random;
@@ -68,7 +68,7 @@ export const IDLE_1V1 = {
 /* ------------------------------------------------------------
    Fighter construction (Lv.6)
    ------------------------------------------------------------ */
-export function buildFighter(setup) {
+export function buildFighter(setup, preview = false) {
   const t = findTroop(setup.troop);
   if (!t) return null;
   const lv = t.levels['6'];
@@ -95,7 +95,7 @@ export function buildFighter(setup) {
     battleAxeOn: false, copperUsed: false, circleLeech: 0, circleBonus: false,
     longyuanStacks: 0, guillotineAtk: 0, firstStrikeDone: false, silverUsed: false,
     rageFrozen: false, obsidianPhase: 1, dexDodge: 0,
-    dmgDealt: 0, dmgBy: { basic: 0, crit: 0, true: 0, poison: 0, burn: 0, bleed: 0, thorns: 0, proc: 0 }, newTarget: true
+    dmgDealt: 0, absorbed: 0, dmgBy: { basic: 0, crit: 0, true: 0, poison: 0, burn: 0, bleed: 0, thorns: 0, proc: 0 }, newTarget: true
   };
 
   /* counter passives (e.g. Counter Cavalry) */
@@ -109,7 +109,7 @@ export function buildFighter(setup) {
     if (!s.vals) continue;
     const v6 = s.vals.map((v) => v[1]);
     if (s.name === 'Erratic Attack') { const rr = String(v6[0]).split('-').map(Number); f.erratic = { lo: rr[0] || 0, hi: rr.length > 1 ? rr[1] : (rr[0] || 0), pierce: pctMid(v6[1]) }; }
-    if (s.name === 'Cavalry Suffer') { f.cavalrySuffer = v6[0]; }
+    if (s.name === 'Cavalry Suffer') { const cm = String(v6[0]).match(/(\d+)\s*-\s*(\d+)/); f.cavalrySuffer = cm ? { lo: +cm[1], hi: +cm[2] } : null; }
     if (s.name === 'Anchor') { f.anchorPct = pctMid(v6[0]); }
     if (s.name === 'Shattered Armor') { f.shattered = pctMid(v6[0]); }
     if (s.name === 'Cleave') { f.cleave = pctMid(v6[0]); }
@@ -144,7 +144,7 @@ export function buildFighter(setup) {
   }
   if (f.sim['Meteor Hammer']) f.reach += 1;
   if (f.sim['Helmet of Calmness']) { const h = Math.round(f.hpMax * 0.15); f.hpMax += h; f.hp += h; }
-  if (f.sim['Lethal Umbrella']) { f.umbrellaDouble = roll(0.5) ? 'atk' : 'dr'; }
+  if (f.sim['Lethal Umbrella']) { f.umbrellaDouble = preview ? 'dr' : (roll(0.5) ? 'atk' : 'dr'); }
   if (f.sim['Time Flag']) {
     const s = seasonTotals('Time Flag');
     if (s.route === 'atk') { f.atkBase += s.chosen; } else { const h = s.chosen; f.hpMax += h; f.hp += h; }
@@ -178,7 +178,8 @@ const sClassOf = (name) => {
   if (word === 'cavalry') return 'Cavalry';
   return null;
 };
-const isRanged = (f) => f.reach > 1;
+/* bow units count as ranged even when a weapon buffs a melee unit's reach (Meteor Hammer, Dagger-axe) */
+const isRanged = (f) => f.cls === 'Bowman' || f.troop.id === 'bow-cavalry';
 
 /* attack motions for the arena's animations */
 const SKILL_MOTION = {
@@ -287,6 +288,18 @@ export function simulateTeamBattle(setupsA, setupsB) {
     const inR = enemiesOf(f).filter((u) => dist(u.pos, f.pos) <= f.reach);
     if (inR.length) return inR.sort((x, y) => x.hp / x.hpMax - y.hp / y.hpMax)[0];
     return nearestEnemy(f);
+  };
+  /* Silver Serpent Whip: basic attacks pick randomly among the nearest enemies in ATK Range */
+  const basicTarget = (f) => {
+    if (f.sim['Silver Serpent Whip']) {
+      const inR = enemiesOf(f).filter((u) => dist(u.pos, f.pos) <= f.reach);
+      if (inR.length) {
+        const md = Math.min(...inR.map((u) => dist(u.pos, f.pos)));
+        const pool = inR.filter((u) => dist(u.pos, f.pos) === md);
+        return pool[Math.floor(rng() * pool.length)];
+      }
+    }
+    return focus(f);
   };
   const lowestHpAlly = (f, range) => alliesOf(f).filter((u) => !range || dist(u.pos, f.pos) <= range).sort((x, y) => x.hp / x.hpMax - y.hp / y.hpMax)[0] || null;
   const flagMult = (f) => {
@@ -413,11 +426,10 @@ export function simulateTeamBattle(setupsA, setupsB) {
     if (f.counterCls === o.cls) { dmg *= 1.4; notes.push('Counter +40%'); }
     if (o.counterCls === f.cls) { dmg *= 0.60; notes.push(`${o.name}'s Counter guard: attacker ATK \u221240%`); }
     if (f.anchorPct) { dmg *= 1 + f.anchorPct * dd; notes.push(`Anchor +${R(f.anchorPct * dd * 100)}% at ${dd} tiles`); }
-    if (f.exclusive && f.exclusive.fxName === 'Guerrilla' && o.reach === 1) { dmg *= 1.2; notes.push('Guerrilla +20% vs melee'); }
-    if (f.cavalrySuffer && o.cls === 'Cavalry') { dmg += mid(f.cavalrySuffer) || 50; notes.push('Cavalry Suffer'); }
+    if (f.exclusive && f.exclusive.fxName === 'Guerrilla' && !isRanged(o)) { dmg *= 1.2; notes.push('Guerrilla +20% vs melee'); }
     const fm = flagMult(f);
     if (fm !== 1) { dmg *= fm; notes.push(`Army Flag \u00d7${fm > 1 ? '1.2' : '0.8'}`); }
-    if (f.sim['Silver Serpent Whip']) { f.whipHit = f.whipHit || {}; if (!f.whipHit[o.unit]) { dmg *= 1.35; f.whipHit[o.unit] = true; notes.push('new target +35%'); } }
+    if (!isSkill && f.sim['Silver Serpent Whip']) { f.whipHit = f.whipHit || {}; if (!f.whipHit[o.unit]) { dmg *= 1.35; f.whipHit[o.unit] = true; notes.push('new target +35%'); } }
     if (f.sim['Darksteel Staff'] && !f.hitOnce[o.unit]) {
       const tr = Math.round(o.hpMax * 0.175);
       extraTrue += tr;
@@ -429,6 +441,11 @@ export function simulateTeamBattle(setupsA, setupsB) {
     if (f.shattered && o.shield > 0) { dmg *= 1 + f.shattered; notes.push('Shattered Armor vs shield'); }
     if (f.sim['Crescent Blade']) dmg *= 1.35;
     if (f.circleBonus) { dmg *= 1.3; f.circleBonus = false; notes.push('Circle Blade ramped +30%'); }
+    if (f.cavalrySuffer && o.cls === 'Cavalry') {
+      const cs = f.cavalrySuffer.lo + rng() * (f.cavalrySuffer.hi - f.cavalrySuffer.lo);
+      dmg += cs;
+      notes.push(`Cavalry Suffer +${R(cs)}`);
+    }
 
     let crit = false;
     if (f.sim['Crit Blade'] && roll(0.30)) { dmg *= 1.65; crit = true; }
@@ -468,22 +485,32 @@ export function simulateTeamBattle(setupsA, setupsB) {
       return true;
     }
 
-    let total = R(atkDmg) + R(trueDmg);
+    const rawAtk = R(Math.max(0, atkDmg));
+    const rawTrue = R(Math.max(0, trueDmg));
+    let total = rawAtk + rawTrue;
     if (o.sim['Lamellar Cuirass']) total = Math.min(total, 22);
-
+    /* split the (capped) hit between the ATK and true components */
+    const atkPost = Math.min(rawAtk, total);
+    const truePost = total - atkPost;
+    let absorbed = 0;
     if (o.shield > 0) {
-      const absorbed = Math.min(o.shield, total);
+      absorbed = Math.min(o.shield, total);
       o.shield -= absorbed; total -= absorbed;
       o.timedShield = Math.max(0, o.timedShield - absorbed);
       if (absorbed > 0) notes.push(`${R(absorbed)} absorbed by shield`);
       if (o.rageFrozen && (o.shield <= 0 || (o.shieldExp && o.timedShield <= 0))) o.rageFrozen = false;
     }
+    if (absorbed > 0) f.absorbed += absorbed;
+    const dealt = Math.min(total, Math.max(0, o.hp)); /* actual HP lost — no overkill credit */
     o.hp -= total;
     o.hp = Math.min(o.hp, o.hpMax);
+    let atkDealt = 0, trueDealt = 0;
     if (total > 0) {
-      f.dmgDealt += total;
-      f.dmgBy[crit ? 'crit' : 'basic'] += R(Math.max(0, atkDmg));
-      f.dmgBy.true += R(trueDmg);
+      atkDealt = Math.round(dealt * (atkPost / total));
+      trueDealt = dealt - atkDealt;
+      f.dmgDealt += dealt;
+      f.dmgBy[crit ? 'crit' : 'basic'] += atkDealt;
+      f.dmgBy.true += trueDealt;
       if (o.exclusive && o.exclusive.fxName === 'Guardian Sword') o.guardStacks = (o.guardStacks || 0) + 1;
     }
     if (o.hp <= 0 && f.exclusive && f.exclusive.fxName === 'Steady Attack') f.steadyKill = true;
@@ -517,7 +544,7 @@ export function simulateTeamBattle(setupsA, setupsB) {
     if (f.cleave && cleaveProc) {
       const clTargets = around(o.pos, 1).slice(0, 4);
       for (const u of clTargets) {
-        const cl = R(f.atkCur * 0.70);
+        const cl = R(f.atkCur * (f.cleave || 0.70) * (f.reach > 1 ? 0.5 : 1));
         u.hp -= cl; f.dmgDealt += cl; f.dmgBy.proc += cl;
         afterHpLoss(u);
         notes.push(`Cleave hits ${u.name} ${cl}`);
@@ -546,8 +573,8 @@ export function simulateTeamBattle(setupsA, setupsB) {
 
     const kindTxt = isSkill ? 'ACTIVE' : (crit ? 'CRIT' : 'attacks');
     log(f, isSkill ? 'skill' : (crit ? 'crit' : 'basic'),
-      `${f.name} ${kindTxt}${label ? ' — ' + label : ''}: ${R(atkDmg)} dmg${R(trueDmg) ? ` + ${R(trueDmg)} true` : ''} → ${o.name} at ${R(Math.max(0, o.hp))}/${R(o.hpMax)} HP${notes.length ? ' (' + notes.join(', ') + ')' : ''}${crit ? ' · crit ×1.65' : ''}`,
-      { fx: { type: 'hit', by: f.unit, on: o.unit, dmg: R(atkDmg) + R(trueDmg), crit, skill: isSkill ? activeSkill : null, shout: (isSkill && skillShoutPending) ? activeSkill : null, killed: o.hp <= 0, motion: isSkill ? (SKILL_MOTION[activeSkill] || basicMotion(f)) : basicMotion(f) } });
+      `${f.name} ${kindTxt}${label ? ' — ' + label : ''}: ${atkDealt} dmg${trueDealt ? ` + ${trueDealt} true` : ''} → ${o.name} at ${R(Math.max(0, o.hp))}/${R(o.hpMax)} HP${notes.length ? ' (' + notes.join(', ') + ')' : ''}${crit ? ' · crit ×1.65' : ''}`,
+      { fx: { type: 'hit', by: f.unit, on: o.unit, dmg: dealt, absorbed, crit, skill: isSkill ? activeSkill : null, shout: (isSkill && skillShoutPending) ? activeSkill : null, killed: o.hp <= 0, motion: isSkill ? (SKILL_MOTION[activeSkill] || basicMotion(f)) : basicMotion(f) } });
     if (isSkill) skillShoutPending = false;
     afterHpLoss(o);
     if (total > 0 && o.sim['DMG Reflection Armor'] && roll(0.30)) {
@@ -931,17 +958,17 @@ export function simulateTeamBattle(setupsA, setupsB) {
     if (canSkill) {
       if (castSkill(f) === 'fizzle') {
         log(f, 'note', `${f.name}'s ${f.active.name} finds no lane — the charge is blocked.`);
-        const ft = focus(f);
+        const ft = basicTarget(f);
         if (ft && dist(ft.pos, f.pos) <= f.reach) { attackOnce(f, ft, 1.0, { isSkill: false }); if (f.drawReload) f.reload = true; }
       }
     } else {
-      const t = focus(f);
+      const t = basicTarget(f);
       if (t) attackOnce(f, t, 1.0, { isSkill: false });
       if (f.drawReload) f.reload = true;
     }
     if (f.hp > 0 && f.sim['Hourglass'] && roll(0.15)) {
       log(f, 'proc', `${f.name}'s Hourglass grants a second action!`);
-      const t = focus(f);
+      const t = basicTarget(f);
       if (t && dist(t.pos, f.pos) <= f.reach) { attackOnce(f, t, 1.0, { isSkill: false }); if (f.drawReload) f.reload = true; }
     }
   }
@@ -1027,9 +1054,9 @@ export function simulateTeamBattle(setupsA, setupsB) {
   const teamOut = (team) => {
     const units = team === 'a' ? A : B;
     const dmgBy = { basic: 0, crit: 0, true: 0, poison: 0, burn: 0, bleed: 0, thorns: 0, proc: 0 };
-    let dmg = 0;
-    for (const u of units) { dmg += u.dmgDealt; for (const k in dmgBy) dmgBy[k] += u.dmgBy[k]; }
-    return { dmg: R(dmg), dmgBy };
+    let dmg = 0, absorbed = 0;
+    for (const u of units) { dmg += u.dmgDealt; absorbed += u.absorbed || 0; for (const k in dmgBy) dmgBy[k] += u.dmgBy[k]; }
+    return { dmg: R(dmg), dmgBy, absorbed: R(absorbed) };
   };
   const wSide = winner === 'a' ? 'a' : winner === 'b' ? 'b' : null;
   const survivors = wSide ? aliveIn(wSide).map((u) => `${u.name} (${R(u.hp)}/${R(u.hpMax)} HP)`).join(' · ') : '';
@@ -1057,6 +1084,7 @@ export function simulateBattle(setupA, setupB) {
   res.setupA = res.fighters.a0; res.setupB = res.fighters.b0;
   res.dmgA = res.teams.a.dmg; res.dmgB = res.teams.b.dmg;
   res.dmgByA = res.teams.a.dmgBy; res.dmgByB = res.teams.b.dmgBy;
+  res.absorbedA = res.teams.a.absorbed; res.absorbedB = res.teams.b.absorbed;
   return res;
 }
 
@@ -1118,7 +1146,7 @@ export function battleEffectOptions(side, slot) {
 export function battleSideHtml(key, bt, showIdle = true) {
   const side = bt[key];
   const t = findTroop(side.troop);
-  const f = buildFighter({ ...side, side: key });
+  const f = buildFighter({ ...side, side: key }, true);
   const labels = side.exclusive ? ['Innate 1', 'Innate 2', 'Smelted 1', 'Smelted 2'] : ['Common 1', 'Common 2', 'Common 3', 'Common 4'];
   const stacksRow = t && t.name === 'Sword&Shield Soldier' ? `
       <label class="bt__stacks"><span>Trainee Warrior stacks</span>

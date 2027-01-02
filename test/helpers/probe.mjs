@@ -124,10 +124,13 @@ export function eventProblems(res) {
     if (!b || JSON.stringify(a) !== JSON.stringify(b)) add(`res.units.${k} differs from end snapshot`);
   }
 
-  /* damage total === sum of raw dmgDealt */
+  /* damage total === sum of raw dmgDealt === sum of the per-type breakdown */
   for (const t of ['a', 'b']) {
     const raw = keys.filter((k) => k[0] === t).reduce((s, k) => s + res.fighters[k].dmgDealt, 0);
     if (Math.abs(Math.round(raw) - res.teams[t].dmg) > 0.0001) add(`team ${t}: dmg ${res.teams[t].dmg} !== sum dmgDealt ${raw}`);
+    const bySum = Object.values(res.teams[t].dmgBy || {}).reduce((s, v) => s + v, 0);
+    if (Math.abs(bySum - res.teams[t].dmg) > 0.01) add(`team ${t}: dmg ${res.teams[t].dmg} !== sum dmgBy ${bySum}`);
+    if (!(Number.isFinite(res.teams[t].absorbed) && res.teams[t].absorbed >= 0)) add(`team ${t}: absorbed invalid (${res.teams[t].absorbed})`);
   }
 
   /* winner / survivors consistency */
